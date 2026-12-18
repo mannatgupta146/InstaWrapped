@@ -1,11 +1,38 @@
+import { formatUnixDate } from "../formatters";
 import type { RankedItem, WrappedPersona, WrappedReportData } from "@/types";
 
-export function toRankedList(map: Map<string, number>, limit = 10): RankedItem[] {
+export function toRankedList(
+  map: Map<string, number>,
+  limit = 10,
+  latestTsMap?: Map<string, number>,
+  totalCount?: number
+): RankedItem[] {
+  const total =
+    totalCount && totalCount > 0
+      ? totalCount
+      : Array.from(map.values()).reduce((sum, n) => sum + n, 0);
+
   return Array.from(map.entries())
     .filter(([label, count]) => label.trim().length > 0 && count > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
-    .map(([label, count]) => ({ label, count }));
+    .map(([label, count]) => {
+      const parts: string[] = [];
+      const ts = latestTsMap?.get(label);
+      if (ts && ts > 0) {
+        const sec = ts > 1e12 ? Math.floor(ts / 1000) : ts;
+        parts.push(`Last ${formatUnixDate(sec)}`);
+      }
+      if (total > 0) {
+        const pct = Math.round((count / total) * 100);
+        if (pct >= 1) parts.push(`${pct}%`);
+      }
+      return {
+        label,
+        count,
+        meta: parts.length > 0 ? parts.join(" • ") : undefined,
+      };
+    });
 }
 
 export function computePersona(

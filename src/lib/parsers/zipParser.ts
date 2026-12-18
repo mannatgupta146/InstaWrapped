@@ -73,10 +73,15 @@ async function processDataEntries(
   let contentStoriesCount = 0;
 
   const likedCreators = new Map<string, number>();
+  const likedCreatorsTs = new Map<string, number>();
   const savedCreators = new Map<string, number>();
+  const savedCreatorsTs = new Map<string, number>();
   const commentedCreators = new Map<string, number>();
+  const commentedCreatorsTs = new Map<string, number>();
   const conversations = new Map<string, number>();
+  const conversationsTs = new Map<string, number>();
   const searches = new Map<string, number>();
+  const searchesTs = new Map<string, number>();
 
   let earliestYear: number | undefined;
   let latestYear: number | undefined;
@@ -91,10 +96,19 @@ async function processDataEntries(
     }
   };
 
-  const bump = (map: Map<string, number>, key: string, amount = 1) => {
+  const bump = (
+    map: Map<string, number>,
+    key: string,
+    amount = 1,
+    tsMap?: Map<string, number>,
+    ts?: number
+  ) => {
     const clean = key.trim();
     if (!clean) return;
     map.set(clean, (map.get(clean) ?? 0) + amount);
+    if (tsMap && ts && Number.isFinite(ts) && ts > (tsMap.get(clean) ?? 0)) {
+      tsMap.set(clean, ts);
+    }
   };
 
   for (let i = 0; i < dataEntries.length; i++) {
@@ -189,16 +203,18 @@ async function processDataEntries(
       postLikesCount += entries.length;
       for (const item of entries) {
         const creator = extractHandle(item);
-        if (creator) bump(likedCreators, `@${creator}`);
-        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+        const ts = item.string_list_data?.[0]?.timestamp;
+        if (creator) bump(likedCreators, `@${creator}`, 1, likedCreatorsTs, ts);
+        trackTimestamp(ts);
       }
     } else if (lower.includes("likes/liked_comments")) {
       const entries = extractEntries(json, "likes_comment_likes");
       commentLikesCount += entries.length;
       for (const item of entries) {
         const creator = extractHandle(item);
-        if (creator) bump(likedCreators, `@${creator}`);
-        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+        const ts = item.string_list_data?.[0]?.timestamp;
+        if (creator) bump(likedCreators, `@${creator}`, 1, likedCreatorsTs, ts);
+        trackTimestamp(ts);
       }
     }
 
@@ -215,10 +231,10 @@ async function processDataEntries(
           normalizeUsername(
             mapData?.["Media Owner"]?.value ?? mapData?.["Shared by"]?.value ?? ""
           );
-        if (creator) bump(savedCreators, `@${creator}`);
-        trackTimestamp(
-          item.string_list_data?.[0]?.timestamp ?? mapData?.["Saved on"]?.timestamp
-        );
+        const ts =
+          item.string_list_data?.[0]?.timestamp ?? mapData?.["Saved on"]?.timestamp;
+        if (creator) bump(savedCreators, `@${creator}`, 1, savedCreatorsTs, ts);
+        trackTimestamp(ts);
       }
     }
 
@@ -235,10 +251,10 @@ async function processDataEntries(
           normalizeUsername(
             mapData?.["Media Owner"]?.value ?? mapData?.["Author"]?.value ?? ""
           );
-        if (creator) bump(commentedCreators, `@${creator}`);
-        trackTimestamp(
-          item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp
-        );
+        const ts =
+          item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp;
+        if (creator) bump(commentedCreators, `@${creator}`, 1, commentedCreatorsTs, ts);
+        trackTimestamp(ts);
       }
     }
 
@@ -263,7 +279,7 @@ async function processDataEntries(
         conversationThreads.add(threadFolder);
         messagesCount += msgs.length;
         const threadName = thread.title ? fixInstagramEncoding(thread.title) : threadFolder;
-        bump(conversations, threadName, msgs.length);
+        bump(conversations, threadName, msgs.length, conversationsTs, msgs[0]?.timestamp_ms);
 
         const meNorm = normalizeUsername(fullName || username);
         for (const m of msgs) {
@@ -294,8 +310,9 @@ async function processDataEntries(
       }
       for (const item of entries) {
         const q = item.string_list_data?.[0]?.value ?? item.title ?? "";
-        if (q) bump(searches, fixInstagramEncoding(q));
-        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+        const ts = item.string_list_data?.[0]?.timestamp;
+        if (q) bump(searches, fixInstagramEncoding(q), 1, searchesTs, ts);
+        trackTimestamp(ts);
       }
     }
 
@@ -371,11 +388,11 @@ async function processDataEntries(
     messagesCount,
     searchesCount,
     storyInteractionsCount,
-    topLikedCreators: toRankedList(likedCreators, 8),
-    topSavedCreators: toRankedList(savedCreators, 8),
-    topCommentedCreators: toRankedList(commentedCreators, 8),
-    topConversations: toRankedList(conversations, 8),
-    topSearches: toRankedList(searches, 8),
+    topLikedCreators: toRankedList(likedCreators, 50, likedCreatorsTs, likesCount),
+    topSavedCreators: toRankedList(savedCreators, 50, savedCreatorsTs, savedCount),
+    topCommentedCreators: toRankedList(commentedCreators, 50, commentedCreatorsTs, commentsCount),
+    topConversations: toRankedList(conversations, 50, conversationsTs, messagesCount),
+    topSearches: toRankedList(searches, 50, searchesTs, searchesCount),
     filesScanned: allCount,
     filesParsed: dataEntries.length,
     mediaSkipped,

@@ -1,6 +1,7 @@
 export interface RankedItem {
   label: string;
   count: number;
+  meta?: string;
 }
 
 export interface WrappedPersona {
