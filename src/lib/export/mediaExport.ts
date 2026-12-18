@@ -174,6 +174,25 @@ export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
       ],
       colors: ["#1e1b4b", "#be185d", "#2563eb"],
     },
+    {
+      eyebrow: `MY EXPORT SUMMARY • ${yearLabel}`,
+      badge: "ALL",
+      icon: "trophy",
+      title: `@${data.username}`,
+      stat: data.persona.title,
+      subtitle: `${formatCount(data.filesScanned ?? data.filesParsed)} files scanned locally`,
+      stats: [
+        { value: formatCount(data.followersCount), label: "Followers" },
+        { value: formatCount(data.followingCount), label: "Following" },
+        { value: formatCount(data.likesCount), label: "Likes" },
+        { value: formatCount(data.savedCount), label: "Saved" },
+        { value: formatCount(data.commentsCount), label: "Comments" },
+        { value: formatCount(data.messagesCount), label: "Messages" },
+        { value: formatCount(data.searchesCount), label: "Searches" },
+        { value: formatCount(data.storyInteractionsCount), label: "Stories" },
+      ],
+      colors: ["#120822", "#831843", "#ea580c"],
+    },
   ];
 }
 

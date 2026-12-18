@@ -1,9 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Card } from "@/components/ui/Card";
 import { formatCount } from "@/lib/formatters";
 import type { RankedItem } from "@/types";
 
@@ -13,7 +10,6 @@ interface RankedBarListProps {
   emptyText: string;
   unit: string;
   limit?: number;
-  posterHref?: string;
 }
 
 function formatUnit(count: number, pluralUnit: string): string {
@@ -30,92 +26,71 @@ export function RankedBarList({
   emptyText,
   unit,
   limit = 4,
-  posterHref,
 }: RankedBarListProps) {
-  const max = items[0]?.count || 1;
   const visibleItems = items.slice(0, limit);
 
   return (
-    <Card className="space-y-4 flex flex-col justify-between">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
+    <div className="relative overflow-hidden rounded-xl bg-linear-to-br from-[#1a0b2e] via-[#be185d] to-[#f97316] p-5 sm:p-6 text-white min-h-96 flex flex-col justify-between gap-3">
+      {/* Subtle 3D Spheres matching Poster Studio */}
+      <div className="pointer-events-none absolute -top-12 -right-10 h-36 w-36 rounded-full border border-white/20 bg-white/10 shadow-[inset_0_2px_12px_rgba(255,255,255,0.25)]" />
+      <div className="pointer-events-none absolute -bottom-14 -left-10 h-32 w-32 rounded-full border border-white/20 bg-white/10 blur-xs" />
+
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <h3 className="text-lg sm:text-xl font-black tracking-tight text-white">
           {title}
         </h3>
-        <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-[#efefef] dark:bg-[#262626] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#737373] dark:text-[#a8a8a8]">
-            Top {visibleItems.length}
-          </span>
-          {posterHref && (
-            <Link
-              href={posterHref}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#0095f6] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1877f2] transition-colors"
-            >
-              {items.length > limit ? "Create Poster (Top 10)" : "Create Poster"}
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          )}
-        </div>
+        <span className="rounded-md border border-white/20 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90">
+          Top {visibleItems.length}
+        </span>
       </div>
 
       {items.length === 0 ? (
-        <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-          {emptyText}
-        </p>
+        <p className="relative z-10 my-auto text-xs text-white/75">{emptyText}</p>
       ) : (
-        <ul className="divide-y divide-[#efefef] dark:divide-[#262626]">
-          {visibleItems.map((item, idx) => (
-            <li
-              key={`${item.label}-${idx}`}
-              className={`py-2.5 space-y-2 ${
-                idx === 0 ? "rounded-xl bg-[#fafafa] dark:bg-[#141414] px-3 mb-1" : "px-1"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${
-                      idx === 0
-                        ? "ig-gradient text-white"
-                        : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
-                    }`}
-                  >
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p
-                      className={`truncate text-xs sm:text-sm ${
-                        idx === 0
-                          ? "font-bold text-[#262626] dark:text-[#f5f5f5]"
-                          : "font-semibold text-[#262626] dark:text-[#f5f5f5]"
-                      }`}
-                    >
-                      {item.label}
-                    </p>
-                    {item.meta && (
-                      <p className="text-[11px] text-[#737373] dark:text-[#a8a8a8]">
-                        {item.meta}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <span className="shrink-0 text-xs sm:text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
-                  {formatCount(item.count)} {formatUnit(item.count, unit)}
+        <div className="relative z-10 my-auto space-y-2.5 py-2">
+          {/* #1 Hero Winner */}
+          {visibleItems[0] && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-white/12 px-4 py-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="shrink-0 rounded-lg bg-white/15 px-2 py-0.5 text-[11px] font-black tracking-wide text-white">
+                  #1
+                </span>
+                <span className="truncate text-sm font-black text-white">
+                  {visibleItems[0].label}
                 </span>
               </div>
+              <span className="shrink-0 text-xs font-extrabold text-white tabular-nums">
+                {formatCount(visibleItems[0].count)}{" "}
+                {formatUnit(visibleItems[0].count, unit)}
+              </span>
+            </div>
+          )}
 
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#efefef] dark:bg-[#262626]">
-                <div
-                  className={`h-full rounded-full ${
-                    idx === 0 ? "ig-gradient" : "bg-[#0095f6]"
-                  }`}
-                  style={{ width: `${Math.max(8, (item.count / max) * 100)}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
+          {/* #2..N Clean Unified List */}
+          {visibleItems.length > 1 && (
+            <ul className="rounded-2xl bg-white/8 px-4 py-1 divide-y divide-white/10">
+              {visibleItems.slice(1).map((item, idx) => (
+                <li
+                  key={`${item.label}-${idx + 1}`}
+                  className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-4 shrink-0 text-[11px] font-bold text-white/65 tabular-nums">
+                      {idx + 2}
+                    </span>
+                    <span className="truncate font-semibold text-white">
+                      {item.label}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-bold text-white/85 tabular-nums">
+                    {formatCount(item.count)} {formatUnit(item.count, unit)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
-    </Card>
+    </div>
   );
 }

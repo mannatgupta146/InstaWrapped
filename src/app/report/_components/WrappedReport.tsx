@@ -12,7 +12,6 @@ import {
   Plus,
   Send,
 } from "lucide-react";
-import { Button } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
 import { formatCompactCount } from "@/lib/formatters";
 import type { WrappedReportData } from "@/types";
@@ -99,22 +98,22 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
 
       {/* Bottom Actions: Detailed Stats CTA + New Upload */}
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
-        <Link href="/report/details" className="flex-1">
-          <Button size="lg" className="w-full">
-            <BarChart2 className="h-5 w-5" />
-            Detailed Stats &amp; Rankings
-            <ArrowRight className="h-5 w-5" />
-          </Button>
-        </Link>
-        <Button
-          variant="secondary"
-          size="lg"
-          className="shrink-0 whitespace-nowrap"
-          onClick={onReset}
+        <Link
+          href="/report/details"
+          className="flex-1 inline-flex h-12 items-center justify-center gap-2 rounded-2xl ig-gradient px-6 text-sm font-bold text-white shadow-md transition-opacity hover:opacity-95"
         >
-          <Plus className="h-5 w-5" />
-          New Upload
-        </Button>
+          <BarChart2 className="h-4 w-4" />
+          <span>Detailed Stats &amp; Rankings</span>
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+        <button
+          type="button"
+          onClick={onReset}
+          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#121212] px-5 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#fafafa] dark:hover:bg-[#1a1a1a] transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <Plus className="h-4 w-4" />
+          <span>New Upload</span>
+        </button>
       </div>
     </section>
   );

@@ -27,23 +27,46 @@ const RATIO_OPTIONS: Array<{ id: CardRatio; label: string; frameClass: string }>
 function PosterBuilderInner() {
   const searchParams = useSearchParams();
   const initialBoard = searchParams.get("board") ?? "liked";
+  const initialLimit = Number(searchParams.get("limit")) || 4;
+  const fromSection = searchParams.get("from");
+  const backHref = fromSection ? `/report/details#${fromSection}` : "/report/details";
 
   const { wrappedReport, setWrappedReport } = useWrapped();
   const [boardKey, setBoardKey] = useState(initialBoard);
   const [styleId, setStyleId] = useState<PosterStyleId>("insta");
   const [shapeId, setShapeId] = useState<PosterShapeId>("orbs");
   const [ratio, setRatio] = useState<CardRatio>("4:5");
-  const [countLimit, setCountLimit] = useState<number>(10);
+  const [countLimit, setCountLimit] = useState<number>(initialLimit);
   const [isSaving, setIsSaving] = useState(false);
 
   const boards = useMemo(() => {
     if (!wrappedReport) return [];
+    const sb = wrappedReport.storyBreakdown;
+    const storyItems = sb
+      ? [
+          { label: "Story Likes", count: sb.likes },
+          { label: "Polls", count: sb.polls },
+          { label: "Emoji Sliders", count: sb.sliders },
+          { label: "Questions", count: sb.questions },
+          { label: "Story Reactions", count: sb.reactions },
+          { label: "Other Interactions", count: sb.other },
+        ]
+          .filter((s) => s.count > 0)
+          .sort((a, b) => b.count - a.count)
+      : [];
+    const reactionItems = (wrappedReport.topMessageReactions ?? []).map((r) => ({
+      label: r.emoji,
+      count: r.count,
+    }));
+
     return [
       { key: "liked", title: "Top Liked Creators", items: wrappedReport.topLikedCreators, unit: "likes" },
       { key: "dms", title: "Top Conversations (DMs)", items: wrappedReport.topConversations, unit: "msgs" },
       { key: "commented", title: "Top Commented Creators", items: wrappedReport.topCommentedCreators, unit: "comments" },
       { key: "saved", title: "Top Saved Creators", items: wrappedReport.topSavedCreators, unit: "saves" },
       { key: "searches", title: "Top Searches", items: wrappedReport.topSearches, unit: "searches" },
+      { key: "reactions", title: "Top DM Reactions", items: reactionItems, unit: "reactions" },
+      { key: "stories", title: "Story Interactions", items: storyItems, unit: "taps" },
     ].filter((b) => b.items.length > 0);
   }, [wrappedReport]);
 
@@ -111,7 +134,7 @@ function PosterBuilderInner() {
             Pick a ranking, style, and Instagram size to download and post.
           </p>
         </div>
-        <Link href="/report/details">
+        <Link href={backHref}>
           <Button variant="secondary" size="sm">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Detailed Stats

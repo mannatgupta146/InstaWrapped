@@ -16,14 +16,12 @@ export function TimeChartsSection({ data }: { data: WrappedReportData }) {
   const [index, setIndex] = useState(0);
 
   const activityHours = data.activityByHour ?? [];
-  const messageHours = data.messagesByHour ?? [];
 
   const hasActivityHours = activityHours.some((v) => v > 0);
-  const hasMessageHours = messageHours.some((v) => v > 0);
   const hasActivityMonths = (data.activityByMonth?.length ?? 0) > 0;
   const hasSavedMonths = (data.savedByMonth?.length ?? 0) > 0;
 
-  if (!hasActivityMonths && !hasActivityHours && !hasMessageHours && !hasSavedMonths) {
+  if (!hasActivityMonths && !hasActivityHours && !hasSavedMonths) {
     return null;
   }
 
@@ -31,16 +29,8 @@ export function TimeChartsSection({ data }: { data: WrappedReportData }) {
     label: HOUR_LABELS[h],
     count,
   }));
-  const messageHourPoints = messageHours.map((count, h) => ({
-    label: HOUR_LABELS[h],
-    count,
-  }));
 
   const busiestActivityHour = activityHours.reduce(
-    (best, cur, idx, arr) => (cur > arr[best] ? idx : best),
-    0
-  );
-  const busiestMessageHour = messageHours.reduce(
     (best, cur, idx, arr) => (cur > arr[best] ? idx : best),
     0
   );
@@ -95,19 +85,6 @@ export function TimeChartsSection({ data }: { data: WrappedReportData }) {
       accentColor: "#e1306c",
       xLabels: ["12am", "6am", "12pm", "6pm", "11pm"],
       footerText: `Busiest hour: ${HOUR_LABELS[busiestActivityHour]} (${formatCount(activityHours[busiestActivityHour])} actions)`,
-    });
-  }
-
-  if (hasMessageHours) {
-    charts.push({
-      key: "messages-hour",
-      shortLabel: "Messages / Hour",
-      title: "Messages by Hour",
-      subtitle: "24-hour DM rhythm",
-      points: messageHourPoints,
-      accentColor: "#833ab4",
-      xLabels: ["12am", "6am", "12pm", "6pm", "11pm"],
-      footerText: `Peak DM hour: ${HOUR_LABELS[busiestMessageHour]} (${formatCount(messageHours[busiestMessageHour])} msgs)`,
     });
   }
 

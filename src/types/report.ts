@@ -20,6 +20,7 @@ export interface WrappedReportData {
   mode: "export";
   username: string;
   fullName?: string;
+  avatarUrl?: string;
   followersCount: number;
   followingCount: number;
   mutualsCount: number;

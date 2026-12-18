@@ -29,27 +29,13 @@ function getInitials(username: string): string {
   const clean = username.replace(/^[_.\s]+/, "");
   return (clean.slice(0, 2) || username.slice(0, 2)).toUpperCase();
 }
+
 export function DeepBreakdownSection({ data }: { data: WrappedReportData }) {
   const [timelineIdx, setTimelineIdx] = useState(0);
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<
     "date-desc" | "date-asc" | "name-asc" | "name-desc"
   >("date-desc");
-
-  const storyItems = data.storyBreakdown
-    ? [
-        { label: "Story Likes", count: data.storyBreakdown.likes },
-        { label: "Polls", count: data.storyBreakdown.polls },
-        { label: "Emoji Sliders", count: data.storyBreakdown.sliders },
-        { label: "Questions", count: data.storyBreakdown.questions },
-        { label: "Story Reactions", count: data.storyBreakdown.reactions },
-        { label: "Other Interactions", count: data.storyBreakdown.other },
-      ]
-        .filter((s) => s.count > 0)
-        .sort((a, b) => b.count - a.count)
-    : [];
-
-  const storyMax = Math.max(1, ...storyItems.map((s) => s.count));
 
   const notFollowingItems: ConnectionDetail[] =
     data.notFollowingBackDetails && data.notFollowingBackDetails.length > 0
@@ -126,19 +112,9 @@ export function DeepBreakdownSection({ data }: { data: WrappedReportData }) {
   };
 
   const visibleItems = filteredItems;
-
-  const hasDmDeepDive =
-    Boolean(data.mostMessagedDetail) || (data.topMessageReactions?.length ?? 0) > 0;
   const hasKeywords = (data.keywordSearches?.length ?? 0) > 0;
-  const hasComments = (data.recentComments?.length ?? 0) > 0;
 
-  if (
-    !hasDmDeepDive &&
-    storyItems.length === 0 &&
-    timelineTabs.length === 0 &&
-    !hasKeywords &&
-    !hasComments
-  ) {
+  if (timelineTabs.length === 0 && !hasKeywords) {
     return null;
   }
 
@@ -152,142 +128,6 @@ export function DeepBreakdownSection({ data }: { data: WrappedReportData }) {
 
   return (
     <div className="space-y-4">
-      {(hasDmDeepDive || storyItems.length > 0) && (
-        <div
-          className={`grid grid-cols-1 gap-4 ${
-            hasDmDeepDive && storyItems.length > 0 ? "md:grid-cols-2" : ""
-          }`}
-        >
-          {hasDmDeepDive && (
-            <Card className="flex flex-col justify-between space-y-5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
-                  DM Deep Dive
-                </h3>
-                {data.mostMessagedDetail && (
-                  <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8] tabular-nums">
-                    {formatCount(data.mostMessagedDetail.total)} msgs
-                  </span>
-                )}
-              </div>
-
-              {data.mostMessagedDetail && (
-                <div className="space-y-2.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#a8a8a8]">
-                      Most Messaged
-                    </span>
-                    <span className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
-                      {data.mostMessagedDetail.name}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#efefef] dark:bg-[#262626] flex">
-                    <div
-                      className="h-full bg-[#0095f6]"
-                      style={{
-                        width: `${Math.round(
-                          (data.mostMessagedDetail.sent /
-                            Math.max(1, data.mostMessagedDetail.total)) *
-                            100
-                        )}%`,
-                      }}
-                    />
-                    <div
-                      className="h-full bg-[#e1306c]"
-                      style={{
-                        width: `${Math.round(
-                          (data.mostMessagedDetail.received /
-                            Math.max(1, data.mostMessagedDetail.total)) *
-                            100
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#737373] dark:text-[#a8a8a8] tabular-nums">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-[#0095f6]" />
-                      {formatCount(data.mostMessagedDetail.sent)} sent
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-[#e1306c]" />
-                      {formatCount(data.mostMessagedDetail.received)} received
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {data.topMessageReactions && data.topMessageReactions.length > 0 && (
-                <div className="border-t border-[#efefef] dark:border-[#262626] pt-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#a8a8a8]">
-                      Top Message Reactions
-                    </p>
-                    {data.totalMessageReactions && (
-                      <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8] tabular-nums">
-                        {formatCount(data.totalMessageReactions)} total
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-5 gap-2">
-                    {data.topMessageReactions.map((r) => (
-                      <div
-                        key={r.emoji}
-                        className="flex flex-col items-center justify-center rounded-xl bg-[#fafafa] dark:bg-[#121212] py-2 px-1 text-center"
-                      >
-                        <span className="text-base leading-none">{r.emoji}</span>
-                        <span className="mt-1.5 text-[11px] font-bold text-[#262626] dark:text-[#f5f5f5] tabular-nums">
-                          {formatCount(r.count)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </Card>
-          )}
-
-          {storyItems.length > 0 && (
-            <Card className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
-                  Story Interactions Breakdown
-                </h3>
-                <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8] tabular-nums">
-                  {formatCount(data.storyInteractionsCount)} total
-                </span>
-              </div>
-              <div className="space-y-3">
-                {storyItems.map((item) => {
-                  const pct = Math.round(
-                    (item.count / Math.max(1, data.storyInteractionsCount)) * 100
-                  );
-                  return (
-                    <div key={item.label} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-[#262626] dark:text-[#f5f5f5]">
-                          {item.label}
-                        </span>
-                        <span className="font-bold text-[#737373] dark:text-[#a8a8a8] tabular-nums">
-                          {formatCount(item.count)} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#efefef] dark:bg-[#262626]">
-                        <div
-                          className="h-full rounded-full bg-linear-to-r from-[#833ab4] via-[#e1306c] to-[#f77737]"
-                          style={{
-                            width: `${Math.max(4, Math.round((item.count / storyMax) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-        </div>
-      )}
-
       {currentTimeline && (
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -394,76 +234,22 @@ export function DeepBreakdownSection({ data }: { data: WrappedReportData }) {
         </Card>
       )}
 
-      {(hasKeywords || hasComments) && (
-        <div
-          className={`grid grid-cols-1 gap-4 ${
-            hasKeywords && hasComments ? "md:grid-cols-2" : ""
-          }`}
-        >
-          {hasKeywords && data.keywordSearches && (
-            <Card className="space-y-3">
-              <h3 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
-                Keywords You Searched
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {data.keywordSearches.map((kw) => (
-                  <span
-                    key={kw}
-                    className="rounded-lg bg-[#efefef] dark:bg-[#262626] px-2.5 py-1 text-xs font-medium text-[#262626] dark:text-[#f5f5f5]"
-                  >
-                    {kw}
-                  </span>
-                ))}
-              </div>
-            </Card>
-          )}
-
-          {hasComments && data.recentComments && (
-            <Card className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
-                  Recent Comments
-                </h3>
-                <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
-                  Latest {data.recentComments.length}
-                </span>
-              </div>
-              <ul className="divide-y divide-[#efefef] dark:divide-[#262626]">
-                {data.recentComments.map((c, idx) => (
-                  <li
-                    key={`${c.target}-${idx}`}
-                    className="flex items-center justify-between gap-3 py-2.5 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <a
-                        href={`https://www.instagram.com/${c.target}/`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-[#262626] dark:text-[#f5f5f5] hover:text-[#0095f6]"
-                      >
-                        @{c.target}
-                      </a>
-                      {c.text ? (
-                        <span className="rounded-lg bg-[#fafafa] dark:bg-[#121212] border border-[#efefef] dark:border-[#262626] px-2.5 py-1 text-[#262626] dark:text-[#f5f5f5] wrap-break-word">
-                          {c.text}
-                        </span>
-                      ) : (
-                        <span className="rounded-md bg-[#efefef] dark:bg-[#262626] px-2 py-0.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
-                          GIF / Sticker
-                        </span>
-                      )}
-                    </div>
-                    {c.date && (
-                      <span className="shrink-0 text-[11px] text-[#737373] dark:text-[#a8a8a8]">
-                        {c.date}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-        </div>
+      {hasKeywords && data.keywordSearches && (
+        <Card className="space-y-3">
+          <h3 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
+            Keywords You Searched
+          </h3>
+          <div className="flex flex-wrap gap-1.5">
+            {data.keywordSearches.map((kw) => (
+              <span
+                key={kw}
+                className="rounded-lg bg-[#efefef] dark:bg-[#262626] px-2.5 py-1 text-xs font-medium text-[#262626] dark:text-[#f5f5f5]"
+              >
+                {kw}
+              </span>
+            ))}
+          </div>
+        </Card>
       )}
     </div>
   );
