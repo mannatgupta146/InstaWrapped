@@ -96,7 +96,7 @@ export function buildBehaviorObservations(
     hashtags.push("#InDemandInbox");
     observations.push({
       label: "Inbox Magnet",
-      detail: `You receive more DMs (${formatCount(received)}) than you send (${formatCount(sent)}), and have reacted ${formatCount(data.totalMessageReactions ?? 0)} times.`,
+      detail: `You receive more DMs (${formatCount(received)}) than you send (${formatCount(sent)}) and have reacted ${formatCount(data.totalMessageReactions ?? 0)} times.`,
       });
   } else if (data.messagesCount > 500) {
     hashtags.push("#DMFirst");
@@ -152,7 +152,7 @@ export function getPersonaReason(data: WrappedReportData): string {
     )} stories.`;
   }
   if (title.includes("Story Reactor")) {
-    return `You made ${formatCount(data.storyInteractionsCount)} story reactions, polls, and sliders.`;
+    return `You made ${formatCount(data.storyInteractionsCount)} story reactions, polls and sliders.`;
   }
   if (title.includes("Creator Magnet")) {
     return `You have ${formatCount(data.followersCount)} followers while following ${formatCount(

@@ -20,6 +20,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { Button } from "@/components";
 import {
@@ -42,7 +43,7 @@ const RATIO_OPTIONS: Array<{
   {
     id: "wide",
     label: "Wide",
-    frameClass: "w-full min-h-130 sm:min-h-145",
+    frameClass: "w-full h-135 sm:h-145",
     fullscreenClass: "w-full max-w-5xl min-h-[82vh]",
   },
   {
@@ -85,11 +86,30 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollTopRef = useRef<number | null>(null);
+  const savedScrollYRef = useRef<number | null>(null);
   const slides = useMemo(() => buildWrappedSlides(data), [data]);
 
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (!active) {
+        const restore = () => {
+          if (savedScrollYRef.current !== null) {
+            window.scrollTo({
+              top: savedScrollYRef.current,
+              behavior: "instant" as ScrollBehavior,
+            });
+          } else {
+            cardRef.current?.scrollIntoView({
+              block: "center",
+              behavior: "instant" as ScrollBehavior,
+            });
+          }
+        };
+        requestAnimationFrame(restore);
+        window.setTimeout(restore, 80);
+      }
     };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
@@ -100,6 +120,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
     if (document.fullscreenElement) {
       await document.exitFullscreen();
     } else if (cardRef.current.requestFullscreen) {
+      savedScrollYRef.current = window.scrollY;
       await cardRef.current.requestFullscreen();
     }
   };
@@ -339,10 +360,21 @@ export function StoryDeck({ data }: StoryDeckProps) {
         ref={cardRef}
         className={
           isFullscreen
-            ? "flex h-screen w-screen items-center justify-center bg-white dark:bg-black p-4"
+            ? "relative flex h-screen w-screen items-center justify-center bg-white dark:bg-black p-4"
             : "w-full"
         }
       >
+        {isFullscreen && (
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label="Exit fullscreen"
+            className="absolute right-4 top-4 z-50 inline-flex items-center gap-1.5 rounded-full bg-black/70 dark:bg-white/20 px-3.5 py-2 text-xs font-semibold text-white shadow-lg hover:bg-black/85 dark:hover:bg-white/30 cursor-pointer backdrop-blur-xs"
+          >
+            <X className="h-4 w-4" />
+            <span>Exit</span>
+          </button>
+        )}
         <div
           className={`relative overflow-hidden rounded-3xl bg-linear-to-br ${theme.bg} p-6 sm:p-8 text-white shadow-2xl ${
             isFullscreen ? activeRatio.fullscreenClass : activeRatio.frameClass
@@ -414,7 +446,13 @@ export function StoryDeck({ data }: StoryDeckProps) {
 
             {/* 2x2 Stat Grid with Hairline Dividers */}
             {current.stats && current.stats.length > 0 && (
-              <div className="grid grid-cols-2 gap-x-5 gap-y-4 pt-4 border-t border-white/15 text-left items-start">
+              <div
+                className={`grid gap-x-5 gap-y-4 pt-4 border-t border-white/15 text-left items-start ${
+                  current.stats.length > 4
+                    ? "grid-cols-2 sm:grid-cols-3"
+                    : "grid-cols-2"
+                }`}
+              >
                 {current.stats.map((cell) => (
                   <div key={cell.label} className="space-y-1 min-w-0">
                     <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/70 whitespace-nowrap">

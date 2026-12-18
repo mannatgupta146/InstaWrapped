@@ -98,7 +98,7 @@ export function computePersona(
     {
       title: "The VIP Inbox",
       description:
-        "Everyone comes to you with updates, memes, and tea while you reply at your own pace.",
+        "Everyone comes to you with updates, memes and tea while you reply at your own pace.",
       score:
         messagesReceived > 500 && messagesReceived > messagesSent * 1.45
           ? 72 + Math.min(25, (messagesReceived - messagesSent) / 150)
@@ -120,7 +120,7 @@ export function computePersona(
     {
       title: "The Aesthetic Curator",
       description:
-        "Your Saved folder is a museum of recipes, fits, and ideas you swear you will revisit.",
+        "Your Saved folder is a museum of recipes, fits and ideas you swear you will revisit.",
       score:
         savedCount >= 200
           ? 48 + Math.min(45, savedCount / 18) + (savedCount >= likesCount * 0.05 ? 10 : 0)
@@ -138,7 +138,7 @@ export function computePersona(
     {
       title: "The Story Addict",
       description:
-        "Polls, sliders, likes, and quick reactions: you never skip a single story in your tray.",
+        "Polls, sliders, likes and quick reactions: you never skip a single story in your tray.",
       score:
         storyInteractionsCount >= 1500
           ? 65 + Math.min(35, storyInteractionsCount / 300)
@@ -194,7 +194,7 @@ export function computePersona(
     {
       title: "The Feed Connoisseur",
       description:
-        "You balance liking, saving, and chatting like a seasoned Instagram veteran.",
+        "You balance liking, saving and chatting like a seasoned Instagram veteran.",
       score:
         likesCount >= 1000 && savedCount >= 100 && messagesCount >= 500
           ? 60 + Math.min(20, (likesCount + savedCount) / 1000)
@@ -257,7 +257,7 @@ export function computePersona(
     {
       title: "The Storyteller",
       description:
-        "Your grid stays clean while your Stories document every coffee run, trip, and sunset.",
+        "Your grid stays clean while your Stories document every coffee run, trip and sunset.",
       score:
         contentStoriesCount >= 25 && contentStoriesCount > totalPostsMade * 2
           ? 68 + Math.min(25, contentStoriesCount * 0.4)
@@ -275,7 +275,7 @@ export function computePersona(
     {
       title: "The Social Butterfly",
       description:
-        "DMs, stories, likes, and comments: you bring high energy to every corner of the app.",
+        "DMs, stories, likes and comments: you bring high energy to every corner of the app.",
       score:
         messagesCount >= 1500 &&
         likesCount >= 1500 &&
@@ -287,7 +287,7 @@ export function computePersona(
     {
       title: "The Silent Admirer",
       description:
-        "You double-tap what hits, keep your circle tight, and browse at your own pace.",
+        "You double-tap what hits, keep your circle tight and browse at your own pace.",
       score: 35,
     },
   ];

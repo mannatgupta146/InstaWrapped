@@ -12,7 +12,7 @@ export function FeaturesSection() {
     {
       icon: Lock,
       title: "100% Local & Private",
-      desc: "Your messages, likes, and searches never leave your browser.",
+      desc: "Your messages, likes and searches never leave your browser.",
     },
     {
       icon: Sparkles,

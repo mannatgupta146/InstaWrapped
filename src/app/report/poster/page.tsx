@@ -131,7 +131,7 @@ function PosterBuilderInner() {
             Create Top {visibleItems.length} Poster
           </h1>
           <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-            Pick a ranking, style, and Instagram size to download and post.
+            Pick a ranking, style and Instagram size to download and post.
           </p>
         </div>
         <Link href={backHref}>

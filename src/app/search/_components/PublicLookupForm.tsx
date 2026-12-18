@@ -47,7 +47,7 @@ export function PublicLookupForm({ onProfileReady }: PublicLookupFormProps) {
           <p className="text-sm leading-relaxed text-[#737373] dark:text-[#a8a8a8]">
             Search a username and this page tries real fetch routes in order.
             The first route that returns real public data builds your report.
-            No password, and no invented stats. Private accounts show basic
+            No password and no invented stats. Private accounts show basic
             public info only.
           </p>
         </div>

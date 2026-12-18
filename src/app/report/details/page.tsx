@@ -25,7 +25,7 @@ export default function ReportDetailsPage() {
                 @{wrappedReport.username}, Detailed Stats
               </h1>
               <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-                Full creator rankings, conversations, non-mutuals, and export summary.
+                Full creator rankings, conversations, non-mutuals and export summary.
               </p>
             </div>
             <Link href="/report">

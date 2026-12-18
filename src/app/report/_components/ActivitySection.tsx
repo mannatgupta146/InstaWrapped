@@ -214,7 +214,7 @@ export function ActivitySection({ data }: { data: WrappedReportData }) {
             totalStat: data.storyInteractionsCount,
             caption: `${formatCount(
               data.storyInteractionsCount
-            )} total story interactions across polls, likes, and sliders.`,
+            )} total story interactions across polls, likes and sliders.`,
             kind: "stories" as const,
           },
         ]

@@ -51,7 +51,7 @@ export function TimeChartsSection({ data }: { data: WrappedReportData }) {
       key: "activity-month",
       shortLabel: "Activity / Month",
       title: "Activity by Month",
-      subtitle: "Likes, saves, comments, and messages combined",
+      subtitle: "Likes, saves, comments and messages combined",
       points: data.activityByMonth,
       accentColor: "#0095f6",
       xLabels: [

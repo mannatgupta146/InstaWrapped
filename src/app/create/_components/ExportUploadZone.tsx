@@ -85,7 +85,7 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <SectionHeader
           title="Upload Instagram Export"
-          subtitle="Drop your export ZIP, pick JSON/HTML files, or select an unzipped folder. Media files are skipped automatically."
+          subtitle="Drop your export ZIP, pick JSON/HTML files or select an unzipped folder. Media files are skipped automatically."
           badge="Recommended"
         />
         <Button
@@ -159,7 +159,7 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
         <p className="text-sm sm:text-base font-semibold text-[#262626] dark:text-[#f5f5f5]">
           {isParsing
             ? "Analyzing your Instagram history..."
-            : "Drop your Instagram export .zip here, or click to upload"}
+            : "Drop your Instagram export .zip here or click to upload"}
         </p>
         <p className="mt-1 text-xs text-[#737373] dark:text-[#a8a8a8]">
           Supports both JSON (best) and HTML exports, even multi-GB archives.

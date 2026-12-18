@@ -8,7 +8,7 @@ export function PrivacyNotice() {
       <p>
         <strong className="font-semibold">100% Local &amp; Private:</strong>{" "}
         Your Instagram export ZIP is parsed directly in your browser. Nothing is
-        uploaded to any server, and we never ask for your Instagram password.
+        uploaded to any server and we never ask for your Instagram password.
       </p>
     </div>
   );

@@ -188,8 +188,6 @@ export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
         { value: formatCount(data.savedCount), label: "Saved" },
         { value: formatCount(data.commentsCount), label: "Comments" },
         { value: formatCount(data.messagesCount), label: "Messages" },
-        { value: formatCount(data.searchesCount), label: "Searches" },
-        { value: formatCount(data.storyInteractionsCount), label: "Stories" },
       ],
       colors: ["#120822", "#831843", "#ea580c"],
     },
@@ -354,7 +352,8 @@ export function drawSlideToCanvas(
     }
   }
 
-  const statsRows = slide.stats ? Math.ceil(slide.stats.length / 2) : 0;
+  const statsCols = slide.stats && slide.stats.length > 4 ? 3 : 2;
+  const statsRows = slide.stats ? Math.ceil(slide.stats.length / statsCols) : 0;
   const statsGridHeight = statsRows > 0 ? statsRows * Math.round(baseScale * 0.115) + 28 : 0;
   const badgeRadius = Math.round(baseScale * 0.044);
 
@@ -452,21 +451,24 @@ export function drawSlideToCanvas(
     ctx.stroke();
 
     const rowHeight = Math.round(baseScale * 0.115);
-    const colWidth = innerWidth / 2;
+    const colWidth = innerWidth / statsCols;
     const valSize = Math.round(baseScale * 0.036);
     const lblSize = Math.round(baseScale * 0.022);
 
-    // Vertical center divider
-    ctx.beginPath();
-    ctx.moveTo(centerX, y + 14);
-    ctx.lineTo(centerX, y + 14 + statsRows * rowHeight - 10);
-    ctx.stroke();
+    // Vertical dividers
+    for (let c = 1; c < statsCols; c++) {
+      const dx = innerX + c * colWidth;
+      ctx.beginPath();
+      ctx.moveTo(dx, y + 14);
+      ctx.lineTo(dx, y + 14 + statsRows * rowHeight - 10);
+      ctx.stroke();
+    }
 
     ctx.textAlign = "left";
     slide.stats.forEach((cell, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const cellX = innerX + col * colWidth + (col === 1 ? 24 : 0);
+      const col = idx % statsCols;
+      const row = Math.floor(idx / statsCols);
+      const cellX = innerX + col * colWidth + (col > 0 ? 20 : 0);
       const cellY = y + 26 + row * rowHeight;
 
       ctx.fillStyle = "rgba(255,255,255,0.72)";
@@ -579,116 +581,120 @@ export function startWrappedSynthTrack(
 
   const ctx = new AudioCtx();
   const dest = ctx.createMediaStreamDestination();
+
+  // Smooth, warm ambient low-pass bus (zero harsh frequencies or artificial drums)
+  const masterFilter = ctx.createBiquadFilter();
+  masterFilter.type = "lowpass";
+  masterFilter.frequency.setValueAtTime(1900, ctx.currentTime);
+
   const master = ctx.createGain();
-  master.gain.value = 0.28;
+  master.gain.value = 0.34;
+  masterFilter.connect(master);
   master.connect(dest);
   if (options.connectSpeakers) {
     master.connect(ctx.destination);
   }
 
-  // Smooth lo-fi / synth-pop progression: Fmaj7 -> Em7 -> Dm7 -> Cmaj7
-  const chords = [
-    [174.61, 220.0, 261.63, 329.63],
-    [164.81, 196.0, 246.94, 293.66],
-    [146.83, 174.61, 220.0, 261.63],
-    [130.81, 164.81, 196.0, 246.94],
-  ];
-  const melody = [
-    523.25, 659.25, 587.33, 440.0,
-    493.88, 587.33, 523.25, 392.0,
-    440.0, 523.25, 493.88, 349.23,
-    392.0, 493.88, 523.25, 659.25,
+  // Lush stereo-feeling reverb/echo feedback network
+  const delayA = ctx.createDelay(1.0);
+  delayA.delayTime.value = 0.36;
+  const delayB = ctx.createDelay(1.0);
+  delayB.delayTime.value = 0.52;
+  const fbA = ctx.createGain();
+  fbA.gain.value = 0.36;
+  const fbB = ctx.createGain();
+  fbB.gain.value = 0.3;
+  const echoFilter = ctx.createBiquadFilter();
+  echoFilter.type = "lowpass";
+  echoFilter.frequency.value = 1200;
+
+  delayA.connect(echoFilter);
+  delayB.connect(echoFilter);
+  echoFilter.connect(fbA);
+  echoFilter.connect(fbB);
+  fbA.connect(delayB);
+  fbB.connect(delayA);
+  echoFilter.connect(masterFilter);
+
+  // Emotional, warm Memory/Wrapped progression: Cmaj9 -> Am9 -> Fmaj9 -> G6
+  const bars = [
+    {
+      bass: 65.41, // C2
+      pad: [130.81, 196.0, 246.94, 293.66], // C3 G3 B3 D4
+      arp: [261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66, 329.63],
+    },
+    {
+      bass: 55.0, // A1
+      pad: [110.0, 164.81, 220.0, 246.94], // A2 E3 A3 B3
+      arp: [220.0, 261.63, 329.63, 392.0, 329.63, 261.63, 246.94, 261.63],
+    },
+    {
+      bass: 87.31, // F2
+      pad: [174.61, 220.0, 261.63, 329.63], // F3 A3 C4 E4
+      arp: [174.61, 220.0, 261.63, 329.63, 392.0, 329.63, 261.63, 220.0],
+    },
+    {
+      bass: 98.0, // G2
+      pad: [196.0, 246.94, 293.66, 329.63], // G3 B3 D4 E4
+      arp: [196.0, 246.94, 293.66, 392.0, 329.63, 293.66, 246.94, 293.66],
+    },
   ];
 
-  // Pre-build short noise buffer for soft hi-hat
-  const hatBuffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.05), ctx.sampleRate);
-  const hatData = hatBuffer.getChannelData(0);
-  for (let i = 0; i < hatData.length; i++) {
-    hatData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (hatData.length * 0.25));
-  }
-
-  const stepSec = 0.275; // ~109 BPM 8th-note groove
+  const stepSec = 0.36; // Gentle, flowing ~83 BPM arpeggio
   const totalSec = totalMs / 1000;
 
   for (let t = 0, step = 0; t < totalSec; t += stepSec, step++) {
     const startTime = ctx.currentTime + t;
-    const barIndex = Math.floor(step / 8) % chords.length;
-    const chord = chords[barIndex];
+    const bar = bars[Math.floor(step / 8) % bars.length];
+    const beatInBar = step % 8;
 
-    // Warm pad + bass on beat 1 of each bar
-    if (step % 8 === 0) {
+    // Lush slow-swelling pad chord + warm sub-bass on beat 1 of each bar
+    if (beatInBar === 0) {
+      const barDur = stepSec * 8;
+      for (const freq of bar.pad) {
+        for (const detune of [-5, 5]) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, startTime);
+          osc.detune.setValueAtTime(detune, startTime);
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.linearRampToValueAtTime(0.045, startTime + 0.55);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + barDur + 0.4);
+          osc.connect(gain);
+          gain.connect(masterFilter);
+          osc.start(startTime);
+          osc.stop(startTime + barDur + 0.45);
+        }
+      }
+
       const bass = ctx.createOscillator();
       const bassGain = ctx.createGain();
       bass.type = "sine";
-      bass.frequency.setValueAtTime(chord[0] / 2, startTime);
+      bass.frequency.setValueAtTime(bar.bass, startTime);
       bassGain.gain.setValueAtTime(0.001, startTime);
-      bassGain.gain.exponentialRampToValueAtTime(0.32, startTime + 0.03);
-      bassGain.gain.exponentialRampToValueAtTime(0.001, startTime + stepSec * 7.5);
+      bassGain.gain.linearRampToValueAtTime(0.24, startTime + 0.25);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, startTime + barDur + 0.2);
       bass.connect(bassGain);
-      bassGain.connect(master);
+      bassGain.connect(masterFilter);
       bass.start(startTime);
-      bass.stop(startTime + stepSec * 7.8);
-
-      for (const freq of chord) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, startTime);
-        gain.gain.setValueAtTime(0.001, startTime);
-        gain.gain.exponentialRampToValueAtTime(0.09, startTime + 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, startTime + stepSec * 7.5);
-        osc.connect(gain);
-        gain.connect(master);
-        osc.start(startTime);
-        osc.stop(startTime + stepSec * 7.8);
-      }
+      bass.stop(startTime + barDur + 0.25);
     }
 
-    // Soft kick on beats 1 & 5
-    if (step % 4 === 0) {
-      const kick = ctx.createOscillator();
-      const kickGain = ctx.createGain();
-      kick.type = "sine";
-      kick.frequency.setValueAtTime(115, startTime);
-      kick.frequency.exponentialRampToValueAtTime(42, startTime + 0.11);
-      kickGain.gain.setValueAtTime(0.38, startTime);
-      kickGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.14);
-      kick.connect(kickGain);
-      kickGain.connect(master);
-      kick.start(startTime);
-      kick.stop(startTime + 0.16);
-    }
-
-    // Crisp off-beat hi-hat
-    if (step % 2 === 1) {
-      const hat = ctx.createBufferSource();
-      hat.buffer = hatBuffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = "highpass";
-      filter.frequency.value = 6500;
-      const hatGain = ctx.createGain();
-      hatGain.gain.value = 0.12;
-      hat.connect(filter);
-      filter.connect(hatGain);
-      hatGain.connect(master);
-      hat.start(startTime);
-    }
-
-    // Bell-like lead melody on every 2nd step
-    if (step % 2 === 0) {
-      const note = melody[Math.floor(step / 2) % melody.length];
-      const lead = ctx.createOscillator();
-      const leadGain = ctx.createGain();
-      lead.type = "sine";
-      lead.frequency.setValueAtTime(note, startTime);
-      leadGain.gain.setValueAtTime(0.001, startTime);
-      leadGain.gain.exponentialRampToValueAtTime(0.16, startTime + 0.02);
-      leadGain.gain.exponentialRampToValueAtTime(0.001, startTime + stepSec * 1.7);
-      lead.connect(leadGain);
-      leadGain.connect(master);
-      lead.start(startTime);
-      lead.stop(startTime + stepSec * 1.8);
-    }
+    // Soft felt-piano / harp-like arpeggio note flowing into the echo network
+    const arpFreq = bar.arp[beatInBar];
+    const note = ctx.createOscillator();
+    const noteGain = ctx.createGain();
+    note.type = "sine";
+    note.frequency.setValueAtTime(arpFreq, startTime);
+    noteGain.gain.setValueAtTime(0.001, startTime);
+    noteGain.gain.linearRampToValueAtTime(0.09, startTime + 0.035);
+    noteGain.gain.exponentialRampToValueAtTime(0.001, startTime + stepSec * 2.4);
+    note.connect(noteGain);
+    noteGain.connect(masterFilter);
+    noteGain.connect(delayA);
+    note.start(startTime);
+    note.stop(startTime + stepSec * 2.5);
   }
 
   return {

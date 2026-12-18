@@ -39,7 +39,7 @@ export default function ReportPage() {
           </h1>
           <p className="mx-auto max-w-md text-sm text-[#737373] dark:text-[#a8a8a8]">
             Upload your Instagram export ZIP on Create Wrapped, search a public
-            username, or preview a sample report right now.
+            username or preview a sample report right now.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link href="/create">
