@@ -1,9 +1,36 @@
 "use client";
 
-import React, { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { formatCompactCount, formatCount } from "@/lib/formatters";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Image as ImageIcon,
+  Images,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { Button } from "@/components";
+import {
+  buildWrappedSlides,
+  downloadAllSlidesZip,
+  downloadSingleSlidePng,
+  downloadWrappedVideo,
+  startWrappedSynthTrack,
+  type CardRatio,
+} from "@/lib/export/mediaExport";
 import type { WrappedReportData } from "@/types";
+
+const RATIO_OPTIONS: Array<{ id: CardRatio; label: string; frameClass: string }> = [
+  { id: "wide", label: "Wide", frameClass: "w-full min-h-130 sm:min-h-145" },
+  { id: "9:16", label: "9:16", frameClass: "mx-auto w-full max-w-sm aspect-9/16" },
+  { id: "4:5", label: "4:5", frameClass: "mx-auto w-full max-w-md aspect-4/5" },
+  { id: "1:1", label: "1:1", frameClass: "mx-auto w-full max-w-lg aspect-square" },
+];
+
+const SLIDE_MS = 2200;
 
 interface StoryDeckProps {
   data: WrappedReportData;
@@ -11,138 +38,383 @@ interface StoryDeckProps {
 
 export function StoryDeck({ data }: StoryDeckProps) {
   const [index, setIndex] = useState(0);
+  const [ratio, setRatio] = useState<CardRatio>("wide");
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [videoPct, setVideoPct] = useState<number>(0);
+  const [withMusic, setWithMusic] = useState<boolean>(true);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [slideProgress, setSlideProgress] = useState<number>(100);
 
-  const slides = [
+  const audioRef = useRef<{ stop: () => void } | null>(null);
+  const controlsRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollTopRef = useRef<number | null>(null);
+  const slides = useMemo(() => buildWrappedSlides(data), [data]);
+
+  const handleRatioChange = (nextRatio: CardRatio) => {
+    if (controlsRef.current) {
+      pendingScrollTopRef.current = controlsRef.current.getBoundingClientRect().top;
+    }
+    setRatio(nextRatio);
+  };
+
+  useLayoutEffect(() => {
+    if (pendingScrollTopRef.current === null || !controlsRef.current) return;
+    const nextTop = controlsRef.current.getBoundingClientRect().top;
+    const delta = nextTop - pendingScrollTopRef.current;
+    pendingScrollTopRef.current = null;
+    if (Math.abs(delta) > 1) {
+      window.scrollBy({ top: delta, behavior: "instant" as ScrollBehavior });
+    }
+  }, [ratio]);
+
+  const stopPlayback = () => {
+    setIsPlaying(false);
+    setSlideProgress(100);
+    audioRef.current?.stop();
+    audioRef.current = null;
+  };
+
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    const remainingSlides = slides.length - index;
+    if (withMusic) {
+      audioRef.current = startWrappedSynthTrack(remainingSlides * SLIDE_MS, {
+        connectSpeakers: true,
+      });
+    }
+
+    let currentIdx = index;
+    let slideStart = performance.now();
+    let rafId = 0;
+
+    const tick = () => {
+      const elapsed = performance.now() - slideStart;
+      if (elapsed >= SLIDE_MS) {
+        if (currentIdx + 1 >= slides.length) {
+          stopPlayback();
+          return;
+        }
+        currentIdx += 1;
+        slideStart = performance.now();
+        setIndex(currentIdx);
+        setSlideProgress(0);
+      } else {
+        setSlideProgress(Math.round((elapsed / SLIDE_MS) * 100));
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      audioRef.current?.stop();
+      audioRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying]);
+
+  const togglePlay = () => {
+    if (isPlaying) {
+      stopPlayback();
+    } else {
+      if (index === slides.length - 1) setIndex(0);
+      setSlideProgress(0);
+      setIsPlaying(true);
+    }
+  };
+
+  const themes = [
     {
-      gradient: "from-pink-600 via-rose-500 to-amber-500",
-      eyebrow: "YOUR INSTAGRAM WRAPPED",
-      title: `@${data.username}`,
-      stat:
-        data.earliestYear && data.latestYear
-          ? data.earliestYear === data.latestYear
-            ? `${data.latestYear}`
-            : `${data.earliestYear} - ${data.latestYear}`
-          : "All Time",
-      subtitle: data.fullName
-        ? `Welcome back, ${data.fullName}. Here is your year in numbers.`
-        : "Your entire Instagram story, distilled into 6 slides.",
+      bg: "from-[#1a0b2e] via-[#831843] to-[#f97316]",
+      orb1: "bg-pink-400/35",
+      orb2: "bg-amber-300/30",
     },
     {
-      gradient: "from-violet-600 via-fuchsia-600 to-pink-500",
-      eyebrow: "YOUR CIRCLE",
-      title: `${formatCompactCount(data.followersCount)} Followers`,
-      stat: `${formatCompactCount(data.mutualsCount)} Mutuals`,
-      subtitle: `You follow ${formatCount(data.followingCount)} accounts. ${formatCount(
-        data.notFollowingBack.length
-      )} don't follow you back.`,
+      bg: "from-[#0f0c29] via-[#5b21b6] to-[#ec4899]",
+      orb1: "bg-violet-400/35",
+      orb2: "bg-fuchsia-300/30",
     },
     {
-      gradient: "from-orange-500 via-red-500 to-pink-600",
-      eyebrow: "DOUBLE-TAPS & SAVES",
-      title: `${formatCompactCount(data.likesCount)} Likes`,
-      stat: `${formatCompactCount(data.savedCount)} Saved`,
-      subtitle: `Plus ${formatCount(data.commentsCount)} comments and ${formatCount(
-        data.storyInteractionsCount
-      )} story interactions.`,
+      bg: "from-[#2d0a18] via-[#dc2626] to-[#fb923c]",
+      orb1: "bg-orange-300/35",
+      orb2: "bg-rose-400/30",
     },
     {
-      gradient: "from-blue-600 via-indigo-600 to-purple-600",
-      eyebrow: "IN THE DMS",
-      title: `${formatCompactCount(data.messagesCount)} Messages`,
-      stat: data.topConversations[0]?.label ?? "Quiet Inbox",
-      subtitle: data.topConversations[0]
-        ? `Your #1 chat with ${formatCount(data.topConversations[0].count)} messages.`
-        : "No DM threads were included in this export.",
+      bg: "from-[#091540] via-[#1d4ed8] to-[#7c3aed]",
+      orb1: "bg-cyan-400/35",
+      orb2: "bg-indigo-300/30",
     },
     {
-      gradient: "from-emerald-600 via-teal-600 to-cyan-600",
-      eyebrow: "TOP OBSESSION",
-      title: data.topLikedCreators[0]?.label ?? "Feed Explorer",
-      stat: data.topLikedCreators[0]
-        ? `${formatCount(data.topLikedCreators[0].count)} likes`
-        : `${formatCount(data.searchesCount)} searches`,
-      subtitle: data.topSearches[0]
-        ? `Top search: "${data.topSearches[0].label}"`
-        : "You kept your search history clean.",
+      bg: "from-[#022c22] via-[#0d9488] to-[#06b6d4]",
+      orb1: "bg-emerald-300/35",
+      orb2: "bg-cyan-300/30",
     },
     {
-      gradient: "from-neutral-900 via-pink-950 to-purple-950",
-      eyebrow: "YOUR IG PERSONA",
-      title: `${data.persona.emoji} ${data.persona.title}`,
-      stat: "Wrapped Complete",
-      subtitle: data.persona.description,
+      bg: "from-[#0c1445] via-[#0284c7] to-[#4f46e5]",
+      orb1: "bg-sky-300/35",
+      orb2: "bg-blue-400/30",
+    },
+    {
+      bg: "from-[#09090b] via-[#701a75] to-[#4c1d95]",
+      orb1: "bg-fuchsia-400/30",
+      orb2: "bg-purple-300/25",
+    },
+    {
+      bg: "from-[#1e1b4b] via-[#be185d] to-[#2563eb]",
+      orb1: "bg-rose-400/35",
+      orb2: "bg-blue-300/30",
     },
   ];
 
   const current = slides[index];
-  const prev = () => setIndex((i) => Math.max(0, i - 1));
-  const next = () => setIndex((i) => Math.min(slides.length - 1, i + 1));
+  const theme = themes[index % themes.length];
+  const activeRatio = RATIO_OPTIONS.find((r) => r.id === ratio) ?? RATIO_OPTIONS[0];
+
+  const prev = () => {
+    stopPlayback();
+    setIndex((i) => Math.max(0, i - 1));
+  };
+  const next = () => {
+    stopPlayback();
+    setIndex((i) => Math.min(slides.length - 1, i + 1));
+  };
+
+  const handleDownloadSlide = async () => {
+    stopPlayback();
+    setBusyAction("png");
+    try {
+      await downloadSingleSlidePng(slides, index, ratio, data.username);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDownloadAllPngs = async () => {
+    stopPlayback();
+    setBusyAction("zip");
+    try {
+      await downloadAllSlidesZip(slides, ratio, data.username);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDownloadVideo = async () => {
+    stopPlayback();
+    setBusyAction("video");
+    setVideoPct(0);
+    try {
+      await downloadWrappedVideo(
+        slides,
+        ratio,
+        data.username,
+        setVideoPct,
+        withMusic
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   return (
-    <div className="w-full">
+    <div className="w-full space-y-3">
+      {/* 3D Layered Story Card */}
       <div
-        className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${current.gradient} p-6 sm:p-8 text-white shadow-xl min-h-130 sm:min-h-145 flex flex-col justify-between select-none`}
+        className={`relative overflow-hidden rounded-3xl bg-linear-to-br ${theme.bg} p-6 sm:p-8 text-white shadow-2xl ${activeRatio.frameClass} flex flex-col justify-between select-none transition-all duration-300`}
       >
+        {/* 3D Ambient Spheres & Perspective Glow */}
+        <div
+          className={`pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full ${theme.orb1} blur-3xl`}
+        />
+        <div
+          className={`pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full ${theme.orb2} blur-3xl`}
+        />
+        {/* Decorative 3D Floating Glass Rings */}
+        <div className="pointer-events-none absolute top-14 -right-12 h-44 w-44 rounded-full border border-white/15 bg-white/5 shadow-[inset_0_2px_12px_rgba(255,255,255,0.25)] rotate-12" />
+        <div className="pointer-events-none absolute bottom-16 -left-10 h-32 w-32 rounded-3xl border border-white/15 bg-white/5 shadow-[inset_0_2px_10px_rgba(255,255,255,0.2)] -rotate-12" />
+
         {/* Top story progress bars */}
-        <div className="space-y-3">
+        <div className="relative z-10 space-y-3">
           <div className="flex gap-1.5">
-            {slides.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Go to slide ${i + 1}`}
-                onClick={() => setIndex(i)}
-                className="h-1 flex-1 overflow-hidden rounded-full bg-white/30 cursor-pointer"
-              >
-                <div
-                  className={`h-full rounded-full bg-white transition-all duration-300 ${
-                    i <= index ? "w-full" : "w-0"
-                  }`}
-                />
-              </button>
-            ))}
+            {slides.map((_, i) => {
+              const widthPct =
+                i < index ? 100 : i === index ? slideProgress : 0;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`Go to slide ${i + 1}`}
+                  onClick={() => {
+                    stopPlayback();
+                    setIndex(i);
+                  }}
+                  className="h-1 flex-1 overflow-hidden rounded-full bg-white/25 cursor-pointer"
+                >
+                  <div
+                    className="h-full rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"
+                    style={{ width: `${widthPct}%` }}
+                  />
+                </button>
+              );
+            })}
           </div>
-          <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-white/80">
-            {current.eyebrow}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold tracking-[0.22em] uppercase text-white/80">
+              {current.eyebrow}
+            </p>
+            <button
+              type="button"
+              aria-label={withMusic ? "Mute music" : "Unmute music"}
+              title={withMusic ? "Music On" : "Muted"}
+              onClick={() => {
+                if (isPlaying) stopPlayback();
+                setWithMusic((v) => !v);
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+            >
+              {withMusic ? (
+                <Volume2 className="h-4 w-4" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-white/70" />
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* Center hero stat */}
-        <div className="space-y-3 my-auto">
-          <h3 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight wrap-break-word">
-            {current.title}
-          </h3>
-          <div className="inline-block rounded-2xl bg-white/15 px-4 py-2 text-lg font-bold backdrop-blur-sm">
-            {current.stat}
+        {/* 3D Elevated Glassmorphic Center Stage */}
+        <div className="relative z-10 my-auto min-h-0 py-2">
+          <div
+            className={`rounded-3xl border border-t-white/30 border-l-white/30 border-r-white/10 border-b-white/10 bg-white/10 backdrop-blur-md shadow-[0_24px_60px_rgba(0,0,0,0.35),inset_0_1px_1px_rgba(255,255,255,0.3)] ${
+              ratio === "1:1"
+                ? "p-4 sm:p-5 space-y-2.5 max-h-full overflow-y-auto"
+                : "p-5 sm:p-7 space-y-3.5"
+            }`}
+          >
+            <h3
+              className={`font-black tracking-tight leading-tight wrap-break-word drop-shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
+                ratio === "1:1" ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"
+              }`}
+            >
+              {current.title}
+            </h3>
+            <div className="inline-block rounded-2xl border border-white/25 bg-white/15 px-3.5 py-1.5 text-sm sm:text-base font-bold shadow-[0_8px_20px_rgba(0,0,0,0.2)] backdrop-blur-sm">
+              {current.stat}
+            </div>
+            <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+              {current.subtitle}
+            </p>
+            {current.list && current.list.length > 0 && (
+              <ul className="space-y-1 pt-2 border-t border-white/15 text-xs font-semibold text-white/95">
+                {current.list.map((row) => (
+                  <li key={row} className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white/80 shrink-0" />
+                    <span>{row}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          <p className="text-sm sm:text-base text-white/90 leading-relaxed">
-            {current.subtitle}
-          </p>
         </div>
 
-        {/* Bottom controls */}
-        <div className="flex items-center justify-between pt-4 border-t border-white/15">
+        {/* Bottom Player Controls */}
+        <div className="relative z-10 flex items-center justify-between pt-4 border-t border-white/15">
           <button
             type="button"
             onClick={prev}
             disabled={index === 0}
-            className="flex items-center gap-1 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+            className="flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed backdrop-blur-xs"
           >
             <ChevronLeft className="h-4 w-4" />
             Prev
           </button>
-          <span className="text-xs font-medium text-white/75">
-            {index + 1} / {slides.length}
-          </span>
+
+          <button
+            type="button"
+            onClick={togglePlay}
+            className="flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/20 px-4 py-1.5 text-xs font-semibold shadow-sm hover:bg-white/30 cursor-pointer backdrop-blur-xs"
+          >
+            {isPlaying ? (
+              <>
+                <Pause className="h-3.5 w-3.5" />
+                <span>Pause ({index + 1}/{slides.length})</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5" />
+                <span>Play ({index + 1}/{slides.length})</span>
+              </>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={next}
             disabled={index === slides.length - 1}
-            className="flex items-center gap-1 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+            className="flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed backdrop-blur-xs"
           >
             Next
             <ChevronRight className="h-4 w-4" />
           </button>
+        </div>
+      </div>
+
+      {/* Bottom Controls: Ratio Switcher + Export Actions */}
+      <div
+        ref={controlsRef}
+        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-1"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {RATIO_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => handleRatioChange(opt.id)}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                ratio === opt.id
+                  ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
+                  : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="whitespace-nowrap"
+            disabled={busyAction !== null}
+            onClick={handleDownloadSlide}
+          >
+            <ImageIcon className="h-3.5 w-3.5" />
+            {busyAction === "png" ? "Saving..." : "Save PNG"}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="whitespace-nowrap"
+            disabled={busyAction !== null}
+            onClick={handleDownloadAllPngs}
+          >
+            <Images className="h-3.5 w-3.5" />
+            {busyAction === "zip" ? "Packing..." : "All PNGs"}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="whitespace-nowrap"
+            disabled={busyAction !== null}
+            onClick={handleDownloadVideo}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {busyAction === "video" ? `${videoPct}%` : "Save Video"}
+          </Button>
         </div>
       </div>
     </div>

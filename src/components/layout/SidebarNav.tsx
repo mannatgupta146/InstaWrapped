@@ -20,7 +20,7 @@ export function SidebarNav() {
   return (
     <>
       {/* Desktop / Tablet Left Sidebar */}
-      <aside className="hidden sm:flex fixed inset-y-0 left-0 z-30 w-[72px] lg:w-[220px] flex-col justify-between border-r border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-black px-2.5 lg:px-3 py-6">
+      <aside className="hidden sm:flex fixed inset-y-0 left-0 z-30 w-18 lg:w-55 flex-col justify-between border-r border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-black px-2.5 lg:px-3 py-6">
         <div className="space-y-7">
           <Link
             href="/"

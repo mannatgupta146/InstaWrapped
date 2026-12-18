@@ -5,9 +5,9 @@ import {
   BadgeCheck,
   Bookmark,
   Heart,
+  Layers,
   LayoutGrid,
   MessageCircle,
-  Play,
   RotateCcw,
   Send,
 } from "lucide-react";
@@ -42,7 +42,7 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
             className="whitespace-nowrap"
             onClick={() => setView("story")}
           >
-            <Play className="h-3.5 w-3.5" />
+            <Layers className="h-3.5 w-3.5" />
             Story Slides
           </Button>
           <Button
