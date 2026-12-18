@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Check, Copy, ExternalLink, Search } from "lucide-react";
+import { ExternalLink, Search } from "lucide-react";
 import { Button, Card, SectionHeader } from "@/components";
 import { formatCount } from "@/lib/formatters";
 import type { ConnectionDetail, WrappedReportData } from "@/types";
@@ -9,7 +9,6 @@ import type { ConnectionDetail, WrappedReportData } from "@/types";
 export function ConnectionsSection({ data }: { data: WrappedReportData }) {
   const [filter, setFilter] = useState("");
   const [sortBy, setSortBy] = useState<"az" | "newest">("newest");
-  const [copied, setCopied] = useState(false);
 
   const items: ConnectionDetail[] = useMemo(() => {
     if (data.notFollowingBackDetails && data.notFollowingBackDetails.length > 0) {
@@ -31,13 +30,6 @@ export function ConnectionsSection({ data }: { data: WrappedReportData }) {
     }
     return list;
   }, [items, filter, sortBy]);
-
-  const handleCopy = async () => {
-    const text = filtered.map((i) => `@${i.username}`).join("\n");
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
 
   return (
     <Card className="space-y-4">
@@ -63,24 +55,6 @@ export function ConnectionsSection({ data }: { data: WrappedReportData }) {
               onClick={() => setSortBy("az")}
             >
               A-Z
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleCopy}
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy
-                </>
-              )}
             </Button>
           </div>
         </div>

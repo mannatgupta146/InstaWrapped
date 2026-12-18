@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildInsightHighlights } from "@/lib/ai/personaInsights";
+import { buildBehaviorObservations } from "@/lib/ai/personaInsights";
 import { isWrappedReportPayload } from "@/lib/validation/schemas";
 
 export async function POST(request: NextRequest) {
@@ -11,8 +11,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const highlights = buildInsightHighlights(payload);
-    return NextResponse.json({ persona: payload.persona, highlights });
+    const { hashtags, observations } = buildBehaviorObservations(payload);
+    return NextResponse.json({ persona: payload.persona, hashtags, observations });
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON body" },

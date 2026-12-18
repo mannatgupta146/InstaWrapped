@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { formatCount } from "@/lib/formatters";
 import type { RankedItem } from "@/types";
@@ -50,7 +50,6 @@ export function RankedBarList({
               href={posterHref}
               className="inline-flex items-center gap-1 rounded-lg bg-[#0095f6] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1877f2] transition-colors"
             >
-              <Sparkles className="h-3 w-3" />
               {items.length > limit ? "Create Poster (Top 10)" : "Create Poster"}
               <ArrowRight className="h-3 w-3" />
             </Link>
@@ -63,11 +62,13 @@ export function RankedBarList({
           {emptyText}
         </p>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="divide-y divide-[#efefef] dark:divide-[#262626]">
           {visibleItems.map((item, idx) => (
             <li
               key={`${item.label}-${idx}`}
-              className="rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212] p-3 space-y-2"
+              className={`py-2.5 space-y-2 ${
+                idx === 0 ? "rounded-xl bg-[#fafafa] dark:bg-[#141414] px-3 mb-1" : "px-1"
+              }`}
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">

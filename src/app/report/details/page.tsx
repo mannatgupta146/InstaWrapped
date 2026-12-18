@@ -7,9 +7,10 @@ import { AppShell, Button, Card } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
 import { ActivitySection } from "../_components/ActivitySection";
-import { ConnectionsSection } from "../_components/ConnectionsSection";
+import { DeepBreakdownSection } from "../_components/DeepBreakdownSection";
 import { InsightsSection } from "../_components/InsightsSection";
 import { OverviewCards } from "../_components/OverviewCards";
+import { TimeChartsSection } from "../_components/TimeChartsSection";
 
 export default function ReportDetailsPage() {
   const { wrappedReport, setWrappedReport } = useWrapped();
@@ -36,8 +37,9 @@ export default function ReportDetailsPage() {
           </div>
 
           <OverviewCards data={wrappedReport} />
+          <TimeChartsSection data={wrappedReport} />
           <ActivitySection data={wrappedReport} />
-          <ConnectionsSection data={wrappedReport} />
+          <DeepBreakdownSection data={wrappedReport} />
           <InsightsSection data={wrappedReport} />
         </div>
       ) : (

@@ -67,6 +67,27 @@ export interface WrappedReportData {
     reactions: number;
     other: number;
   };
+  activityByMonth?: Array<{ label: string; count: number }>;
+  savedByMonth?: Array<{ label: string; count: number }>;
+  activityByHour?: number[];
+  messagesByHour?: number[];
+  weekendActivityPct?: number;
+  weekdayActivityPct?: number;
+  mostActiveDay?: { date: string; count: number };
+  mostActiveMonth?: { label: string; count: number };
+  topMessageReactions?: Array<{ emoji: string; count: number }>;
+  totalMessageReactions?: number;
+  mostMessagedDetail?: {
+    name: string;
+    total: number;
+    sent: number;
+    received: number;
+  };
+  newestFollowers?: ConnectionDetail[];
+  oldestFollowers?: ConnectionDetail[];
+  newestFollowingList?: ConnectionDetail[];
+  keywordSearches?: string[];
+  recentComments?: Array<{ target: string; text?: string; date?: string }>;
 }
 
 export interface ZipParseProgress {

@@ -39,6 +39,7 @@ async function processDataEntries(
   let fullName = "";
 
   const followersSet = new Set<string>();
+  const followerTimestamps = new Map<string, number>();
   const followingSet = new Set<string>();
   const followingTimestamps = new Map<string, number>();
   let newestFollower: { handle: string; ts: number } | null = null;
@@ -82,17 +83,55 @@ async function processDataEntries(
   const conversationsTs = new Map<string, number>();
   const searches = new Map<string, number>();
   const searchesTs = new Map<string, number>();
+  const keywordSearchesSet = new Set<string>();
+  const recentCommentsRaw: Array<{ target: string; text?: string; ts: number }> = [];
+  const messageReactionsMap = new Map<string, number>();
+  let totalMessageReactions = 0;
+  const threadSplitMap = new Map<string, { sent: number; received: number }>();
+
+  const activityMonthMap = new Map<string, number>();
+  const savedMonthMap = new Map<string, number>();
+  const activityDayMap = new Map<string, number>();
+  const activityHourCounts = new Array<number>(24).fill(0);
+  const messageHourCounts = new Array<number>(24).fill(0);
+  let weekendActions = 0;
+  let weekdayActions = 0;
 
   let earliestYear: number | undefined;
   let latestYear: number | undefined;
 
-  const trackTimestamp = (ts?: number) => {
+  const trackTimestamp = (
+    ts?: number,
+    kind?: "activity" | "saved" | "message"
+  ) => {
     if (!ts || !Number.isFinite(ts)) return;
     const ms = ts > 1e12 ? ts : ts * 1000;
-    const year = new Date(ms).getFullYear();
-    if (year >= 2010 && year <= new Date().getFullYear() + 1) {
-      earliestYear = earliestYear ? Math.min(earliestYear, year) : year;
-      latestYear = latestYear ? Math.max(latestYear, year) : year;
+    const d = new Date(ms);
+    const year = d.getFullYear();
+    if (year < 2010 || year > new Date().getFullYear() + 1) return;
+    earliestYear = earliestYear ? Math.min(earliestYear, year) : year;
+    latestYear = latestYear ? Math.max(latestYear, year) : year;
+
+    if (!kind) return;
+    const monthKey = `${year}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const dayKey = `${monthKey}-${String(d.getDate()).padStart(2, "0")}`;
+    const hour = d.getHours();
+    const dayOfWeek = d.getDay();
+
+    activityMonthMap.set(monthKey, (activityMonthMap.get(monthKey) ?? 0) + 1);
+    activityDayMap.set(dayKey, (activityDayMap.get(dayKey) ?? 0) + 1);
+    activityHourCounts[hour] = (activityHourCounts[hour] ?? 0) + 1;
+
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+      weekendActions += 1;
+    } else {
+      weekdayActions += 1;
+    }
+
+    if (kind === "saved") {
+      savedMonthMap.set(monthKey, (savedMonthMap.get(monthKey) ?? 0) + 1);
+    } else if (kind === "message") {
+      messageHourCounts[hour] = (messageHourCounts[hour] ?? 0) + 1;
     }
   };
 
@@ -172,6 +211,7 @@ async function processDataEntries(
         const ts = item.string_list_data?.[0]?.timestamp ?? 0;
         if (handle && !handle.startsWith("__deleted__")) {
           followersSet.add(handle);
+          if (ts > 0) followerTimestamps.set(handle, ts);
           if (!newestFollower || ts > newestFollower.ts) {
             newestFollower = { handle, ts };
           }
@@ -205,7 +245,7 @@ async function processDataEntries(
         const creator = extractHandle(item);
         const ts = item.string_list_data?.[0]?.timestamp;
         if (creator) bump(likedCreators, `@${creator}`, 1, likedCreatorsTs, ts);
-        trackTimestamp(ts);
+        trackTimestamp(ts, "activity");
       }
     } else if (lower.includes("likes/liked_comments")) {
       const entries = extractEntries(json, "likes_comment_likes");
@@ -214,7 +254,7 @@ async function processDataEntries(
         const creator = extractHandle(item);
         const ts = item.string_list_data?.[0]?.timestamp;
         if (creator) bump(likedCreators, `@${creator}`, 1, likedCreatorsTs, ts);
-        trackTimestamp(ts);
+        trackTimestamp(ts, "activity");
       }
     }
 
@@ -234,7 +274,7 @@ async function processDataEntries(
         const ts =
           item.string_list_data?.[0]?.timestamp ?? mapData?.["Saved on"]?.timestamp;
         if (creator) bump(savedCreators, `@${creator}`, 1, savedCreatorsTs, ts);
-        trackTimestamp(ts);
+        trackTimestamp(ts, "saved");
       }
     }
 
@@ -243,16 +283,35 @@ async function processDataEntries(
       const entries = extractEntries(json, "comments_media_comments", "comments_reels_comments");
       commentsCount += entries.length;
       for (const item of entries) {
-        const mapData = (item as unknown as {
+        const rawItem = item as unknown as {
+          value?: string;
           string_map_data?: Record<string, { value?: string; timestamp?: number }>;
-        }).string_map_data;
+        };
+        const mapData = rawItem.string_map_data;
         const creator =
           extractHandle(item) ||
           normalizeUsername(mapData?.["Media Owner"]?.value ?? "");
         const ts =
           item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp;
-        if (creator) bump(commentedCreators, `@${creator}`, 1, commentedCreatorsTs, ts);
-        trackTimestamp(ts);
+        const commentText =
+          mapData?.Comment?.value ??
+          mapData?.comment?.value ??
+          mapData?.Text?.value ??
+          mapData?.Message?.value ??
+          item.string_list_data?.[0]?.value ??
+          rawItem.value ??
+          "";
+        if (creator) {
+          bump(commentedCreators, `@${creator}`, 1, commentedCreatorsTs, ts);
+          if (ts) {
+            recentCommentsRaw.push({
+              target: creator,
+              text: commentText ? fixInstagramEncoding(commentText) : undefined,
+              ts,
+            });
+          }
+        }
+        trackTimestamp(ts, "activity");
       }
     }
 
@@ -269,7 +328,11 @@ async function processDataEntries(
     if (lower.includes("messages/inbox/") && /message_\d+\.json$/.test(lower)) {
       const thread = json as {
         title?: string;
-        messages?: Array<{ sender_name?: string; timestamp_ms?: number }>;
+        messages?: Array<{
+          sender_name?: string;
+          timestamp_ms?: number;
+          reactions?: Array<{ reaction?: string }>;
+        }>;
       };
       const msgs = Array.isArray(thread.messages) ? thread.messages : [];
       const threadFolder = entry.name.split("/").slice(-2, -1)[0] ?? "Conversation";
@@ -279,16 +342,29 @@ async function processDataEntries(
         const threadName = thread.title ? fixInstagramEncoding(thread.title) : threadFolder;
         bump(conversations, threadName, msgs.length, conversationsTs, msgs[0]?.timestamp_ms);
 
+        const split = threadSplitMap.get(threadName) ?? { sent: 0, received: 0 };
         const meNorm = normalizeUsername(fullName || username);
         for (const m of msgs) {
           const sender = m.sender_name ? normalizeUsername(fixInstagramEncoding(m.sender_name)) : "";
           if (sender && meNorm && sender === meNorm) {
             messagesSent += 1;
+            split.sent += 1;
           } else {
             messagesReceived += 1;
+            split.received += 1;
           }
+          if (Array.isArray(m.reactions)) {
+            for (const r of m.reactions) {
+              if (r.reaction) {
+                const em = fixInstagramEncoding(r.reaction);
+                messageReactionsMap.set(em, (messageReactionsMap.get(em) ?? 0) + 1);
+                totalMessageReactions += 1;
+              }
+            }
+          }
+          trackTimestamp(m.timestamp_ms, "message");
         }
-        trackTimestamp(msgs[0]?.timestamp_ms);
+        threadSplitMap.set(threadName, split);
       }
     }
 
@@ -309,8 +385,12 @@ async function processDataEntries(
       for (const item of entries) {
         const q = item.string_list_data?.[0]?.value ?? item.title ?? "";
         const ts = item.string_list_data?.[0]?.timestamp;
-        if (q) bump(searches, fixInstagramEncoding(q), 1, searchesTs, ts);
-        trackTimestamp(ts);
+        if (q) {
+          const cleanQ = fixInstagramEncoding(q);
+          bump(searches, cleanQ, 1, searchesTs, ts);
+          if (!isProfileSearch) keywordSearchesSet.add(cleanQ);
+        }
+        trackTimestamp(ts, "activity");
       }
     }
 
@@ -382,6 +462,95 @@ async function processDataEntries(
     }
   }
 
+  const formatMonthLabel = (ym: string) => {
+    const [y, m] = ym.split("-");
+    const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const idx = Math.max(0, Math.min(11, Number(m) - 1));
+    return `${names[idx]} ${y}`;
+  };
+
+  const toSortedMonthly = (map: Map<string, number>) =>
+    Array.from(map.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-24)
+      .map(([ym, count]) => ({ label: formatMonthLabel(ym), count }));
+
+  const activityByMonth = toSortedMonthly(activityMonthMap);
+  const savedByMonth = toSortedMonthly(savedMonthMap);
+
+  let mostActiveDay: { date: string; count: number } | undefined;
+  for (const [dayKey, count] of activityDayMap.entries()) {
+    if (!mostActiveDay || count > mostActiveDay.count) {
+      const [y, m, d] = dayKey.split("-").map(Number);
+      const sec = Math.floor(new Date(y, m - 1, d).getTime() / 1000);
+      mostActiveDay = { date: formatUnixDate(sec), count };
+    }
+  }
+
+  let mostActiveMonth: { label: string; count: number } | undefined;
+  for (const [ym, count] of activityMonthMap.entries()) {
+    if (!mostActiveMonth || count > mostActiveMonth.count) {
+      mostActiveMonth = { label: formatMonthLabel(ym), count };
+    }
+  }
+
+  const totalWeekActions = weekendActions + weekdayActions;
+  const weekendActivityPct =
+    totalWeekActions > 0 ? Math.round((weekendActions / totalWeekActions) * 100) : undefined;
+  const weekdayActivityPct =
+    weekendActivityPct !== undefined ? 100 - weekendActivityPct : undefined;
+
+  const topMessageReactions = Array.from(messageReactionsMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([emoji, count]) => ({ emoji, count }));
+
+  const topConversationsList = toRankedList(conversations, 50, conversationsTs, messagesCount);
+  const topConvName = topConversationsList[0]?.label;
+  const topConvSplit = topConvName ? threadSplitMap.get(topConvName) : undefined;
+  const mostMessagedDetail =
+    topConvName && topConversationsList[0] && topConvSplit
+      ? {
+          name: topConvName,
+          total: topConversationsList[0].count,
+          sent: topConvSplit.sent,
+          received: topConvSplit.received,
+        }
+      : undefined;
+
+  const sortedFollowersDesc = Array.from(followersSet)
+    .map((u) => {
+      const ts = followerTimestamps.get(u) ?? 0;
+      return {
+        username: u,
+        ts,
+        followedAt: ts > 0 ? formatUnixDate(ts) : undefined,
+      };
+    })
+    .sort((a, b) => b.ts - a.ts);
+
+  const newestFollowers = sortedFollowersDesc;
+  const oldestFollowers = [...sortedFollowersDesc].reverse();
+  const newestFollowingList = Array.from(followingSet)
+    .map((u) => {
+      const ts = followingTimestamps.get(u) ?? 0;
+      return {
+        username: u,
+        ts,
+        followedAt: ts > 0 ? formatUnixDate(ts) : undefined,
+      };
+    })
+    .sort((a, b) => b.ts - a.ts);
+
+  const recentComments = recentCommentsRaw
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, 10)
+    .map((c) => ({
+      target: c.target,
+      text: c.text,
+      date: formatUnixDate(c.ts),
+    }));
+
   const baseData: Omit<WrappedReportData, "persona"> = {
     mode: "export",
     username,
@@ -401,8 +570,24 @@ async function processDataEntries(
     topLikedCreators: toRankedList(likedCreators, 50, likedCreatorsTs, likesCount),
     topSavedCreators: toRankedList(savedCreators, 50, savedCreatorsTs, savedCount),
     topCommentedCreators: toRankedList(commentedCreators, 50, commentedCreatorsTs, commentsCount),
-    topConversations: toRankedList(conversations, 50, conversationsTs, messagesCount),
+    topConversations: topConversationsList,
     topSearches: toRankedList(searches, 50, searchesTs, searchesCount),
+    activityByMonth,
+    savedByMonth,
+    activityByHour: activityHourCounts,
+    messagesByHour: messageHourCounts,
+    weekendActivityPct,
+    weekdayActivityPct,
+    mostActiveDay,
+    mostActiveMonth,
+    topMessageReactions: topMessageReactions.length > 0 ? topMessageReactions : undefined,
+    totalMessageReactions: totalMessageReactions > 0 ? totalMessageReactions : undefined,
+    mostMessagedDetail,
+    newestFollowers: newestFollowers.length > 0 ? newestFollowers : undefined,
+    oldestFollowers: oldestFollowers.length > 0 ? oldestFollowers : undefined,
+    newestFollowingList: newestFollowingList.length > 0 ? newestFollowingList : undefined,
+    keywordSearches: Array.from(keywordSearchesSet).slice(0, 20),
+    recentComments: recentComments.length > 0 ? recentComments : undefined,
     filesScanned: allCount,
     filesParsed: dataEntries.length,
     mediaSkipped,
@@ -555,6 +740,74 @@ export function createDemoWrappedData(): WrappedReportData {
     contentPostsCount: 34,
     contentReelsCount: 19,
     contentStoriesCount: 142,
+    storyBreakdown: {
+      likes: 210,
+      polls: 124,
+      sliders: 42,
+      questions: 18,
+      reactions: 24,
+      other: 0,
+    },
+    activityByMonth: [
+      { label: "Jan 2026", count: 620 },
+      { label: "Feb 2026", count: 540 },
+      { label: "Mar 2026", count: 780 },
+      { label: "Apr 2026", count: 690 },
+      { label: "May 2026", count: 910 },
+      { label: "Jun 2026", count: 1120 },
+      { label: "Jul 2026", count: 860 },
+      { label: "Aug 2026", count: 990 },
+      { label: "Sep 2026", count: 740 },
+      { label: "Oct 2026", count: 1050 },
+      { label: "Nov 2026", count: 1280 },
+      { label: "Dec 2026", count: 940 },
+    ],
+    savedByMonth: [
+      { label: "Jan 2026", count: 64 },
+      { label: "Feb 2026", count: 88 },
+      { label: "Mar 2026", count: 112 },
+      { label: "Apr 2026", count: 95 },
+      { label: "May 2026", count: 130 },
+      { label: "Jun 2026", count: 146 },
+      { label: "Jul 2026", count: 104 },
+      { label: "Aug 2026", count: 118 },
+      { label: "Sep 2026", count: 92 },
+      { label: "Oct 2026", count: 124 },
+      { label: "Nov 2026", count: 139 },
+      { label: "Dec 2026", count: 82 },
+    ],
+    activityByHour: [
+      120, 65, 30, 15, 10, 18, 45, 110, 220, 310, 390, 420, 480, 510, 460, 440,
+      520, 590, 680, 740, 820, 910, 980, 540,
+    ],
+    messagesByHour: [
+      85, 42, 18, 6, 4, 8, 15, 45, 95, 140, 190, 210, 240, 260, 220, 215, 270,
+      310, 380, 420, 490, 560, 610, 340,
+    ],
+    weekendActivityPct: 31,
+    weekdayActivityPct: 69,
+    mostActiveDay: { date: "Nov 18, 2026", count: 248 },
+    mostActiveMonth: { label: "Nov 2026", count: 1280 },
+    topMessageReactions: [
+      { emoji: "😂", count: 412 },
+      { emoji: "❤️", count: 289 },
+      { emoji: "🔥", count: 146 },
+      { emoji: "😮", count: 74 },
+      { emoji: "🙌", count: 52 },
+    ],
+    totalMessageReactions: 973,
+    mostMessagedDetail: {
+      name: "Weekend Squad",
+      total: 1840,
+      sent: 890,
+      received: 950,
+    },
+    keywordSearches: ["minimal desk setup", "kyoto cafes", "nextjs animations", "film photography"],
+    recentComments: [
+      { target: "sam.kolder", text: "That transition is unreal", date: "Dec 12, 2026" },
+      { target: "sarah_ui", text: "Love the spacing here", date: "Dec 8, 2026" },
+      { target: "dev_memes", text: "Too relatable", date: "Nov 29, 2026" },
+    ],
   };
 
   return {

@@ -6,6 +6,7 @@ export { SectionHeader } from "./ui/SectionHeader";
 export { AppShell } from "./layout/AppShell";
 export { SidebarNav } from "./layout/SidebarNav";
 
+export { BarChartCard } from "./charts/BarChartCard";
 export { RankedBarList } from "./charts/RankedBarList";
 
 export { BrandLogo } from "./shared/BrandLogo";

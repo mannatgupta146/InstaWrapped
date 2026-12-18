@@ -59,50 +59,49 @@ export function ActivitySection({ data }: { data: WrappedReportData }) {
           Top Rankings
         </h2>
         {boards.length > 1 && (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label="Previous ranking"
-              disabled={safeIndex === 0}
-              onClick={() => setIndex((i) => Math.max(0, i - 1))}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next ranking"
-              disabled={safeIndex === boards.length - 1}
-              onClick={() => setIndex((i) => Math.min(boards.length - 1, i + 1))}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+          <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8] tabular-nums">
+            {safeIndex + 1} / {boards.length}
+          </span>
         )}
       </div>
 
-      <RankedBarList
-        key={current.title}
-        title={current.title}
-        items={current.items}
-        emptyText=""
-        unit={current.unit}
-        limit={uniformLimit}
-        posterHref={`/report/poster?board=${current.key}`}
-      />
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        {boards.length > 1 && (
+          <button
+            type="button"
+            aria-label="Previous ranking"
+            disabled={safeIndex === 0}
+            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#121212] text-[#262626] dark:text-[#f5f5f5] shadow-xs hover:bg-[#fafafa] dark:hover:bg-[#1a1a1a] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        )}
 
-      {boards.length > 1 && (
-        <div className="h-1 w-full overflow-hidden rounded-full bg-[#efefef] dark:bg-[#262626]">
-          <div
-            className="h-full rounded-full bg-[#0095f6] transition-all duration-300"
-            style={{
-              width: `${100 / boards.length}%`,
-              marginLeft: `${(safeIndex / boards.length) * 100}%`,
-            }}
+        <div className="min-w-0 flex-1">
+          <RankedBarList
+            key={current.title}
+            title={current.title}
+            items={current.items}
+            emptyText=""
+            unit={current.unit}
+            limit={uniformLimit}
+            posterHref={`/report/poster?board=${current.key}`}
           />
         </div>
-      )}
+
+        {boards.length > 1 && (
+          <button
+            type="button"
+            aria-label="Next ranking"
+            disabled={safeIndex === boards.length - 1}
+            onClick={() => setIndex((i) => Math.min(boards.length - 1, i + 1))}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#121212] text-[#262626] dark:text-[#f5f5f5] shadow-xs hover:bg-[#fafafa] dark:hover:bg-[#1a1a1a] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
