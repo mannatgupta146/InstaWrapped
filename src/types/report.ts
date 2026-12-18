@@ -30,10 +30,35 @@ export interface WrappedReportData {
   topConversations: RankedItem[];
   topSearches: RankedItem[];
   persona: WrappedPersona;
+  filesScanned?: number;
   filesParsed: number;
   mediaSkipped: number;
   earliestYear?: number;
   latestYear?: number;
+  newestFollower?: string;
+  newestFollowing?: string;
+  postLikesCount?: number;
+  commentLikesCount?: number;
+  conversationsCount?: number;
+  messagesSent?: number;
+  messagesReceived?: number;
+  accountSearchesCount?: number;
+  keywordSearchesCount?: number;
+  loginActivityCount?: number;
+  latestLoginDate?: string;
+  adsTopicsCount?: number;
+  adClicksCount?: number;
+  contentPostsCount?: number;
+  contentReelsCount?: number;
+  contentStoriesCount?: number;
+  storyBreakdown?: {
+    likes: number;
+    polls: number;
+    sliders: number;
+    questions: number;
+    reactions: number;
+    other: number;
+  };
 }
 
 export interface ZipParseProgress {

@@ -4,65 +4,129 @@ import { formatCompactCount, formatCount } from "@/lib/formatters";
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
+export interface StatCell {
+  value: string;
+  label: string;
+}
+
+export type SlideIconType =
+  | "user"
+  | "circle"
+  | "heart"
+  | "dm"
+  | "trophy"
+  | "search"
+  | "persona"
+  | "sparkles";
+
 export interface WrappedSlide {
   eyebrow: string;
+  badge: string;
+  icon: SlideIconType;
   title: string;
   stat: string;
   subtitle: string;
+  stats?: StatCell[];
   list?: string[];
   colors: [string, string, string];
 }
 
 export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
+  const yearLabel =
+    data.earliestYear && data.latestYear
+      ? data.earliestYear === data.latestYear
+        ? `${data.latestYear}`
+        : `${data.earliestYear}-${data.latestYear}`
+      : "All Time";
+
   return [
     {
-      eyebrow: "YOUR INSTAGRAM WRAPPED",
+      eyebrow: `WRAPPED • ${yearLabel}`,
+      badge: data.username.slice(0, 2).toUpperCase(),
+      icon: "user",
       title: `@${data.username}`,
-      stat:
-        data.earliestYear && data.latestYear
-          ? data.earliestYear === data.latestYear
-            ? `${data.latestYear}`
-            : `${data.earliestYear} - ${data.latestYear}`
-          : "All Time",
+      stat: `${formatCompactCount(
+        data.likesCount + data.savedCount + data.commentsCount + data.messagesCount
+      )} Total Actions`,
       subtitle: data.fullName
-        ? `Welcome back, ${data.fullName}. Here is your year in numbers.`
-        : "Your entire Instagram story, distilled into shareable slides.",
+        ? `${data.fullName}'s year on Instagram, distilled into numbers.`
+        : "Your year on Instagram, distilled into numbers.",
+      stats: [
+        { value: formatCount(data.followersCount), label: "Followers" },
+        { value: formatCount(data.likesCount), label: "Likes" },
+        { value: formatCount(data.messagesCount), label: "Messages" },
+        { value: formatCount(data.savedCount), label: "Saved" },
+      ],
       colors: ["#1a0b2e", "#831843", "#f97316"],
     },
     {
-      eyebrow: "YOUR CIRCLE",
+      eyebrow: "YOUR CIRCLE • CONNECTIONS",
+      badge: "02",
+      icon: "circle",
       title: `${formatCompactCount(data.followersCount)} Followers`,
       stat: `${formatCompactCount(data.mutualsCount)} Mutuals`,
-      subtitle: `You follow ${formatCount(data.followingCount)} accounts. ${formatCount(
-        data.notFollowingBack.length
-      )} don't follow you back.`,
+      subtitle: "How your Instagram network stacks up.",
+      stats: [
+        { value: formatCount(data.followingCount), label: "Following" },
+        { value: formatCount(data.mutualsCount), label: "Mutuals" },
+        { value: formatCount(data.notFollowingBack.length), label: "Non-Mutuals" },
+        { value: formatCount(data.fans.length), label: "Fans" },
+      ],
       colors: ["#0f0c29", "#5b21b6", "#ec4899"],
     },
     {
-      eyebrow: "DOUBLE-TAPS & SAVES",
+      eyebrow: "ENGAGEMENT • LIKES & SAVES",
+      badge: "03",
+      icon: "heart",
       title: `${formatCompactCount(data.likesCount)} Likes`,
-      stat: `${formatCompactCount(data.savedCount)} Saved`,
-      subtitle: `Plus ${formatCount(data.commentsCount)} comments and ${formatCount(
-        data.storyInteractionsCount
-      )} story interactions.`,
+      stat: `${formatCompactCount(data.savedCount)} Saved Posts`,
+      subtitle: "Every tap and reaction across your feed.",
+      stats: [
+        { value: formatCount(data.likesCount), label: "Likes Given" },
+        { value: formatCount(data.savedCount), label: "Saved" },
+        { value: formatCount(data.commentsCount), label: "Comments" },
+        { value: formatCount(data.storyInteractionsCount), label: "Stories" },
+      ],
       colors: ["#2d0a18", "#dc2626", "#fb923c"],
     },
     {
-      eyebrow: "IN THE DMS",
+      eyebrow: "IN THE DMS • MESSAGING",
+      badge: "DM",
+      icon: "dm",
       title: `${formatCompactCount(data.messagesCount)} Messages`,
-      stat: data.topConversations[0]?.label ?? "Quiet Inbox",
-      subtitle: data.topConversations[0]
-        ? `Your #1 chat with ${formatCount(data.topConversations[0].count)} messages.`
-        : "No DM threads were included in this export.",
+      stat: data.topConversations[0]?.label
+        ? `Top Chat: ${data.topConversations[0].label}`
+        : "Quiet Inbox",
+      subtitle: "Your messaging activity at a glance.",
+      stats: [
+        {
+          value: formatCount(data.conversationsCount ?? data.topConversations.length),
+          label: "Conversations",
+        },
+        {
+          value: data.topConversations[0] ? `${formatCount(data.topConversations[0].count)} msgs` : "0",
+          label: "Top Chat",
+        },
+        {
+          value: formatCount(data.messagesSent ?? 0),
+          label: "Sent",
+        },
+        {
+          value: formatCount(data.messagesReceived ?? 0),
+          label: "Received",
+        },
+      ],
       colors: ["#091540", "#1d4ed8", "#7c3aed"],
     },
     {
       eyebrow: "TOP LIKED CREATORS",
+      badge: "#1",
+      icon: "trophy",
       title: data.topLikedCreators[0]?.label ?? "Feed Explorer",
       stat: data.topLikedCreators[0]
         ? `${formatCount(data.topLikedCreators[0].count)} likes`
         : `${formatCount(data.likesCount)} likes`,
-      subtitle: "Your most-liked accounts:",
+      subtitle: "Accounts you double-tapped the most.",
       list: data.topLikedCreators
         .slice(0, 5)
         .map((c, i) => `${i + 1}. ${c.label} (${formatCount(c.count)})`),
@@ -70,35 +134,43 @@ export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
     },
     {
       eyebrow: "TOP CHATS & SEARCHES",
+      badge: "06",
+      icon: "search",
       title: data.topSearches[0]?.label
         ? `"${data.topSearches[0].label}"`
         : "Top Searches",
-      stat: `${formatCount(data.searchesCount)} total searches`,
-      subtitle: "Your top DM threads:",
-      list: data.topConversations
+      stat: `${formatCount(data.searchesCount)} Total Searches`,
+      subtitle: "Your most searched topics.",
+      list: data.topSearches
         .slice(0, 5)
-        .map((c, i) => `${i + 1}. ${c.label} (${formatCount(c.count)} msgs)`),
+        .map((s, i) => `${i + 1}. ${s.label} (${formatCount(s.count)}x)`),
       colors: ["#0c1445", "#0284c7", "#4f46e5"],
     },
     {
       eyebrow: "YOUR IG CHARACTER",
-      title: `${data.persona.emoji} ${data.persona.title}`,
-      stat: "Personality Unlocked",
+      badge: "ID",
+      icon: "persona",
+      title: data.persona.title,
+      stat: `@${data.username}'s Persona`,
       subtitle: data.persona.description,
+      stats: [
+        { value: data.topLikedCreators[0]?.label ?? "N/A", label: "Top Creator" },
+        { value: data.topConversations[0]?.label ?? "N/A", label: "Top Chat" },
+      ],
       colors: ["#09090b", "#701a75", "#4c1d95"],
     },
     {
-      eyebrow: "FULL YEAR SUMMARY",
-      title: `@${data.username} Wrapped`,
-      stat: `${formatCompactCount(
-        data.likesCount + data.savedCount + data.commentsCount + data.messagesCount
-      )} Total Actions`,
-      subtitle: "Highlights from your archive:",
-      list: [
-        `Followers: ${formatCount(data.followersCount)} | Following: ${formatCount(data.followingCount)}`,
-        `Likes: ${formatCount(data.likesCount)} | Saved: ${formatCount(data.savedCount)}`,
-        `Messages: ${formatCount(data.messagesCount)} | Comments: ${formatCount(data.commentsCount)}`,
-        `Searches: ${formatCount(data.searchesCount)} | Stories: ${formatCount(data.storyInteractionsCount)}`,
+      eyebrow: `THAT'S A WRAP • ${yearLabel}`,
+      badge: "IG",
+      icon: "sparkles",
+      title: `@${data.username}`,
+      stat: data.fullName || `${yearLabel} Edition`,
+      subtitle: "Share your Insta Wrapped with friends.",
+      stats: [
+        { value: formatCount(data.commentsCount), label: "Comments" },
+        { value: formatCount(data.searchesCount), label: "Searches" },
+        { value: formatCount(data.storyInteractionsCount), label: "Stories" },
+        { value: formatCount(data.mutualsCount), label: "Mutuals" },
       ],
       colors: ["#1e1b4b", "#be185d", "#2563eb"],
     },
@@ -232,9 +304,10 @@ export function drawSlideToCanvas(
   const isCompactHeight = height <= width;
 
   // Eyebrow
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  const eyebrowY = Math.round(height * (isCompactHeight ? 0.08 : 0.09));
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
   ctx.font = `700 ${Math.round(baseScale * 0.024)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillText(slide.eyebrow, pad, Math.round(height * (isCompactHeight ? 0.08 : 0.09)));
+  ctx.fillText(slide.eyebrow, pad, eyebrowY);
 
   // Pre-measure content so the 3D glass card hugs it snugly & centers vertically
   const innerPadX = Math.round(width * 0.06);
@@ -262,13 +335,20 @@ export function drawSlideToCanvas(
     }
   }
 
-  const cardPadY = Math.round(baseScale * 0.06);
+  const statsRows = slide.stats ? Math.ceil(slide.stats.length / 2) : 0;
+  const statsGridHeight = statsRows > 0 ? statsRows * Math.round(baseScale * 0.115) + 28 : 0;
+  const badgeRadius = Math.round(baseScale * 0.044);
+
+  const cardPadY = Math.round(baseScale * 0.055);
   const totalContentHeight =
+    badgeRadius * 2 +
+    20 +
     titleLines.length * (titleFontSize * 1.15) +
-    16 +
+    14 +
     pillHeight +
-    28 +
+    26 +
     subLines.length * (subFontSize * 1.38) +
+    statsGridHeight +
     (listWrapped.length > 0 ? 28 + listWrapped.length * (listSize * 1.55) : 0);
 
   const panelHeight = totalContentHeight + cardPadY * 2;
@@ -294,40 +374,94 @@ export function drawSlideToCanvas(
   ctx.roundRect(pad, panelTop, contentWidth, panelHeight, 32);
   ctx.stroke();
 
-  // Render content inside glass panel
+  // Render centered content inside glass panel
+  const centerX = pad + contentWidth / 2;
   const innerX = pad + innerPadX;
-  let y = panelTop + cardPadY + titleFontSize * 0.85;
+  let y = panelTop + cardPadY + badgeRadius;
+
+  // Top Avatar / Badge Circle
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.beginPath();
+  ctx.arc(centerX, y, badgeRadius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.font = `800 ${Math.round(badgeRadius * 0.78)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+  ctx.fillText(slide.badge, centerX, y + Math.round(badgeRadius * 0.28));
+
+  y += badgeRadius + 20 + titleFontSize * 0.85;
 
   ctx.fillStyle = "#ffffff";
   ctx.font = `900 ${titleFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
   for (const l of titleLines) {
-    ctx.fillText(l, innerX, y);
+    ctx.fillText(l, centerX, y);
     y += titleFontSize * 1.15;
   }
 
-  y += 8;
+  y += 6;
   ctx.font = `700 ${statFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
   ctx.fillStyle = "rgba(255,255,255,0.18)";
   ctx.beginPath();
-  ctx.roundRect(innerX, y, statWidth, pillHeight, 18);
+  ctx.roundRect(centerX - statWidth / 2, y, statWidth, pillHeight, 18);
   ctx.fill();
   ctx.strokeStyle = "rgba(255,255,255,0.28)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(slide.stat, innerX + 24, y + statFontSize + 7);
+  ctx.fillText(slide.stat, centerX, y + statFontSize + 7);
   y += pillHeight + 34;
 
   ctx.font = `400 ${subFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
   ctx.fillStyle = "rgba(255,255,255,0.92)";
   for (const l of subLines) {
-    ctx.fillText(l, innerX, y);
+    ctx.fillText(l, centerX, y);
     y += subFontSize * 1.38;
   }
 
+  // 2x2 Stat Grid with Hairline Dividers
+  if (slide.stats && slide.stats.length > 0) {
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(innerX, y + 4);
+    ctx.lineTo(innerX + innerWidth, y + 4);
+    ctx.stroke();
+
+    const rowHeight = Math.round(baseScale * 0.115);
+    const colWidth = innerWidth / 2;
+    const valSize = Math.round(baseScale * 0.036);
+    const lblSize = Math.round(baseScale * 0.022);
+
+    // Vertical center divider
+    ctx.beginPath();
+    ctx.moveTo(centerX, y + 14);
+    ctx.lineTo(centerX, y + 14 + statsRows * rowHeight - 10);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    slide.stats.forEach((cell, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cellX = innerX + col * colWidth + (col === 1 ? 24 : 0);
+      const cellY = y + 26 + row * rowHeight;
+
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.font = `700 ${lblSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(cell.label.toUpperCase(), cellX, cellY + lblSize * 0.8);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 ${valSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(cell.value, cellX, cellY + lblSize * 0.8 + valSize + 8);
+    });
+  }
+
+  ctx.textAlign = "left";
   if (listWrapped.length > 0) {
-    // Subtle divider line
     ctx.strokeStyle = "rgba(255,255,255,0.18)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -337,14 +471,9 @@ export function drawSlideToCanvas(
 
     y += 22;
     ctx.font = `600 ${listSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "#ffffff";
     for (const l of listWrapped) {
-      ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.beginPath();
-      ctx.arc(innerX + 5, y - listSize * 0.3, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(l, innerX + 20, y);
+      ctx.fillText(l, innerX, y);
       y += listSize * 1.55;
     }
   }

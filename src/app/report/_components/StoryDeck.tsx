@@ -5,10 +5,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Heart,
   Image as ImageIcon,
   Images,
+  Maximize2,
+  MessageCircle,
+  Minimize2,
   Pause,
   Play,
+  Search,
+  Sparkles,
+  Trophy,
+  User,
+  Users,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -20,14 +29,40 @@ import {
   downloadWrappedVideo,
   startWrappedSynthTrack,
   type CardRatio,
+  type SlideIconType,
 } from "@/lib/export/mediaExport";
 import type { WrappedReportData } from "@/types";
 
-const RATIO_OPTIONS: Array<{ id: CardRatio; label: string; frameClass: string }> = [
-  { id: "wide", label: "Wide", frameClass: "w-full min-h-130 sm:min-h-145" },
-  { id: "9:16", label: "9:16", frameClass: "mx-auto w-full max-w-sm aspect-9/16" },
-  { id: "4:5", label: "4:5", frameClass: "mx-auto w-full max-w-md aspect-4/5" },
-  { id: "1:1", label: "1:1", frameClass: "mx-auto w-full max-w-lg aspect-square" },
+const RATIO_OPTIONS: Array<{
+  id: CardRatio;
+  label: string;
+  frameClass: string;
+  fullscreenClass: string;
+}> = [
+  {
+    id: "wide",
+    label: "Wide",
+    frameClass: "w-full min-h-130 sm:min-h-145",
+    fullscreenClass: "w-full max-w-5xl min-h-[82vh]",
+  },
+  {
+    id: "9:16",
+    label: "9:16",
+    frameClass: "mx-auto w-full max-w-sm aspect-9/16",
+    fullscreenClass: "h-[92vh] max-w-[94vw] aspect-9/16",
+  },
+  {
+    id: "4:5",
+    label: "4:5",
+    frameClass: "mx-auto w-full max-w-md aspect-4/5",
+    fullscreenClass: "h-[90vh] max-w-[94vw] aspect-4/5",
+  },
+  {
+    id: "1:1",
+    label: "1:1",
+    frameClass: "mx-auto w-full max-w-lg aspect-square",
+    fullscreenClass: "h-[88vh] max-w-[94vw] aspect-square",
+  },
 ];
 
 const SLIDE_MS = 2200;
@@ -43,12 +78,31 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const [videoPct, setVideoPct] = useState<number>(0);
   const [withMusic, setWithMusic] = useState<boolean>(true);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [slideProgress, setSlideProgress] = useState<number>(100);
 
   const audioRef = useRef<{ stop: () => void } | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollTopRef = useRef<number | null>(null);
   const slides = useMemo(() => buildWrappedSlides(data), [data]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    if (!cardRef.current) return;
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (cardRef.current.requestFullscreen) {
+      await cardRef.current.requestFullscreen();
+    }
+  };
 
   const handleRatioChange = (nextRatio: CardRatio) => {
     if (controlsRef.current) {
@@ -218,12 +272,34 @@ export function StoryDeck({ data }: StoryDeckProps) {
     }
   };
 
+  const SLIDE_ICONS: Record<SlideIconType, React.ComponentType<{ className?: string }>> = {
+    user: User,
+    circle: Users,
+    heart: Heart,
+    dm: MessageCircle,
+    trophy: Trophy,
+    search: Search,
+    persona: Sparkles,
+    sparkles: Sparkles,
+  };
+  const BadgeIcon = SLIDE_ICONS[current.icon] ?? Sparkles;
+
   return (
     <div className="w-full space-y-3">
-      {/* 3D Layered Story Card */}
+      {/* 3D Layered Story Card (Fullscreen wrapper preserves selected aspect ratio) */}
       <div
-        className={`relative overflow-hidden rounded-3xl bg-linear-to-br ${theme.bg} p-6 sm:p-8 text-white shadow-2xl ${activeRatio.frameClass} flex flex-col justify-between select-none transition-all duration-300`}
+        ref={cardRef}
+        className={
+          isFullscreen
+            ? "flex h-screen w-screen items-center justify-center bg-white dark:bg-black p-4"
+            : "w-full"
+        }
       >
+        <div
+          className={`relative overflow-hidden rounded-3xl bg-linear-to-br ${theme.bg} p-6 sm:p-8 text-white shadow-2xl ${
+            isFullscreen ? activeRatio.fullscreenClass : activeRatio.frameClass
+          } flex flex-col justify-between select-none transition-all duration-300`}
+        >
         {/* 3D Ambient Spheres & Perspective Glow */}
         <div
           className={`pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full ${theme.orb1} blur-3xl`}
@@ -261,37 +337,57 @@ export function StoryDeck({ data }: StoryDeckProps) {
             })}
           </div>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold tracking-[0.22em] uppercase text-white/80">
+            <p className="whitespace-nowrap text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-white/80">
               {current.eyebrow}
             </p>
-            <button
-              type="button"
-              aria-label={withMusic ? "Mute music" : "Unmute music"}
-              title={withMusic ? "Music On" : "Muted"}
-              onClick={() => {
-                if (isPlaying) stopPlayback();
-                setWithMusic((v) => !v);
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
-            >
-              {withMusic ? (
-                <Volume2 className="h-4 w-4" />
-              ) : (
-                <VolumeX className="h-4 w-4 text-white/70" />
-              )}
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                aria-label={withMusic ? "Mute music" : "Unmute music"}
+                title={withMusic ? "Music On" : "Muted"}
+                onClick={() => {
+                  if (isPlaying) stopPlayback();
+                  setWithMusic((v) => !v);
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+              >
+                {withMusic ? (
+                  <Volume2 className="h-4 w-4" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-white/70" />
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                onClick={toggleFullscreen}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
         {/* 3D Elevated Glassmorphic Center Stage */}
         <div className="relative z-10 my-auto min-h-0 py-2">
           <div
-            className={`rounded-3xl border border-t-white/30 border-l-white/30 border-r-white/10 border-b-white/10 bg-white/10 backdrop-blur-md shadow-[0_24px_60px_rgba(0,0,0,0.35),inset_0_1px_1px_rgba(255,255,255,0.3)] ${
+            className={`rounded-3xl border border-t-white/30 border-l-white/30 border-r-white/10 border-b-white/10 bg-white/10 backdrop-blur-md shadow-[0_24px_60px_rgba(0,0,0,0.35),inset_0_1px_1px_rgba(255,255,255,0.3)] text-center ${
               ratio === "1:1"
                 ? "p-4 sm:p-5 space-y-2.5 max-h-full overflow-y-auto"
                 : "p-5 sm:p-7 space-y-3.5"
             }`}
           >
+            {/* Top Badge Circle */}
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/35 bg-white/15 text-white shadow-inner">
+              <BadgeIcon className="h-5 w-5" />
+            </div>
+
             <h3
               className={`font-black tracking-tight leading-tight wrap-break-word drop-shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
                 ratio === "1:1" ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"
@@ -299,19 +395,33 @@ export function StoryDeck({ data }: StoryDeckProps) {
             >
               {current.title}
             </h3>
-            <div className="inline-block rounded-2xl border border-white/25 bg-white/15 px-3.5 py-1.5 text-sm sm:text-base font-bold shadow-[0_8px_20px_rgba(0,0,0,0.2)] backdrop-blur-sm">
+            <div className="inline-block rounded-2xl border border-white/25 bg-white/15 px-4 py-1.5 text-sm sm:text-base font-bold shadow-[0_8px_20px_rgba(0,0,0,0.2)] backdrop-blur-sm">
               {current.stat}
             </div>
             <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
               {current.subtitle}
             </p>
+
+            {/* 2x2 Stat Grid with Hairline Dividers */}
+            {current.stats && current.stats.length > 0 && (
+              <div className="grid grid-cols-2 gap-x-5 gap-y-4 pt-4 border-t border-white/15 text-left items-start">
+                {current.stats.map((cell) => (
+                  <div key={cell.label} className="space-y-1 min-w-0">
+                    <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/70 whitespace-nowrap">
+                      {cell.label}
+                    </p>
+                    <p className="text-base sm:text-lg font-extrabold leading-snug wrap-break-word">
+                      {cell.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {current.list && current.list.length > 0 && (
-              <ul className="space-y-1 pt-2 border-t border-white/15 text-xs font-semibold text-white/95">
+              <ul className="space-y-1.5 pt-3 border-t border-white/15 text-left text-xs sm:text-sm font-semibold text-white/95">
                 {current.list.map((row) => (
-                  <li key={row} className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-white/80 shrink-0" />
-                    <span>{row}</span>
-                  </li>
+                  <li key={row}>{row}</li>
                 ))}
               </ul>
             )}
@@ -357,6 +467,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
             Next
             <ChevronRight className="h-4 w-4" />
           </button>
+        </div>
         </div>
       </div>
 

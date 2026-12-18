@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { computePersona, toRankedList } from "../analytics/summary";
-import { normalizeUsername } from "../formatters";
+import { formatUnixDate, normalizeUsername } from "../formatters";
 import type { WrappedReportData, ZipParseProgress } from "@/types";
 import { countHtmlEntries, extractHandlesFromHtml } from "./htmlParser";
 import { safeJsonParse } from "./jsonParser";
@@ -11,34 +11,65 @@ import {
   isMediaFile,
 } from "./normalizer";
 
-export async function parseInstagramZip(
-  file: File,
+interface RawDataEntry {
+  name: string;
+  readText: () => Promise<string>;
+}
+
+function countAllArrays(json: unknown): number {
+  if (Array.isArray(json)) return json.length;
+  if (json && typeof json === "object") {
+    let total = 0;
+    for (const val of Object.values(json as Record<string, unknown>)) {
+      if (Array.isArray(val)) total += val.length;
+    }
+    return total;
+  }
+  return 0;
+}
+
+async function processDataEntries(
+  allCount: number,
+  dataEntries: RawDataEntry[],
   onProgress?: (progress: ZipParseProgress) => void
 ): Promise<WrappedReportData> {
-  onProgress?.({ percent: 5, stage: "Opening ZIP archive..." });
-  const zip = await JSZip.loadAsync(file);
-
-  const allEntries = Object.values(zip.files).filter((entry) => !entry.dir);
-  const dataEntries = allEntries.filter(
-    (entry) =>
-      !isMediaFile(entry.name) &&
-      (entry.name.toLowerCase().endsWith(".json") ||
-        entry.name.toLowerCase().endsWith(".html"))
-  );
-  const mediaSkipped = allEntries.length - dataEntries.length;
+  const mediaSkipped = allCount - dataEntries.length;
 
   let username = "your_account";
   let fullName = "";
 
   const followersSet = new Set<string>();
   const followingSet = new Set<string>();
+  let newestFollower: { handle: string; ts: number } | null = null;
+  let newestFollowing: { handle: string; ts: number } | null = null;
 
-  let likesCount = 0;
+  let postLikesCount = 0;
+  let commentLikesCount = 0;
   let savedCount = 0;
   let commentsCount = 0;
   let messagesCount = 0;
-  let searchesCount = 0;
-  let storyInteractionsCount = 0;
+  let messagesSent = 0;
+  let messagesReceived = 0;
+  const conversationThreads = new Set<string>();
+
+  let accountSearchesCount = 0;
+  let keywordSearchesCount = 0;
+
+  let storyLikes = 0;
+  let storyPolls = 0;
+  let storySliders = 0;
+  let storyQuestions = 0;
+  let storyReactions = 0;
+  let storyOther = 0;
+
+  let loginActivityCount = 0;
+  let latestLoginTs = 0;
+  let adsTopicsCount = 0;
+  let adClicksCount = 0;
+
+  let contentPostsCount = 0;
+  let contentReelsCount = 0;
+  let contentStoriesCount = 0;
 
   const likedCreators = new Map<string, number>();
   const savedCreators = new Map<string, number>();
@@ -77,7 +108,7 @@ export async function parseInstagramZip(
       });
     }
 
-    const text = await entry.async("string");
+    const text = await entry.readText();
 
     if (lower.endsWith(".html")) {
       if (lower.includes("followers") && !lower.includes("following")) {
@@ -85,7 +116,7 @@ export async function parseInstagramZip(
       } else if (lower.includes("following")) {
         extractHandlesFromHtml(text).forEach((h) => followingSet.add(h));
       } else if (lower.includes("liked_posts")) {
-        likesCount += countHtmlEntries(text);
+        postLikesCount += countHtmlEntries(text);
       } else if (lower.includes("saved_posts")) {
         savedCount += countHtmlEntries(text);
       } else if (lower.includes("comments")) {
@@ -99,6 +130,7 @@ export async function parseInstagramZip(
     const json = safeJsonParse(text);
     if (!json) continue;
 
+    // Profile
     if (
       lower.includes("personal_information/personal_information.json") ||
       lower.includes("profile_information")
@@ -117,6 +149,7 @@ export async function parseInstagramZip(
       }
     }
 
+    // Followers
     if (
       lower.includes("followers_and_following/followers") ||
       /\/followers(_\d+)?\.json$/.test(lower)
@@ -124,11 +157,18 @@ export async function parseInstagramZip(
       const entries = extractEntries(json, "relationships_followers");
       for (const item of entries) {
         const handle = extractHandle(item);
-        if (handle) followersSet.add(handle);
-        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+        const ts = item.string_list_data?.[0]?.timestamp ?? 0;
+        if (handle) {
+          followersSet.add(handle);
+          if (!newestFollower || ts > newestFollower.ts) {
+            newestFollower = { handle, ts };
+          }
+        }
+        trackTimestamp(ts);
       }
     }
 
+    // Following
     if (
       lower.includes("followers_and_following/following") ||
       /\/following(_\d+)?\.json$/.test(lower)
@@ -136,14 +176,29 @@ export async function parseInstagramZip(
       const entries = extractEntries(json, "relationships_following");
       for (const item of entries) {
         const handle = extractHandle(item);
-        if (handle) followingSet.add(handle);
-        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+        const ts = item.string_list_data?.[0]?.timestamp ?? 0;
+        if (handle) {
+          followingSet.add(handle);
+          if (!newestFollowing || ts > newestFollowing.ts) {
+            newestFollowing = { handle, ts };
+          }
+        }
+        trackTimestamp(ts);
       }
     }
 
-    if (lower.includes("likes/liked_posts") || lower.includes("likes/liked_comments")) {
-      const entries = extractEntries(json, "likes_media_likes", "likes_comment_likes");
-      likesCount += entries.length;
+    // Likes (posts + comments)
+    if (lower.includes("likes/liked_posts")) {
+      const entries = extractEntries(json, "likes_media_likes");
+      postLikesCount += entries.length;
+      for (const item of entries) {
+        const creator = extractHandle(item);
+        if (creator) bump(likedCreators, `@${creator}`);
+        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+      }
+    } else if (lower.includes("likes/liked_comments")) {
+      const entries = extractEntries(json, "likes_comment_likes");
+      commentLikesCount += entries.length;
       for (const item of entries) {
         const creator = extractHandle(item);
         if (creator) bump(likedCreators, `@${creator}`);
@@ -151,6 +206,7 @@ export async function parseInstagramZip(
       }
     }
 
+    // Saved
     if (lower.includes("saved/saved_posts") || lower.includes("saved_collections")) {
       const entries = extractEntries(json, "saved_saved_media", "saved_saved_collections");
       savedCount += entries.length;
@@ -161,6 +217,7 @@ export async function parseInstagramZip(
       }
     }
 
+    // Comments
     if (lower.includes("comments/") && lower.endsWith(".json")) {
       const entries = extractEntries(json, "comments_media_comments", "comments_reels_comments");
       commentsCount += entries.length;
@@ -171,30 +228,56 @@ export async function parseInstagramZip(
       }
     }
 
+    // Content Types (posts, reels, stories)
+    if (lower.includes("media/posts") || /\/posts(_\d+)?\.json$/.test(lower)) {
+      contentPostsCount += countAllArrays(json);
+    } else if (lower.includes("media/reels") || /\/reels\.json$/.test(lower)) {
+      contentReelsCount += countAllArrays(json);
+    } else if (lower.includes("media/stories") || /\/stories\.json$/.test(lower)) {
+      contentStoriesCount += countAllArrays(json);
+    }
+
+    // Messages
     if (lower.includes("messages/inbox/") && /message_\d+\.json$/.test(lower)) {
       const thread = json as {
         title?: string;
-        messages?: Array<{ timestamp_ms?: number }>;
+        messages?: Array<{ sender_name?: string; timestamp_ms?: number }>;
       };
       const msgs = Array.isArray(thread.messages) ? thread.messages : [];
-      messagesCount += msgs.length;
-      const threadName = thread.title
-        ? fixInstagramEncoding(thread.title)
-        : entry.name.split("/").slice(-2, -1)[0] ?? "Conversation";
+      const threadFolder = entry.name.split("/").slice(-2, -1)[0] ?? "Conversation";
       if (msgs.length > 0) {
+        conversationThreads.add(threadFolder);
+        messagesCount += msgs.length;
+        const threadName = thread.title ? fixInstagramEncoding(thread.title) : threadFolder;
         bump(conversations, threadName, msgs.length);
+
+        const meNorm = normalizeUsername(fullName || username);
+        for (const m of msgs) {
+          const sender = m.sender_name ? normalizeUsername(fixInstagramEncoding(m.sender_name)) : "";
+          if (sender && meNorm && sender === meNorm) {
+            messagesSent += 1;
+          } else {
+            messagesReceived += 1;
+          }
+        }
         trackTimestamp(msgs[0]?.timestamp_ms);
       }
     }
 
+    // Searches
     if (lower.includes("recent_searches/")) {
+      const isProfileSearch = lower.includes("profile_searches");
       const entries = extractEntries(
         json,
         "searches_word",
         "searches_user",
         "searches_keyword"
       );
-      searchesCount += entries.length;
+      if (isProfileSearch) {
+        accountSearchesCount += entries.length;
+      } else {
+        keywordSearchesCount += entries.length;
+      }
       for (const item of entries) {
         const q = item.string_list_data?.[0]?.value ?? item.title ?? "";
         if (q) bump(searches, fixInstagramEncoding(q));
@@ -202,16 +285,34 @@ export async function parseInstagramZip(
       }
     }
 
+    // Story Interactions
     if (lower.includes("story_interactions/")) {
-      const entries = extractEntries(
-        json,
-        "story_activities_story_likes",
-        "story_activities_polls",
-        "story_activities_quizzes",
-        "story_activities_emoji_sliders",
-        "story_activities_questions"
-      );
-      storyInteractionsCount += entries.length;
+      const count = countAllArrays(json);
+      if (lower.includes("story_likes")) storyLikes += count;
+      else if (lower.includes("polls")) storyPolls += count;
+      else if (lower.includes("emoji_sliders")) storySliders += count;
+      else if (lower.includes("questions")) storyQuestions += count;
+      else if (lower.includes("emoji_story_reactions")) storyReactions += count;
+      else storyOther += count;
+    }
+
+    // Login Activity
+    if (lower.includes("login_activity")) {
+      const entries = extractEntries(json, "account_history_login_history");
+      loginActivityCount += entries.length;
+      for (const item of entries) {
+        const ts = item.string_list_data?.[0]?.timestamp ?? 0;
+        if (ts > latestLoginTs) latestLoginTs = ts;
+      }
+    }
+
+    // Ads & Topics
+    if (lower.includes("your_topics") || lower.includes("ads_and_topics")) {
+      if (lower.includes("ads_clicked") || lower.includes("ads_viewed")) {
+        adClicksCount += countAllArrays(json);
+      } else {
+        adsTopicsCount += countAllArrays(json);
+      }
     }
   }
 
@@ -226,6 +327,11 @@ export async function parseInstagramZip(
   const mutualsCount = Array.from(followingSet).filter((u) =>
     followersSet.has(u)
   ).length;
+
+  const likesCount = postLikesCount + commentLikesCount;
+  const searchesCount = accountSearchesCount + keywordSearchesCount;
+  const storyInteractionsCount =
+    storyLikes + storyPolls + storySliders + storyQuestions + storyReactions + storyOther;
 
   const baseData: Omit<WrappedReportData, "persona"> = {
     mode: "export",
@@ -247,10 +353,35 @@ export async function parseInstagramZip(
     topCommentedCreators: toRankedList(commentedCreators, 8),
     topConversations: toRankedList(conversations, 8),
     topSearches: toRankedList(searches, 8),
+    filesScanned: allCount,
     filesParsed: dataEntries.length,
     mediaSkipped,
     earliestYear,
     latestYear,
+    newestFollower: newestFollower?.handle,
+    newestFollowing: newestFollowing?.handle,
+    postLikesCount,
+    commentLikesCount,
+    conversationsCount: conversationThreads.size,
+    messagesSent,
+    messagesReceived,
+    accountSearchesCount,
+    keywordSearchesCount,
+    loginActivityCount,
+    latestLoginDate: latestLoginTs ? formatUnixDate(latestLoginTs) : undefined,
+    adsTopicsCount,
+    adClicksCount,
+    contentPostsCount,
+    contentReelsCount,
+    contentStoriesCount,
+    storyBreakdown: {
+      likes: storyLikes,
+      polls: storyPolls,
+      sliders: storySliders,
+      questions: storyQuestions,
+      reactions: storyReactions,
+      other: storyOther,
+    },
   };
 
   onProgress?.({ percent: 100, stage: "Done!" });
@@ -259,6 +390,48 @@ export async function parseInstagramZip(
     ...baseData,
     persona: computePersona(baseData),
   };
+}
+
+export async function parseInstagramZip(
+  file: File,
+  onProgress?: (progress: ZipParseProgress) => void
+): Promise<WrappedReportData> {
+  onProgress?.({ percent: 5, stage: "Opening ZIP archive..." });
+  const zip = await JSZip.loadAsync(file);
+
+  const allEntries = Object.values(zip.files).filter((entry) => !entry.dir);
+  const dataEntries: RawDataEntry[] = allEntries
+    .filter(
+      (entry) =>
+        !isMediaFile(entry.name) &&
+        (entry.name.toLowerCase().endsWith(".json") ||
+          entry.name.toLowerCase().endsWith(".html"))
+    )
+    .map((entry) => ({
+      name: entry.name,
+      readText: () => entry.async("string"),
+    }));
+
+  return processDataEntries(allEntries.length, dataEntries, onProgress);
+}
+
+export async function parseInstagramFileList(
+  files: FileList | File[],
+  onProgress?: (progress: ZipParseProgress) => void
+): Promise<WrappedReportData> {
+  const list = Array.from(files);
+  const dataEntries: RawDataEntry[] = list
+    .filter((f) => {
+      const path = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+      const lower = path.toLowerCase();
+      return !isMediaFile(lower) && (lower.endsWith(".json") || lower.endsWith(".html"));
+    })
+    .map((f) => ({
+      name: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
+      readText: () => f.text(),
+    }));
+
+  return processDataEntries(list.length, dataEntries, onProgress);
 }
 
 export function createDemoWrappedData(): WrappedReportData {
@@ -303,7 +476,7 @@ export function createDemoWrappedData(): WrappedReportData {
       { label: "@dev_memes", count: 19 },
     ],
     topConversations: [
-      { label: "Weekend Squad 🔥", count: 1840 },
+      { label: "Weekend Squad", count: 1840 },
       { label: "Maya Lin", count: 980 },
       { label: "Design Critiques", count: 615 },
       { label: "Jordan P.", count: 412 },
@@ -314,10 +487,24 @@ export function createDemoWrappedData(): WrappedReportData {
       { label: "nextjs animations", count: 15 },
       { label: "film photography", count: 12 },
     ],
+    filesScanned: 180,
     filesParsed: 42,
-    mediaSkipped: 1380,
+    mediaSkipped: 138,
     earliestYear: 2024,
     latestYear: 2026,
+    postLikesCount: 8100,
+    commentLikesCount: 320,
+    conversationsCount: 48,
+    messagesSent: 2150,
+    messagesReceived: 2740,
+    accountSearchesCount: 240,
+    keywordSearchesCount: 400,
+    loginActivityCount: 12,
+    adsTopicsCount: 18,
+    adClicksCount: 5,
+    contentPostsCount: 34,
+    contentReelsCount: 19,
+    contentStoriesCount: 142,
   };
 
   return {

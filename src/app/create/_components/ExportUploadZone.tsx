@@ -1,9 +1,13 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { FileArchive, Sparkles, UploadCloud } from "lucide-react";
+import { FileArchive, FileCode, FolderOpen, Sparkles, UploadCloud } from "lucide-react";
 import { Button, Card, SectionHeader } from "@/components";
-import { createDemoWrappedData, parseInstagramZip } from "@/lib/parsers/zipParser";
+import {
+  createDemoWrappedData,
+  parseInstagramFileList,
+  parseInstagramZip,
+} from "@/lib/parsers/zipParser";
 import type { WrappedReportData, ZipParseProgress } from "@/types";
 import { ProcessingProgress } from "./ProcessingProgress";
 
@@ -12,13 +16,16 @@ interface ExportUploadZoneProps {
 }
 
 export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const zipInputRef = useRef<HTMLInputElement>(null);
+  const filesInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [progress, setProgress] = useState<ZipParseProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleFile = async (file: File) => {
+  const handleZipFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith(".zip")) {
       setError("Please upload the .zip file you downloaded from Instagram.");
       return;
@@ -41,19 +48,44 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
     }
   };
 
+  const handleMultipleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    setIsParsing(true);
+    setProgress({ percent: 5, stage: "Reading selected files..." });
+
+    try {
+      const report = await parseInstagramFileList(files, setProgress);
+      onReportReady(report);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not parse the selected files."
+      );
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) void handleFile(file);
+    const items = e.dataTransfer.files;
+    if (!items || items.length === 0) return;
+    if (items.length === 1 && items[0].name.toLowerCase().endsWith(".zip")) {
+      void handleZipFile(items[0]);
+    } else {
+      void handleMultipleFiles(items);
+    }
   };
 
   return (
     <Card className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <SectionHeader
-          title="Upload Instagram Export ZIP"
-          subtitle="No unzipping needed. Media files are automatically skipped for instant parsing."
+          title="Upload Instagram Export"
+          subtitle="Drop your export ZIP, pick JSON/HTML files, or select an unzipped folder. Media files are skipped automatically."
           badge="Recommended"
         />
         <Button
@@ -63,7 +95,7 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
           className="shrink-0 whitespace-nowrap"
           onClick={() => onReportReady(createDemoWrappedData())}
         >
-          <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+          <Sparkles className="h-3.5 w-3.5 text-[#0095f6]" />
           Try Demo Wrapped
         </Button>
       </div>
@@ -75,29 +107,45 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
-        onClick={() => !isParsing && inputRef.current?.click()}
+        onClick={() => !isParsing && zipInputRef.current?.click()}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if ((e.key === "Enter" || e.key === " ") && !isParsing) {
-            inputRef.current?.click();
+            zipInputRef.current?.click();
           }
         }}
-        className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 sm:p-10 text-center transition-all cursor-pointer ${
+        className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-7 sm:p-9 text-center transition-all cursor-pointer ${
           isDragging
             ? "border-[#0095f6] bg-[#0095f6]/5"
             : "border-[#dbdbdb] dark:border-[#262626] hover:border-[#0095f6]/60 hover:bg-[#fafafa] dark:hover:bg-[#121212]"
         }`}
       >
         <input
-          ref={inputRef}
+          ref={zipInputRef}
           type="file"
           accept=".zip,application/zip"
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) void handleFile(file);
+            if (file) void handleZipFile(file);
           }}
+        />
+        <input
+          ref={filesInputRef}
+          type="file"
+          multiple
+          accept=".json,.html"
+          className="hidden"
+          onChange={(e) => void handleMultipleFiles(e.target.files)}
+        />
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          {...({ webkitdirectory: "", directory: "" } as React.InputHTMLAttributes<HTMLInputElement>)}
+          className="hidden"
+          onChange={(e) => void handleMultipleFiles(e.target.files)}
         />
 
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#0095f6] text-white">
@@ -108,16 +156,46 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
           )}
         </div>
 
-        <p className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white">
+        <p className="text-sm sm:text-base font-semibold text-[#262626] dark:text-[#f5f5f5]">
           {isParsing
             ? "Analyzing your Instagram history..."
-            : "Drop your Instagram export .zip here, or click to browse"}
+            : "Drop your Instagram export .zip here, or click to upload"}
         </p>
-        <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="mt-1 text-xs text-[#737373] dark:text-[#a8a8a8]">
           Supports both JSON (best) and HTML exports, even multi-GB archives.
         </p>
 
         {isParsing && progress && <ProcessingProgress progress={progress} />}
+      </div>
+
+      {/* Upload mode buttons */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <Button
+          type="button"
+          disabled={isParsing}
+          onClick={() => zipInputRef.current?.click()}
+        >
+          <FileArchive className="h-4 w-4" />
+          Upload ZIP
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={isParsing}
+          onClick={() => filesInputRef.current?.click()}
+        >
+          <FileCode className="h-4 w-4" />
+          Upload Files
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={isParsing}
+          onClick={() => folderInputRef.current?.click()}
+        >
+          <FolderOpen className="h-4 w-4" />
+          Upload Folder
+        </Button>
       </div>
 
       {error && (

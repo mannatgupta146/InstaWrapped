@@ -122,8 +122,7 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
                 <BadgeCheck className="h-3.5 w-3.5 text-[#0095f6]" />
               </span>
               <span>
-                {data.persona.emoji} {data.persona.title}:{" "}
-                {data.persona.description}
+                {data.persona.title}: {data.persona.description}
               </span>
             </p>
           </div>
