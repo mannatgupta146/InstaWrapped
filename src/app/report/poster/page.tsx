@@ -3,8 +3,9 @@
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowLeft, Download, Eye, EyeOff, Sparkles, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card } from "@/components";
+import { anonymizeReportData } from "@/lib/analytics/anonymize";
 import { useWrapped } from "@/hooks/useWrapped";
 import type { CardRatio } from "@/lib/export/mediaExport";
 import {
@@ -37,11 +38,17 @@ function PosterBuilderInner() {
   const [shapeId, setShapeId] = useState<PosterShapeId>("orbs");
   const [ratio, setRatio] = useState<CardRatio>("4:5");
   const [countLimit, setCountLimit] = useState<number>(initialLimit);
+  const [hideNames, setHideNames] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState(false);
 
+  const effectiveReport = useMemo(
+    () => (wrappedReport && hideNames ? anonymizeReportData(wrappedReport) : wrappedReport),
+    [wrappedReport, hideNames]
+  );
+
   const boards = useMemo(() => {
-    if (!wrappedReport) return [];
-    const sb = wrappedReport.storyBreakdown;
+    if (!effectiveReport) return [];
+    const sb = effectiveReport.storyBreakdown;
     const storyItems = sb
       ? [
           { label: "Story Likes", count: sb.likes },
@@ -54,21 +61,21 @@ function PosterBuilderInner() {
           .filter((s) => s.count > 0)
           .sort((a, b) => b.count - a.count)
       : [];
-    const reactionItems = (wrappedReport.topMessageReactions ?? []).map((r) => ({
+    const reactionItems = (effectiveReport.topMessageReactions ?? []).map((r) => ({
       label: r.emoji,
       count: r.count,
     }));
 
     return [
-      { key: "liked", title: "Top Liked Creators", items: wrappedReport.topLikedCreators, unit: "likes" },
-      { key: "dms", title: "Top Conversations (DMs)", items: wrappedReport.topConversations, unit: "msgs" },
-      { key: "commented", title: "Top Commented Creators", items: wrappedReport.topCommentedCreators, unit: "comments" },
-      { key: "saved", title: "Top Saved Creators", items: wrappedReport.topSavedCreators, unit: "saves" },
-      { key: "searches", title: "Top Searches", items: wrappedReport.topSearches, unit: "searches" },
+      { key: "liked", title: "Top Liked Creators", items: effectiveReport.topLikedCreators, unit: "likes" },
+      { key: "dms", title: "Top Conversations (DMs)", items: effectiveReport.topConversations, unit: "msgs" },
+      { key: "commented", title: "Top Commented Creators", items: effectiveReport.topCommentedCreators, unit: "comments" },
+      { key: "saved", title: "Top Saved Creators", items: effectiveReport.topSavedCreators, unit: "saves" },
+      { key: "searches", title: "Top Searches", items: effectiveReport.topSearches, unit: "searches" },
       { key: "reactions", title: "Top DM Reactions", items: reactionItems, unit: "reactions" },
       { key: "stories", title: "Story Interactions", items: storyItems, unit: "taps" },
     ].filter((b) => b.items.length > 0);
-  }, [wrappedReport]);
+  }, [effectiveReport]);
 
   if (!wrappedReport) {
     return (
@@ -116,7 +123,7 @@ function PosterBuilderInner() {
         styleId,
         shapeId,
         ratio,
-        username: wrappedReport.username,
+        username: effectiveReport?.username ?? "user",
       });
     } finally {
       setIsSaving(false);
@@ -218,7 +225,7 @@ function PosterBuilderInner() {
 
               <div className="relative z-10 space-y-1">
                 <p className="text-xs font-semibold tracking-wide opacity-80">
-                  @{wrappedReport.username} &bull; Insta Wrapped
+                  @{effectiveReport?.username} &bull; Insta Wrapped
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
                   {activeBoard.title}
@@ -427,6 +434,33 @@ function PosterBuilderInner() {
                   </button>
                 )}
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
+                Privacy
+              </p>
+              <button
+                type="button"
+                onClick={() => setHideNames((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  hideNames
+                    ? "bg-[#0095f6] text-white"
+                    : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636]"
+                }`}
+              >
+                {hideNames ? (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" />
+                    Names Hidden
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    Hide Names (Numbers Only)
+                  </>
+                )}
+              </button>
             </div>
 
             <Button

@@ -31,7 +31,11 @@ export interface WrappedSlide {
   colors: [string, string, string];
 }
 
-export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
+export function buildWrappedSlides(
+  data: WrappedReportData,
+  options: { hideNames?: boolean } = {}
+): WrappedSlide[] {
+  const hideNames = Boolean(options.hideNames);
   const yearLabel =
     data.earliestYear && data.latestYear
       ? data.earliestYear === data.latestYear
@@ -94,9 +98,11 @@ export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
       badge: "DM",
       icon: "dm",
       title: `${formatCompactCount(data.messagesCount)} Messages`,
-      stat: data.topConversations[0]?.label
-        ? `Top Chat: ${data.topConversations[0].label}`
-        : "Quiet Inbox",
+      stat: hideNames
+        ? `${formatCount(data.conversationsCount ?? data.topConversations.length)} Chats`
+        : data.topConversations[0]?.label
+          ? `Top Chat: ${data.topConversations[0].label}`
+          : "Quiet Inbox",
       subtitle: "Your messaging activity at a glance.",
       stats: [
         {
@@ -122,28 +128,86 @@ export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
       eyebrow: "TOP LIKED CREATORS",
       badge: "#1",
       icon: "trophy",
-      title: data.topLikedCreators[0]?.label ?? "Feed Explorer",
-      stat: data.topLikedCreators[0]
-        ? `${formatCount(data.topLikedCreators[0].count)} likes`
-        : `${formatCount(data.likesCount)} likes`,
-      subtitle: "Accounts you double-tapped the most.",
-      list: data.topLikedCreators
-        .slice(0, 5)
-        .map((c, i) => `${i + 1}. ${c.label} (${formatCount(c.count)})`),
+      title: hideNames
+        ? `${formatCount(data.likesCount)} Likes`
+        : data.topLikedCreators[0]?.label ?? "Feed Explorer",
+      stat: hideNames
+        ? `${formatCount(data.topLikedCreators[0]?.count ?? 0)} on #1 Creator`
+        : data.topLikedCreators[0]
+          ? `${formatCount(data.topLikedCreators[0].count)} likes`
+          : `${formatCount(data.likesCount)} likes`,
+      subtitle: hideNames
+        ? "Your total likes across posts and comments."
+        : "Accounts you double-tapped the most.",
+      ...(hideNames
+        ? {
+            stats: [
+              {
+                value: formatCount(data.postLikesCount ?? data.likesCount),
+                label: "Post Likes",
+              },
+              {
+                value: formatCount(data.commentLikesCount ?? 0),
+                label: "Comment Likes",
+              },
+              {
+                value: formatCount(data.topLikedCreators[0]?.count ?? 0),
+                label: "#1 Creator",
+              },
+              {
+                value: formatCount(data.savedCount),
+                label: "Saved Posts",
+              },
+            ],
+          }
+        : {
+            list: data.topLikedCreators
+              .slice(0, 5)
+              .map((c, i) => `${i + 1}. ${c.label} (${formatCount(c.count)})`),
+          }),
       colors: ["#022c22", "#0d9488", "#06b6d4"],
     },
     {
       eyebrow: "TOP CHATS & SEARCHES",
       badge: "06",
       icon: "search",
-      title: data.topSearches[0]?.label
-        ? `"${data.topSearches[0].label}"`
-        : "Top Searches",
-      stat: `${formatCount(data.searchesCount)} Total Searches`,
-      subtitle: "Your most searched topics.",
-      list: data.topSearches
-        .slice(0, 5)
-        .map((s, i) => `${i + 1}. ${s.label} (${formatCount(s.count)}x)`),
+      title: hideNames
+        ? `${formatCount(data.searchesCount)} Searches`
+        : data.topSearches[0]?.label
+          ? `"${data.topSearches[0].label}"`
+          : "Top Searches",
+      stat: hideNames
+        ? `${formatCount(data.conversationsCount ?? data.topConversations.length)} Active Chats`
+        : `${formatCount(data.searchesCount)} Total Searches`,
+      subtitle: hideNames
+        ? "Your search and inbox volume in numbers."
+        : "Your most searched topics.",
+      ...(hideNames
+        ? {
+            stats: [
+              {
+                value: formatCount(data.accountSearchesCount ?? 0),
+                label: "Account Searches",
+              },
+              {
+                value: formatCount(data.keywordSearchesCount ?? data.searchesCount),
+                label: "Keyword Searches",
+              },
+              {
+                value: formatCount(data.topConversations[0]?.count ?? 0),
+                label: "#1 Chat Msgs",
+              },
+              {
+                value: formatCount(data.messagesCount),
+                label: "Total DMs",
+              },
+            ],
+          }
+        : {
+            list: data.topSearches
+              .slice(0, 5)
+              .map((s, i) => `${i + 1}. ${s.label} (${formatCount(s.count)}x)`),
+          }),
       colors: ["#0c1445", "#0284c7", "#4f46e5"],
     },
     {
@@ -151,19 +215,24 @@ export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
       badge: "ID",
       icon: "persona",
       title: data.persona.title,
-      stat: `@${data.username}'s Persona`,
+      stat: "Persona Match",
       subtitle: data.persona.description,
-      stats: [
-        { value: data.topLikedCreators[0]?.label ?? "N/A", label: "Top Creator" },
-        { value: data.topConversations[0]?.label ?? "N/A", label: "Top Chat" },
-      ],
+      stats: hideNames
+        ? [
+            { value: formatCount(data.likesCount), label: "Total Likes" },
+            { value: formatCount(data.messagesCount), label: "Total Messages" },
+          ]
+        : [
+            { value: data.topLikedCreators[0]?.label ?? "N/A", label: "Top Creator" },
+            { value: data.topConversations[0]?.label ?? "N/A", label: "Top Chat" },
+          ],
       colors: ["#09090b", "#701a75", "#4c1d95"],
     },
     {
       eyebrow: `THAT'S A WRAP • ${yearLabel}`,
       badge: "IG",
       icon: "sparkles",
-      title: `@${data.username}`,
+      title: "That's a Wrap",
       stat: data.fullName || `${yearLabel} Edition`,
       subtitle: "Share your Insta Wrapped with friends.",
       stats: [
@@ -178,7 +247,7 @@ export function buildWrappedSlides(data: WrappedReportData): WrappedSlide[] {
       eyebrow: `MY EXPORT SUMMARY • ${yearLabel}`,
       badge: "ALL",
       icon: "trophy",
-      title: `@${data.username}`,
+      title: "Export Summary",
       stat: data.persona.title,
       subtitle: `${formatCount(data.filesScanned ?? data.filesParsed)} files scanned locally`,
       stats: [
@@ -204,7 +273,7 @@ function getCanvasDimensions(ratio: CardRatio): { width: number; height: number 
       return { width: 1080, height: 1080 };
     case "wide":
     default:
-      return { width: 1200, height: 900 };
+      return { width: 1600, height: 1200 };
   }
 }
 
@@ -372,6 +441,52 @@ export function drawSlideToCanvas(
   const panelHeight = totalContentHeight + cardPadY * 2;
   const panelTop = Math.round((height - panelHeight) / 2);
 
+  // Varied per-slide entrance & exit choreography for video frames (slideProgress < 1)
+  const enterT = Math.min(1, slideProgress / 0.25);
+  const easeOut = 1 - Math.pow(1 - enterT, 3);
+  const exitT = slideProgress > 0.92 && slideProgress < 1 ? (slideProgress - 0.92) / 0.08 : 0;
+
+  let animScale = 1;
+  let animX = 0;
+  let animY = 0;
+  let animRot = 0;
+  let animAlpha = 1;
+
+  if (slideProgress < 1) {
+    const kind = slideIndex % 5;
+    if (kind === 0) {
+      // Pop-In Zoom (smaller -> full)
+      animScale = 0.82 + 0.18 * easeOut;
+    } else if (kind === 1) {
+      // Slide Up + Settle
+      animY = (1 - easeOut) * (height * 0.07);
+      animScale = 0.96 + 0.04 * easeOut;
+    } else if (kind === 2) {
+      // Slide In From Right
+      animX = (1 - easeOut) * (width * 0.08);
+      animScale = 0.96 + 0.04 * easeOut;
+    } else if (kind === 3) {
+      // Hero Zoom-Out Settle (bigger -> full)
+      animScale = 1.12 - 0.12 * easeOut;
+    } else {
+      // Subtle Tilt & Pop
+      animRot = (1 - easeOut) * -0.045;
+      animScale = 0.88 + 0.12 * easeOut;
+    }
+    animScale *= (1 + 0.014 * slideProgress) * (1 - 0.03 * exitT);
+    animAlpha = Math.max(0.08, Math.min(1, (0.15 + 0.85 * easeOut) * (1 - 0.85 * exitT)));
+  }
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  ctx.save();
+  ctx.globalAlpha = animAlpha;
+  ctx.translate(width / 2 + animX, height / 2 + animY);
+  if (animRot !== 0) ctx.rotate(animRot);
+  ctx.scale(animScale, animScale);
+  ctx.translate(-width / 2, -height / 2);
+
   // Elevated 3D Glass Panel
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.38)";
@@ -498,6 +613,8 @@ export function drawSlideToCanvas(
       y += listSize * 1.55;
     }
   }
+
+  ctx.restore();
 
   // Watermark footer
   ctx.fillStyle = "rgba(255,255,255,0.7)";
@@ -722,7 +839,7 @@ export async function downloadWrappedVideo(
   const msPerSlide = 2200;
   const totalMs = slides.length * msPerSlide;
 
-  const videoStream = canvas.captureStream(30);
+  const videoStream = canvas.captureStream(60);
   const audio = withMusic ? startWrappedSynthTrack(totalMs) : null;
   const combinedStream = new MediaStream([
     ...videoStream.getVideoTracks(),
@@ -734,7 +851,11 @@ export async function downloadWrappedVideo(
     : MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
       ? "video/webm;codecs=vp9"
       : "video/webm";
-  const recorder = new MediaRecorder(combinedStream, { mimeType });
+  const recorder = new MediaRecorder(combinedStream, {
+    mimeType,
+    videoBitsPerSecond: 12_000_000,
+    audioBitsPerSecond: 192_000,
+  });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data);

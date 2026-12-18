@@ -5,6 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
+  EyeOff,
   Heart,
   Image as ImageIcon,
   Images,
@@ -23,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components";
+import { anonymizeReportData } from "@/lib/analytics/anonymize";
 import {
   buildWrappedSlides,
   downloadAllSlidesZip,
@@ -80,6 +83,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const [withMusic, setWithMusic] = useState<boolean>(true);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [hideNames, setHideNames] = useState<boolean>(false);
   const [slideProgress, setSlideProgress] = useState<number>(100);
 
   const audioRef = useRef<{ stop: () => void } | null>(null);
@@ -87,7 +91,14 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollTopRef = useRef<number | null>(null);
   const savedScrollYRef = useRef<number | null>(null);
-  const slides = useMemo(() => buildWrappedSlides(data), [data]);
+  const effectiveData = useMemo(
+    () => (hideNames ? anonymizeReportData(data) : data),
+    [data, hideNames]
+  );
+  const slides = useMemo(
+    () => buildWrappedSlides(effectiveData, { hideNames }),
+    [effectiveData, hideNames]
+  );
 
   useEffect(() => {
     const onFsChange = () => {
@@ -260,7 +271,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
     stopPlayback();
     setBusyAction("png");
     try {
-      await downloadSingleSlidePng(slides, index, ratio, data.username);
+      await downloadSingleSlidePng(slides, index, ratio, effectiveData.username);
     } finally {
       setBusyAction(null);
     }
@@ -270,7 +281,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
     stopPlayback();
     setBusyAction("zip");
     try {
-      await downloadAllSlidesZip(slides, ratio, data.username);
+      await downloadAllSlidesZip(slides, ratio, effectiveData.username);
     } finally {
       setBusyAction(null);
     }
@@ -284,7 +295,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
       await downloadWrappedVideo(
         slides,
         ratio,
-        data.username,
+        effectiveData.username,
         setVideoPct,
         withMusic
       );
@@ -331,6 +342,25 @@ export function StoryDeck({ data }: StoryDeckProps) {
               <>
                 <VolumeX className="h-3.5 w-3.5" />
                 Muted
+              </>
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant={hideNames ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => setHideNames((v) => !v)}
+            title="Hide usernames and chat names while keeping all numbers"
+          >
+            {hideNames ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" />
+                Names Hidden
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" />
+                Hide Names
               </>
             )}
           </Button>
@@ -421,18 +451,18 @@ export function StoryDeck({ data }: StoryDeckProps) {
           </p>
         </div>
 
-        {/* 3D Elevated Glassmorphic Center Stage */}
+        {/* 3D Floating Center Stage (no heavy outer box) */}
         <div className="relative z-10 my-auto min-h-0 py-2">
           <div
-            className={`rounded-3xl border border-t-white/30 border-l-white/30 border-r-white/10 border-b-white/10 bg-white/10 backdrop-blur-md shadow-[0_24px_60px_rgba(0,0,0,0.35),inset_0_1px_1px_rgba(255,255,255,0.3)] text-center ${
+            className={`text-center ${
               ratio === "1:1"
-                ? "p-4 sm:p-5 space-y-2.5 max-h-full overflow-y-auto"
-                : "p-5 sm:p-7 space-y-3.5"
+                ? "px-2 space-y-2.5 max-h-full overflow-y-auto"
+                : "px-2 sm:px-6 space-y-4"
             }`}
           >
             <h3
-              className={`font-black tracking-tight leading-tight wrap-break-word drop-shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
-                ratio === "1:1" ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"
+              className={`font-black tracking-tight leading-tight wrap-break-word drop-shadow-[0_4px_16px_rgba(0,0,0,0.35)] ${
+                ratio === "1:1" ? "text-2xl sm:text-4xl" : "text-3xl sm:text-5xl"
               }`}
             >
               {current.title}
@@ -440,25 +470,28 @@ export function StoryDeck({ data }: StoryDeckProps) {
             <div className="inline-block rounded-2xl border border-white/25 bg-white/15 px-4 py-1.5 text-sm sm:text-base font-bold shadow-[0_8px_20px_rgba(0,0,0,0.2)] backdrop-blur-sm">
               {current.stat}
             </div>
-            <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+            <p className="mx-auto max-w-md text-xs sm:text-sm text-white/90 leading-relaxed">
               {current.subtitle}
             </p>
 
-            {/* 2x2 Stat Grid with Hairline Dividers */}
+            {/* Individual Floating Glass Stat Tiles */}
             {current.stats && current.stats.length > 0 && (
               <div
-                className={`grid gap-x-5 gap-y-4 pt-4 border-t border-white/15 text-left items-start ${
+                className={`grid gap-2.5 pt-2 text-left ${
                   current.stats.length > 4
                     ? "grid-cols-2 sm:grid-cols-3"
                     : "grid-cols-2"
                 }`}
               >
                 {current.stats.map((cell) => (
-                  <div key={cell.label} className="space-y-1 min-w-0">
-                    <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/70 whitespace-nowrap">
+                  <div
+                    key={cell.label}
+                    className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs space-y-0.5 min-w-0"
+                  >
+                    <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/75 whitespace-nowrap">
                       {cell.label}
                     </p>
-                    <p className="text-base sm:text-lg font-extrabold leading-snug wrap-break-word">
+                    <p className="text-base sm:text-lg font-extrabold leading-snug wrap-break-word tabular-nums">
                       {cell.value}
                     </p>
                   </div>
@@ -467,10 +500,42 @@ export function StoryDeck({ data }: StoryDeckProps) {
             )}
 
             {current.list && current.list.length > 0 && (
-              <ul className="space-y-1.5 pt-3 border-t border-white/15 text-left text-xs sm:text-sm font-semibold text-white/95">
-                {current.list.map((row) => (
-                  <li key={row}>{row}</li>
-                ))}
+              <ul className="rounded-2xl border border-white/15 bg-white/10 px-4 py-1 backdrop-blur-xs divide-y divide-white/10 text-left text-xs sm:text-sm">
+                {current.list.map((row, idx) => {
+                  const match = row.match(/^\d+\.\s+(.+?)\s+\(([^)]+)\)$/);
+                  const label = match ? match[1] : row.replace(/^\d+\.\s+/, "");
+                  const count = match ? match[2] : "";
+                  return (
+                    <li
+                      key={row}
+                      className="flex items-center justify-between gap-3 py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-black ${
+                            idx === 0
+                              ? "bg-white text-[#120822]"
+                              : "bg-white/15 text-white"
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span
+                          className={`truncate ${
+                            idx === 0 ? "font-extrabold" : "font-semibold"
+                          } text-white`}
+                        >
+                          {label}
+                        </span>
+                      </div>
+                      {count && (
+                        <span className="shrink-0 font-bold text-white/85 tabular-nums">
+                          {count}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -546,7 +611,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
             type="button"
             variant="secondary"
             size="sm"
-            className="whitespace-nowrap"
+            className="min-w-24 justify-center whitespace-nowrap"
             disabled={busyAction !== null}
             onClick={handleDownloadSlide}
           >
@@ -557,7 +622,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
             type="button"
             variant="secondary"
             size="sm"
-            className="whitespace-nowrap"
+            className="min-w-24 justify-center whitespace-nowrap"
             disabled={busyAction !== null}
             onClick={handleDownloadAllPngs}
           >
@@ -567,7 +632,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
           <Button
             type="button"
             size="sm"
-            className="whitespace-nowrap"
+            className="min-w-28 justify-center whitespace-nowrap tabular-nums"
             disabled={busyAction !== null}
             onClick={handleDownloadVideo}
           >
