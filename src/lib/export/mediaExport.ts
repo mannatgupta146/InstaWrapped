@@ -499,6 +499,32 @@ export async function downloadSingleSlidePng(
   triggerDownload(blob, `${username}-wrapped-slide-${slideIndex + 1}.png`);
 }
 
+export async function downloadCharacterCardPng(
+  data: WrappedReportData,
+  reasonLine: string
+): Promise<void> {
+  const slide: WrappedSlide = {
+    eyebrow: `YOUR IG CHARACTER • @${data.username}`,
+    badge: "ID",
+    icon: "persona",
+    title: data.persona.title,
+    stat: `@${data.username}`,
+    subtitle: reasonLine,
+    stats: [
+      { value: data.topLikedCreators[0]?.label ?? "N/A", label: "Top Creator" },
+      { value: data.topConversations[0]?.label ?? "N/A", label: "Top Chat" },
+    ],
+    colors: ["#1a0b2e", "#be185d", "#f97316"],
+  };
+  const canvas = document.createElement("canvas");
+  drawSlideToCanvas(canvas, [slide], 0, "1:1", 1);
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/png")
+  );
+  if (!blob) throw new Error("Failed to generate PNG");
+  triggerDownload(blob, `${data.username}-ig-character.png`);
+}
+
 export async function downloadAllSlidesZip(
   slides: WrappedSlide[],
   ratio: CardRatio,

@@ -10,6 +10,8 @@ export interface WrappedStoreValue {
   setPublicProfile: (profile: PublicProfileData | null) => void;
   selectedYear: string;
   setSelectedYear: (year: string) => void;
+  characterRevealed: boolean;
+  setCharacterRevealed: (revealed: boolean) => void;
 }
 
 export const WrappedStoreContext = createContext<WrappedStoreValue>({
@@ -19,12 +21,20 @@ export const WrappedStoreContext = createContext<WrappedStoreValue>({
   setPublicProfile: () => {},
   selectedYear: "all",
   setSelectedYear: () => {},
+  characterRevealed: false,
+  setCharacterRevealed: () => {},
 });
 
 export function useWrappedStoreProvider(): WrappedStoreValue {
-  const [wrappedReport, setWrappedReport] = useState<WrappedReportData | null>(null);
+  const [wrappedReport, setWrappedReportState] = useState<WrappedReportData | null>(null);
   const [publicProfile, setPublicProfile] = useState<PublicProfileData | null>(null);
   const [selectedYear, setSelectedYear] = useState<string>("all");
+  const [characterRevealed, setCharacterRevealed] = useState<boolean>(false);
+
+  const setWrappedReport = (report: WrappedReportData | null) => {
+    setWrappedReportState(report);
+    setCharacterRevealed(false);
+  };
 
   return {
     wrappedReport,
@@ -33,6 +43,8 @@ export function useWrappedStoreProvider(): WrappedStoreValue {
     setPublicProfile,
     selectedYear,
     setSelectedYear,
+    characterRevealed,
+    setCharacterRevealed,
   };
 }
 
