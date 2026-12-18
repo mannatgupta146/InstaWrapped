@@ -248,9 +248,7 @@ async function processDataEntries(
         }).string_map_data;
         const creator =
           extractHandle(item) ||
-          normalizeUsername(
-            mapData?.["Media Owner"]?.value ?? mapData?.["Author"]?.value ?? ""
-          );
+          normalizeUsername(mapData?.["Media Owner"]?.value ?? "");
         const ts =
           item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp;
         if (creator) bump(commentedCreators, `@${creator}`, 1, commentedCreatorsTs, ts);
@@ -371,6 +369,18 @@ async function processDataEntries(
   const searchesCount = accountSearchesCount + keywordSearchesCount;
   const storyInteractionsCount =
     storyLikes + storyPolls + storySliders + storyQuestions + storyReactions + storyOther;
+
+  // Exclude the account owner's own handle from creator leaderboards
+  const selfHandle = username !== "your_account" ? `@${username.toLowerCase()}` : "";
+  if (selfHandle) {
+    for (const map of [likedCreators, savedCreators, commentedCreators]) {
+      for (const key of Array.from(map.keys())) {
+        if (key.toLowerCase() === selfHandle) {
+          map.delete(key);
+        }
+      }
+    }
+  }
 
   const baseData: Omit<WrappedReportData, "persona"> = {
     mode: "export",

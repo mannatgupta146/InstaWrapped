@@ -43,7 +43,7 @@ function PosterBuilderInner() {
       { key: "dms", title: "Top Conversations (DMs)", items: wrappedReport.topConversations, unit: "msgs" },
       { key: "commented", title: "Top Commented Creators", items: wrappedReport.topCommentedCreators, unit: "comments" },
       { key: "saved", title: "Top Saved Creators", items: wrappedReport.topSavedCreators, unit: "saves" },
-      { key: "searches", title: "Top Searches", items: wrappedReport.topSearches, unit: "times" },
+      { key: "searches", title: "Top Searches", items: wrappedReport.topSearches, unit: "searches" },
     ].filter((b) => b.items.length > 0);
   }, [wrappedReport]);
 
@@ -81,7 +81,6 @@ function PosterBuilderInner() {
   const visibleItems = activeBoard ? activeBoard.items.slice(0, effectiveLimit) : [];
   const activeStyle = POSTER_STYLES.find((s) => s.id === styleId) ?? POSTER_STYLES[0];
   const activeRatio = RATIO_OPTIONS.find((r) => r.id === ratio) ?? RATIO_OPTIONS[0];
-  const maxCount = visibleItems[0]?.count || 1;
 
   const handleDownload = async () => {
     if (!activeBoard) return;
@@ -124,7 +123,7 @@ function PosterBuilderInner() {
       {activeBoard && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left: Roomy Live Poster Preview */}
-          <div className="lg:col-span-8 flex justify-center">
+          <div className="lg:col-span-7 flex justify-center">
             <div
               className={`relative rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col justify-between overflow-hidden ${activeStyle.twBg} ${activeRatio.frameClass}`}
             >
@@ -144,13 +143,58 @@ function PosterBuilderInner() {
               )}
               {shapeId === "cubes" && (
                 <>
-                  <div className="pointer-events-none absolute -top-10 -right-10 h-36 w-36 rounded-3xl border border-current/20 bg-current/10 rotate-18" />
-                  <div className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-3xl border border-current/20 bg-current/10 -rotate-12" />
+                  <div className="pointer-events-none absolute -top-8 -right-8 h-32 w-32 rounded-3xl border border-current/20 bg-current/10 rotate-18" />
+                  <div className="pointer-events-none absolute top-[30%] left-4 h-16 w-16 rounded-2xl border border-current/15 bg-current/5 -rotate-12" />
+                  <div className="pointer-events-none absolute top-[54%] right-6 h-24 w-24 rounded-3xl border border-current/15 bg-current/10 rotate-24" />
+                  <div className="pointer-events-none absolute bottom-[22%] left-[18%] h-14 w-14 rounded-2xl border border-current/15 bg-current/5 rotate-12" />
+                  <div className="pointer-events-none absolute -bottom-8 right-[20%] h-28 w-28 rounded-3xl border border-current/20 bg-current/10 -rotate-18" />
+                </>
+              )}
+              {shapeId === "grid" && (
+                <div className="pointer-events-none absolute inset-0 opacity-20 bg-[linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] bg-size-[36px_36px] mask-[radial-gradient(circle_at_50%_54%,transparent_18%,black_75%)]" />
+              )}
+              {shapeId === "waves" && (
+                <svg
+                  viewBox="0 0 400 500"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 h-full w-full text-current"
+                >
+                  <defs>
+                    <linearGradient id="waveGrad1" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+                    </linearGradient>
+                    <linearGradient id="waveGrad2" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
+                      <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M0,250 C110,180 260,310 400,210 L400,500 L0,500 Z"
+                    fill="url(#waveGrad2)"
+                  />
+                  <path
+                    d="M0,330 C140,250 250,390 400,300 L400,500 L0,500 Z"
+                    fill="url(#waveGrad1)"
+                  />
+                  <path
+                    d="M0,410 C130,350 280,440 400,380 L400,500 L0,500 Z"
+                    fill="url(#waveGrad1)"
+                  />
+                </svg>
+              )}
+              {shapeId === "halo" && (
+                <>
+                  <div className="pointer-events-none absolute top-1/2 left-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full border-18 border-current/10 blur-md" />
+                  {visibleItems.length === 1 && (
+                    <div className="pointer-events-none absolute top-1/2 left-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full border border-current/25 shadow-[0_0_50px_rgba(255,255,255,0.18)]" />
+                  )}
+                  <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-current/10 blur-2xl" />
                 </>
               )}
 
               <div className="relative z-10 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-widest opacity-75">
+                <p className="text-xs font-semibold tracking-wide opacity-80">
                   @{wrappedReport.username} &bull; Insta Wrapped
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
@@ -159,57 +203,87 @@ function PosterBuilderInner() {
               </div>
 
               {visibleItems.length === 1 && visibleItems[0] ? (
-                <div className="relative z-10 my-auto rounded-3xl border border-current/20 bg-current/10 p-6 sm:p-8 text-center space-y-3 backdrop-blur-sm">
+                <div
+                  className={`relative z-10 my-auto p-6 sm:p-8 text-center space-y-3 ${
+                    shapeId === "halo"
+                      ? ""
+                      : "rounded-3xl border border-current/20 bg-current/5"
+                  }`}
+                >
                   <p className="text-xs font-extrabold uppercase tracking-widest opacity-80">
                     #1 Spotlight
                   </p>
                   <p className="text-3xl sm:text-4xl font-black tracking-tight wrap-break-word">
                     {visibleItems[0].label}
                   </p>
-                  <span className="inline-block rounded-xl border border-current/20 bg-current/15 px-4 py-1.5 text-base font-bold">
+                  <span className="inline-block rounded-xl border border-current/20 bg-current/5 px-4 py-1.5 text-base font-bold">
                     {formatCount(visibleItems[0].count)}{" "}
-                    {visibleItems[0].count === 1 && activeBoard.unit.endsWith("s")
-                      ? activeBoard.unit.slice(0, -1)
-                      : activeBoard.unit}
+                    {visibleItems[0].count === 1 && activeBoard.unit === "searches"
+                      ? "search"
+                      : visibleItems[0].count === 1 && activeBoard.unit.endsWith("s")
+                        ? activeBoard.unit.slice(0, -1)
+                        : activeBoard.unit}
                   </span>
                 </div>
               ) : (
-                <ul className="relative z-10 space-y-2 my-auto py-3">
-                  {visibleItems.map((item, idx) => (
-                    <li
-                      key={`${item.label}-${idx}`}
-                      className={`rounded-xl border px-3 py-2 space-y-1 ${
-                        idx === 0
-                          ? "border-current/35 bg-current/15"
-                          : "border-current/15 bg-current/5"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                        <span className="truncate">
-                          {idx + 1}. {item.label}
+                <div className="relative z-10 my-auto space-y-2.5 py-2">
+                  {/* #1 Hero Winner */}
+                  {visibleItems[0] && (
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-current/25 bg-current/12 px-4 py-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="shrink-0 rounded-lg bg-current/15 px-2 py-0.5 text-[11px] font-black tracking-wide">
+                          #1
                         </span>
-                        <span className="shrink-0 opacity-85">
-                          {formatCount(item.count)}{" "}
-                          {item.count === 1 && activeBoard.unit.endsWith("s")
+                        <span className="truncate text-sm font-black">
+                          {visibleItems[0].label}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-xs font-extrabold tabular-nums">
+                        {formatCount(visibleItems[0].count)}{" "}
+                        {visibleItems[0].count === 1 && activeBoard.unit === "searches"
+                          ? "search"
+                          : visibleItems[0].count === 1 && activeBoard.unit.endsWith("s")
                             ? activeBoard.unit.slice(0, -1)
                             : activeBoard.unit}
-                        </span>
-                      </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-current/15">
-                        <div
-                          className="h-full rounded-full bg-current opacity-85"
-                          style={{ width: `${Math.max(8, (item.count / maxCount) * 100)}%` }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                      </span>
+                    </div>
+                  )}
+
+                  {/* #2..N Clean Unified List */}
+                  {visibleItems.length > 1 && (
+                    <ul className="rounded-2xl bg-current/5 px-4 py-1 divide-y divide-current/10">
+                      {visibleItems.slice(1).map((item, idx) => (
+                        <li
+                          key={`${item.label}-${idx + 1}`}
+                          className="flex items-center justify-between gap-3 py-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-4 shrink-0 text-[11px] font-bold opacity-60 tabular-nums">
+                              {idx + 2}
+                            </span>
+                            <span className="truncate font-semibold">
+                              {item.label}
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-bold opacity-80 tabular-nums">
+                            {formatCount(item.count)}{" "}
+                            {item.count === 1 && activeBoard.unit === "searches"
+                              ? "search"
+                              : item.count === 1 && activeBoard.unit.endsWith("s")
+                                ? activeBoard.unit.slice(0, -1)
+                                : activeBoard.unit}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           </div>
 
           {/* Right: Sticky Controls + Download at Far Right */}
-          <Card className="lg:col-span-4 lg:sticky lg:top-6 space-y-5">
+          <Card className="lg:col-span-5 lg:sticky lg:top-6 space-y-5">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
                 Ranking Category

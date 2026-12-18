@@ -2,13 +2,31 @@ import { formatCount } from "@/lib/formatters";
 import type { RankedItem } from "@/types";
 import type { CardRatio } from "./mediaExport";
 
-export type PosterStyleId = "insta" | "midnight" | "minimal" | "ocean";
-export type PosterShapeId = "orbs" | "rings" | "cubes" | "none";
+export type PosterStyleId =
+  | "insta"
+  | "midnight"
+  | "ocean"
+  | "sunset"
+  | "cyber"
+  | "velvet"
+  | "minimal"
+  | "amoled";
+export type PosterShapeId =
+  | "orbs"
+  | "rings"
+  | "cubes"
+  | "grid"
+  | "waves"
+  | "halo"
+  | "none";
 
 export const POSTER_SHAPES: Array<{ id: PosterShapeId; label: string }> = [
   { id: "orbs", label: "3D Spheres" },
   { id: "rings", label: "Glass Rings" },
   { id: "cubes", label: "3D Cubes" },
+  { id: "grid", label: "Prism Grid" },
+  { id: "waves", label: "3D Waves" },
+  { id: "halo", label: "Orbital Halo" },
   { id: "none", label: "Clean" },
 ];
 
@@ -59,8 +77,41 @@ export const POSTER_STYLES: PosterStyleOption[] = [
     twBg: "bg-linear-to-br from-[#022c22] via-[#0d9488] to-[#0284c7] text-white",
   },
   {
+    id: "sunset",
+    label: "Sunset Flame",
+    colors: ["#450a0a", "#dc2626", "#f59e0b"],
+    textColor: "#ffffff",
+    mutedColor: "rgba(255,255,255,0.78)",
+    cardBg: "rgba(255,255,255,0.12)",
+    cardBorder: "rgba(255,255,255,0.25)",
+    barColor: "#fde68a",
+    twBg: "bg-linear-to-br from-[#450a0a] via-[#dc2626] to-[#f59e0b] text-white",
+  },
+  {
+    id: "cyber",
+    label: "Cyber Neon",
+    colors: ["#090d16", "#0284c7", "#a855f7"],
+    textColor: "#ffffff",
+    mutedColor: "rgba(255,255,255,0.78)",
+    cardBg: "rgba(255,255,255,0.12)",
+    cardBorder: "rgba(255,255,255,0.25)",
+    barColor: "#38bdf8",
+    twBg: "bg-linear-to-br from-[#090d16] via-[#0284c7] to-[#a855f7] text-white",
+  },
+  {
+    id: "velvet",
+    label: "Rose Velvet",
+    colors: ["#2e0219", "#be185d", "#fb7185"],
+    textColor: "#ffffff",
+    mutedColor: "rgba(255,255,255,0.78)",
+    cardBg: "rgba(255,255,255,0.12)",
+    cardBorder: "rgba(255,255,255,0.25)",
+    barColor: "#fda4af",
+    twBg: "bg-linear-to-br from-[#2e0219] via-[#be185d] to-[#fb7185] text-white",
+  },
+  {
     id: "minimal",
-    label: "Minimal Clean",
+    label: "Minimal Light",
     colors: ["#ffffff", "#fafafa", "#efefef"],
     textColor: "#262626",
     mutedColor: "#737373",
@@ -68,6 +119,17 @@ export const POSTER_STYLES: PosterStyleOption[] = [
     cardBorder: "#dbdbdb",
     barColor: "#0095f6",
     twBg: "bg-white text-[#262626] border border-[#dbdbdb]",
+  },
+  {
+    id: "amoled",
+    label: "Minimal Black",
+    colors: ["#000000", "#0a0a0a", "#171717"],
+    textColor: "#f5f5f5",
+    mutedColor: "#a8a8a8",
+    cardBg: "#121212",
+    cardBorder: "#262626",
+    barColor: "#0095f6",
+    twBg: "bg-black text-[#f5f5f5] border border-[#262626]",
   },
 ];
 
@@ -159,18 +221,119 @@ export async function downloadPosterPng(options: {
       ctx.stroke();
       ctx.restore();
     };
-    drawCube(width * 0.86, height * 0.18, base * 0.24, 0.28);
-    drawCube(width * 0.12, height * 0.82, base * 0.2, -0.24);
+    drawCube(width * 0.86, height * 0.14, base * 0.2, 0.28);
+    drawCube(width * 0.14, height * 0.34, base * 0.12, -0.2);
+    drawCube(width * 0.82, height * 0.56, base * 0.15, 0.42);
+    drawCube(width * 0.22, height * 0.72, base * 0.11, 0.15);
+    drawCube(width * 0.68, height * 0.88, base * 0.19, -0.3);
+  } else if (shapeId === "grid") {
+    const gridGrad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.54,
+      base * 0.14,
+      width * 0.5,
+      height * 0.54,
+      base * 0.55,
+    );
+    gridGrad.addColorStop(
+      0,
+      isLight ? "rgba(0,149,246,0.02)" : "rgba(255,255,255,0.02)",
+    );
+    gridGrad.addColorStop(1, shapeStroke);
+    ctx.strokeStyle = gridGrad;
+    ctx.lineWidth = 1;
+    const step = Math.round(base * 0.08);
+    for (let x = 0; x < width; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let yPos = 0; yPos < height; yPos += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, yPos);
+      ctx.lineTo(width, yPos);
+      ctx.stroke();
+    }
+  } else if (shapeId === "waves") {
+    const drawSilkWave = (
+      yStart: number,
+      cp1y: number,
+      cp2y: number,
+      yEnd: number,
+      topAlpha: number,
+    ) => {
+      const wGrad = ctx.createLinearGradient(0, Math.min(yStart, cp1y, yEnd), 0, height);
+      wGrad.addColorStop(
+        0,
+        isLight ? `rgba(0,149,246,${topAlpha})` : `rgba(255,255,255,${topAlpha})`,
+      );
+      wGrad.addColorStop(
+        1,
+        isLight ? "rgba(0,149,246,0)" : "rgba(255,255,255,0)",
+      );
+      ctx.fillStyle = wGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, yStart);
+      ctx.bezierCurveTo(width * 0.3, cp1y, width * 0.68, cp2y, width, yEnd);
+      ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawSilkWave(height * 0.5, height * 0.36, height * 0.62, height * 0.42, 0.16);
+    drawSilkWave(height * 0.66, height * 0.5, height * 0.78, height * 0.6, 0.2);
+    drawSilkWave(height * 0.82, height * 0.7, height * 0.88, height * 0.76, 0.22);
+  } else if (shapeId === "halo") {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const haloGrad = ctx.createRadialGradient(cx, cy, base * 0.2, cx, cy, base * 0.45);
+    haloGrad.addColorStop(0, "rgba(255,255,255,0)");
+    haloGrad.addColorStop(
+      0.55,
+      isLight ? "rgba(0,149,246,0.14)" : "rgba(255,255,255,0.14)",
+    );
+    haloGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, base * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (items.length === 1) {
+      ctx.strokeStyle = shapeStroke;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, base * 0.3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const cornerGlow = ctx.createRadialGradient(
+      width * 0.92,
+      height * 0.08,
+      0,
+      width * 0.92,
+      height * 0.08,
+      base * 0.3,
+    );
+    cornerGlow.addColorStop(
+      0,
+      isLight ? "rgba(0,149,246,0.16)" : "rgba(255,255,255,0.18)",
+    );
+    cornerGlow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = cornerGlow;
+    ctx.beginPath();
+    ctx.arc(width * 0.92, height * 0.08, base * 0.3, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   const pad = Math.round(width * 0.08);
   const contentW = width - pad * 2;
   let y = Math.round(height * 0.08);
 
-  // Header
+  // Header (keep @username original casing)
   ctx.fillStyle = style.mutedColor;
   ctx.font = `700 ${Math.round(base * 0.022)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillText(`@${username.toUpperCase()} • INSTA WRAPPED`, pad, y);
+  ctx.fillText(`@${username} • Insta Wrapped`, pad, y);
 
   y += Math.round(base * 0.055);
   ctx.fillStyle = style.textColor;
@@ -179,7 +342,6 @@ export async function downloadPosterPng(options: {
 
   y += Math.round(base * 0.045);
 
-  const maxCount = items[0]?.count || 1;
   const availableH = height - y - Math.round(height * 0.08);
 
   if (items.length === 1 && items[0]) {
@@ -187,13 +349,15 @@ export async function downloadPosterPng(options: {
     const cardH = Math.round(availableH * 0.56);
     const cardY = y + Math.round((availableH - cardH) / 2);
 
-    ctx.fillStyle = style.cardBg;
-    ctx.beginPath();
-    ctx.roundRect(pad, cardY, contentW, cardH, 28);
-    ctx.fill();
-    ctx.strokeStyle = style.cardBorder;
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (shapeId !== "halo") {
+      ctx.fillStyle = isLight ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.05)";
+      ctx.beginPath();
+      ctx.roundRect(pad, cardY, contentW, cardH, 28);
+      ctx.fill();
+      ctx.strokeStyle = style.cardBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
 
     const cx = pad + contentW / 2;
     ctx.textAlign = "center";
@@ -206,7 +370,11 @@ export async function downloadPosterPng(options: {
     ctx.fillText(winner.label, cx, cardY + Math.round(cardH * 0.55));
 
     const unitLabel =
-      winner.count === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit;
+      winner.count === 1 && unit === "searches"
+        ? "search"
+        : winner.count === 1 && unit.endsWith("s")
+          ? unit.slice(0, -1)
+          : unit;
     ctx.fillStyle = style.mutedColor;
     ctx.font = `700 ${Math.round(base * 0.042)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.fillText(
@@ -214,47 +382,81 @@ export async function downloadPosterPng(options: {
       cx,
       cardY + Math.round(cardH * 0.76)
     );
-  } else {
-    const rowGap = Math.round(availableH * 0.022);
-    const rowH = Math.min(
-      Math.round(base * 0.095),
-      Math.floor((availableH - rowGap * (items.length - 1)) / Math.max(1, items.length))
-    );
+  } else if (items.length > 0) {
+    const formatUnit = (count: number) =>
+      count === 1 && unit === "searches"
+        ? "search"
+        : count === 1 && unit.endsWith("s")
+          ? unit.slice(0, -1)
+          : unit;
 
-    items.forEach((item, idx) => {
-      const ry = y + idx * (rowH + rowGap);
-      ctx.fillStyle = style.cardBg;
+    const heroGap = Math.round(availableH * 0.035);
+    const heroH = Math.min(Math.round(base * 0.115), Math.round(availableH * 0.2));
+    const restCount = items.length - 1;
+    const listAreaH = availableH - heroH - heroGap;
+    const rowH = restCount > 0 ? Math.min(Math.round(base * 0.078), Math.floor(listAreaH / restCount)) : 0;
+    const totalBlockH = heroH + (restCount > 0 ? heroGap + rowH * restCount : 0);
+    const startY = y + Math.max(0, Math.round((availableH - totalBlockH) / 2));
+
+    // #1 Hero Winner Card
+    const winner = items[0];
+    ctx.fillStyle = isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.12)";
+    ctx.beginPath();
+    ctx.roundRect(pad, startY, contentW, heroH, 20);
+    ctx.fill();
+    ctx.strokeStyle = style.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const heroFontSize = Math.round(heroH * 0.34);
+    const heroMidY = startY + Math.round(heroH * 0.58);
+    ctx.fillStyle = style.textColor;
+    ctx.font = `900 ${heroFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.textAlign = "left";
+    ctx.fillText(`#1  ${winner.label}`, pad + 24, heroMidY);
+
+    ctx.fillStyle = style.textColor;
+    ctx.font = `800 ${Math.round(heroFontSize * 0.9)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.textAlign = "right";
+    ctx.fillText(`${formatCount(winner.count)} ${formatUnit(winner.count)}`, pad + contentW - 24, heroMidY);
+
+    // #2..N Clean Unified List
+    if (restCount > 0) {
+      const listY = startY + heroH + heroGap;
+      const listH = rowH * restCount;
+      ctx.fillStyle = isLight ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.05)";
       ctx.beginPath();
-      ctx.roundRect(pad, ry, contentW, rowH, 16);
+      ctx.roundRect(pad, listY, contentW, listH, 20);
       ctx.fill();
 
-      ctx.strokeStyle = style.cardBorder;
-      ctx.lineWidth = idx === 0 ? 2.5 : 1.5;
-      ctx.stroke();
+      const rowFontSize = Math.round(rowH * 0.34);
+      items.slice(1).forEach((item, idx) => {
+        const ry = listY + idx * rowH;
+        if (idx > 0) {
+          ctx.strokeStyle = isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.1)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad + 22, ry);
+          ctx.lineTo(pad + contentW - 22, ry);
+          ctx.stroke();
+        }
 
-      const fontSize = Math.round(rowH * 0.36);
-      const textY = ry + Math.round(rowH * 0.56);
+        const midY = ry + Math.round(rowH * 0.58);
+        ctx.fillStyle = style.mutedColor;
+        ctx.font = `700 ${Math.round(rowFontSize * 0.92)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.textAlign = "left";
+        ctx.fillText(`${idx + 2}`, pad + 24, midY);
 
-      ctx.fillStyle = style.textColor;
-      ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.textAlign = "left";
-      ctx.fillText(`${idx + 1}. ${item.label}`, pad + 20, textY);
+        ctx.fillStyle = style.textColor;
+        ctx.font = `600 ${rowFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillText(item.label, pad + 60, midY);
 
-      ctx.fillStyle = style.mutedColor;
-      ctx.font = `700 ${Math.round(fontSize * 0.9)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.textAlign = "right";
-      const countText = `${formatCount(item.count)} ${
-        item.count === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit
-      }`;
-      ctx.fillText(countText, pad + contentW - 20, textY);
-
-      const barW = contentW - 40;
-      const barY = ry + rowH - 12;
-      ctx.fillStyle = style.cardBorder;
-      ctx.fillRect(pad + 20, barY, barW, 4);
-      ctx.fillStyle = style.barColor;
-      ctx.fillRect(pad + 20, barY, Math.max(12, (item.count / maxCount) * barW), 4);
-    });
+        ctx.fillStyle = style.mutedColor;
+        ctx.font = `700 ${Math.round(rowFontSize * 0.92)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.textAlign = "right";
+        ctx.fillText(`${formatCount(item.count)} ${formatUnit(item.count)}`, pad + contentW - 24, midY);
+      });
+    }
   }
 
   ctx.textAlign = "left";

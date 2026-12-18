@@ -17,6 +17,7 @@ interface RankedBarListProps {
 }
 
 function formatUnit(count: number, pluralUnit: string): string {
+  if (count === 1 && pluralUnit === "searches") return "search";
   if (count === 1 && pluralUnit.endsWith("s")) {
     return pluralUnit.slice(0, -1);
   }

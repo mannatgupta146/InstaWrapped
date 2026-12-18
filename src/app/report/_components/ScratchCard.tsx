@@ -147,7 +147,7 @@ export function ScratchCard({ data }: { data: WrappedReportData }) {
       {/* Clean Card Container (no buttons inside) */}
       <div className="relative overflow-hidden rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#0a0a0a] select-none shadow-sm">
         <div className="px-6 py-10 sm:px-10 sm:py-12 min-h-64 sm:min-h-72 flex flex-col items-center justify-center text-center space-y-3">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#737373] dark:text-[#a8a8a8]">
+          <p className="text-xs font-semibold tracking-wide text-[#737373] dark:text-[#a8a8a8]">
             Your IG Character &bull; @{data.username}
           </p>
 

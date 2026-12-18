@@ -37,7 +37,7 @@ export function ActivitySection({ data }: { data: WrappedReportData }) {
       key: "searches",
       title: "Top Searches",
       items: data.topSearches,
-      unit: "times",
+      unit: "searches",
     },
   ].filter((b) => b.items.length > 0);
 
