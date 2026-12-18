@@ -18,7 +18,7 @@ export function RankedBarList({
 }: RankedBarListProps) {
   const max = items[0]?.count || 1;
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4 self-start">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
           {title}

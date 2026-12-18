@@ -35,19 +35,7 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
 
   return (
     <section className="space-y-6">
-      <div className="flex justify-end">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="whitespace-nowrap"
-          onClick={onReset}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Upload
-        </Button>
-      </div>
-
-      {/* Scratch Card Reveal Above Story Slides */}
+      {/* Scratch Card at the very top */}
       <ScratchCard data={data} />
 
       {/* Story Slides + Post Action Bar */}
@@ -109,14 +97,25 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
         </div>
       </div>
 
-      {/* Prominent Bottom CTA to Detailed Stats */}
-      <Link href="/report/details" className="block pt-2">
-        <Button size="lg" className="w-full">
-          <BarChart2 className="h-5 w-5" />
-          Detailed Stats &amp; Rankings
-          <ArrowRight className="h-5 w-5" />
+      {/* Bottom Actions: Detailed Stats CTA + New Upload */}
+      <div className="flex flex-col sm:flex-row gap-3 pt-2">
+        <Link href="/report/details" className="flex-1">
+          <Button size="lg" className="w-full">
+            <BarChart2 className="h-5 w-5" />
+            Detailed Stats &amp; Rankings
+            <ArrowRight className="h-5 w-5" />
+          </Button>
+        </Link>
+        <Button
+          variant="secondary"
+          size="lg"
+          className="shrink-0 whitespace-nowrap"
+          onClick={onReset}
+        >
+          <Plus className="h-5 w-5" />
+          New Upload
         </Button>
-      </Link>
+      </div>
     </section>
   );
 }

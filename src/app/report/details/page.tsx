@@ -8,9 +8,7 @@ import { useWrapped } from "@/hooks/useWrapped";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
 import { ActivitySection } from "../_components/ActivitySection";
 import { ConnectionsSection } from "../_components/ConnectionsSection";
-import { EngagementSection } from "../_components/EngagementSection";
 import { InsightsSection } from "../_components/InsightsSection";
-import { InterestsSection } from "../_components/InterestsSection";
 import { OverviewCards } from "../_components/OverviewCards";
 
 export default function ReportDetailsPage() {
@@ -39,8 +37,6 @@ export default function ReportDetailsPage() {
 
           <OverviewCards data={wrappedReport} />
           <ActivitySection data={wrappedReport} />
-          <EngagementSection data={wrappedReport} />
-          <InterestsSection data={wrappedReport} />
           <ConnectionsSection data={wrappedReport} />
           <InsightsSection data={wrappedReport} />
         </div>

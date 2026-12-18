@@ -4,10 +4,12 @@ import {
   Film,
   Heart,
   Megaphone,
-  MessageCircle,
+  MessageSquare,
   Search,
+  Send,
   Shield,
   UserCheck,
+  UserPlus,
   Users,
   Zap,
 } from "lucide-react";
@@ -51,12 +53,12 @@ export function OverviewCards({ data }: { data: WrappedReportData }) {
 
   const metrics = [
     { label: "Followers", value: data.followersCount, icon: Users },
-    { label: "Following", value: data.followingCount, icon: Users },
+    { label: "Following", value: data.followingCount, icon: UserPlus },
     { label: "Mutuals", value: data.mutualsCount, icon: UserCheck },
     { label: "Likes Given", value: data.likesCount, icon: Heart },
     { label: "Saved Posts", value: data.savedCount, icon: Bookmark },
-    { label: "Comments", value: data.commentsCount, icon: MessageCircle },
-    { label: "Messages", value: data.messagesCount, icon: MessageCircle },
+    { label: "Comments", value: data.commentsCount, icon: MessageSquare },
+    { label: "Messages", value: data.messagesCount, icon: Send },
     { label: "Searches", value: data.searchesCount, icon: Search },
     { label: "Story Interactions", value: data.storyInteractionsCount, icon: Zap },
     {
@@ -77,12 +79,12 @@ export function OverviewCards({ data }: { data: WrappedReportData }) {
 
   return (
     <div className="space-y-4">
-      {/* Instagram Story-style 3D Glass Best-Of Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Instagram Story-style 3D Glass Best-Of Cards (2x2 wide layout, no trimming) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {topHighlights.map((item) => (
           <div
             key={item.eyebrow}
-            className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${item.gradient} p-4 text-white shadow-lg min-h-42 flex flex-col justify-between`}
+            className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${item.gradient} p-4 text-white shadow-lg min-h-36 flex flex-col justify-between`}
           >
             <div className="pointer-events-none -top-8 -right-8 absolute h-24 w-24 rounded-full border border-white/15 bg-white/10 blur-xs" />
             <div className="relative z-10 space-y-1.5">
@@ -91,8 +93,8 @@ export function OverviewCards({ data }: { data: WrappedReportData }) {
                 {item.eyebrow}
               </p>
             </div>
-            <div className="relative z-10 rounded-xl border border-t-white/25 border-l-white/25 border-r-white/10 border-b-white/10 bg-white/10 p-2.5 backdrop-blur-xs space-y-1.5">
-              <p className="text-sm sm:text-base font-extrabold leading-tight wrap-break-word">
+            <div className="relative z-10 rounded-xl border border-t-white/25 border-l-white/25 border-r-white/10 border-b-white/10 bg-white/10 p-3 backdrop-blur-xs space-y-1.5">
+              <p className="text-base sm:text-lg font-extrabold leading-snug">
                 {item.title}
               </p>
               <span className="inline-block rounded-lg bg-white/20 px-2 py-0.5 text-[11px] font-semibold">

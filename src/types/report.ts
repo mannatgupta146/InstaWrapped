@@ -9,6 +9,12 @@ export interface WrappedPersona {
   description: string;
 }
 
+export interface ConnectionDetail {
+  username: string;
+  followedAt?: string;
+  ts?: number;
+}
+
 export interface WrappedReportData {
   mode: "export";
   username: string;
@@ -17,6 +23,7 @@ export interface WrappedReportData {
   followingCount: number;
   mutualsCount: number;
   notFollowingBack: string[];
+  notFollowingBackDetails?: ConnectionDetail[];
   fans: string[];
   likesCount: number;
   savedCount: number;

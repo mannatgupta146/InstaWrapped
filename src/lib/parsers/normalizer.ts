@@ -63,14 +63,18 @@ export function extractEntries(
 }
 
 export function extractHandle(entry: InstagramRelationshipEntry): string {
+  let handle = "";
   if (entry.title && entry.title.trim()) {
-    return normalizeUsername(entry.title);
+    handle = normalizeUsername(entry.title);
+  } else {
+    const first = entry.string_list_data?.[0];
+    if (first?.value) {
+      handle = normalizeUsername(first.value);
+    } else if (first?.href) {
+      const m = first.href.match(/instagram\.com\/(?:_u\/)?([a-zA-Z0-9._]+)/i);
+      if (m) handle = normalizeUsername(m[1]);
+    }
   }
-  const first = entry.string_list_data?.[0];
-  if (first?.value) return normalizeUsername(first.value);
-  if (first?.href) {
-    const m = first.href.match(/instagram\.com\/(?:_u\/)?([a-zA-Z0-9._]+)/i);
-    if (m) return normalizeUsername(m[1]);
-  }
-  return "";
+  if (!handle || handle.includes("__deleted__")) return "";
+  return handle;
 }

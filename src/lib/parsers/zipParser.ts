@@ -40,6 +40,7 @@ async function processDataEntries(
 
   const followersSet = new Set<string>();
   const followingSet = new Set<string>();
+  const followingTimestamps = new Map<string, number>();
   let newestFollower: { handle: string; ts: number } | null = null;
   let newestFollowing: { handle: string; ts: number } | null = null;
 
@@ -149,16 +150,13 @@ async function processDataEntries(
       }
     }
 
-    // Followers
-    if (
-      lower.includes("followers_and_following/followers") ||
-      /\/followers(_\d+)?\.json$/.test(lower)
-    ) {
+    // Followers (strictly followers.json or followers_1.json, excluding hashtags/requests)
+    if (/(?:^|\/)followers(_\d+)?\.json$/.test(lower)) {
       const entries = extractEntries(json, "relationships_followers");
       for (const item of entries) {
         const handle = extractHandle(item);
         const ts = item.string_list_data?.[0]?.timestamp ?? 0;
-        if (handle) {
+        if (handle && !handle.startsWith("__deleted__")) {
           followersSet.add(handle);
           if (!newestFollower || ts > newestFollower.ts) {
             newestFollower = { handle, ts };
@@ -168,17 +166,15 @@ async function processDataEntries(
       }
     }
 
-    // Following
-    if (
-      lower.includes("followers_and_following/following") ||
-      /\/following(_\d+)?\.json$/.test(lower)
-    ) {
+    // Following (strictly following.json or following_1.json, excluding following_hashtags.json)
+    if (/(?:^|\/)following(_\d+)?\.json$/.test(lower)) {
       const entries = extractEntries(json, "relationships_following");
       for (const item of entries) {
         const handle = extractHandle(item);
         const ts = item.string_list_data?.[0]?.timestamp ?? 0;
-        if (handle) {
+        if (handle && !handle.startsWith("__deleted__")) {
           followingSet.add(handle);
+          if (ts > 0) followingTimestamps.set(handle, ts);
           if (!newestFollowing || ts > newestFollowing.ts) {
             newestFollowing = { handle, ts };
           }
@@ -211,9 +207,18 @@ async function processDataEntries(
       const entries = extractEntries(json, "saved_saved_media", "saved_saved_collections");
       savedCount += entries.length;
       for (const item of entries) {
-        const creator = extractHandle(item);
+        const mapData = (item as unknown as {
+          string_map_data?: Record<string, { value?: string; timestamp?: number }>;
+        }).string_map_data;
+        const creator =
+          extractHandle(item) ||
+          normalizeUsername(
+            mapData?.["Media Owner"]?.value ?? mapData?.["Shared by"]?.value ?? ""
+          );
         if (creator) bump(savedCreators, `@${creator}`);
-        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+        trackTimestamp(
+          item.string_list_data?.[0]?.timestamp ?? mapData?.["Saved on"]?.timestamp
+        );
       }
     }
 
@@ -222,9 +227,18 @@ async function processDataEntries(
       const entries = extractEntries(json, "comments_media_comments", "comments_reels_comments");
       commentsCount += entries.length;
       for (const item of entries) {
-        const creator = extractHandle(item);
+        const mapData = (item as unknown as {
+          string_map_data?: Record<string, { value?: string; timestamp?: number }>;
+        }).string_map_data;
+        const creator =
+          extractHandle(item) ||
+          normalizeUsername(
+            mapData?.["Media Owner"]?.value ?? mapData?.["Author"]?.value ?? ""
+          );
         if (creator) bump(commentedCreators, `@${creator}`);
-        trackTimestamp(item.string_list_data?.[0]?.timestamp);
+        trackTimestamp(
+          item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp
+        );
       }
     }
 
@@ -321,6 +335,14 @@ async function processDataEntries(
   const notFollowingBack = Array.from(followingSet)
     .filter((u) => !followersSet.has(u))
     .sort();
+  const notFollowingBackDetails = notFollowingBack.map((u) => {
+    const ts = followingTimestamps.get(u);
+    return {
+      username: u,
+      ts,
+      followedAt: ts ? formatUnixDate(ts) : undefined,
+    };
+  });
   const fans = Array.from(followersSet)
     .filter((u) => !followingSet.has(u))
     .sort();
@@ -341,6 +363,7 @@ async function processDataEntries(
     followingCount: followingSet.size,
     mutualsCount,
     notFollowingBack,
+    notFollowingBackDetails,
     fans,
     likesCount,
     savedCount,

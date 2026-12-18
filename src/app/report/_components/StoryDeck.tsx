@@ -286,6 +286,54 @@ export function StoryDeck({ data }: StoryDeckProps) {
 
   return (
     <div className="w-full space-y-3">
+      {/* Controls Above Story Slide */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
+          Story Slides
+        </span>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (isPlaying) stopPlayback();
+              setWithMusic((v) => !v);
+            }}
+          >
+            {withMusic ? (
+              <>
+                <Volume2 className="h-3.5 w-3.5 text-[#0095f6]" />
+                Music
+              </>
+            ) : (
+              <>
+                <VolumeX className="h-3.5 w-3.5" />
+                Muted
+              </>
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={toggleFullscreen}
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                Exit
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                Fullscreen
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
       {/* 3D Layered Story Card (Fullscreen wrapper preserves selected aspect ratio) */}
       <div
         ref={cardRef}
@@ -336,42 +384,9 @@ export function StoryDeck({ data }: StoryDeckProps) {
               );
             })}
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <p className="whitespace-nowrap text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-white/80">
-              {current.eyebrow}
-            </p>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                aria-label={withMusic ? "Mute music" : "Unmute music"}
-                title={withMusic ? "Music On" : "Muted"}
-                onClick={() => {
-                  if (isPlaying) stopPlayback();
-                  setWithMusic((v) => !v);
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
-              >
-                {withMusic ? (
-                  <Volume2 className="h-4 w-4" />
-                ) : (
-                  <VolumeX className="h-4 w-4 text-white/70" />
-                )}
-              </button>
-              <button
-                type="button"
-                aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-                title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-                onClick={toggleFullscreen}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="h-4 w-4" />
-                ) : (
-                  <Maximize2 className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
+          <p className="whitespace-nowrap text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-white/80">
+            {current.eyebrow}
+          </p>
         </div>
 
         {/* 3D Elevated Glassmorphic Center Stage */}
@@ -383,11 +398,6 @@ export function StoryDeck({ data }: StoryDeckProps) {
                 : "p-5 sm:p-7 space-y-3.5"
             }`}
           >
-            {/* Top Badge Circle */}
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/35 bg-white/15 text-white shadow-inner">
-              <BadgeIcon className="h-5 w-5" />
-            </div>
-
             <h3
               className={`font-black tracking-tight leading-tight wrap-break-word drop-shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
                 ratio === "1:1" ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"
