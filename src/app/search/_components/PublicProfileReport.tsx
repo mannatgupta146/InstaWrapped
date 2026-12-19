@@ -13,13 +13,15 @@ import {
   MessageCircle,
   Pin,
   Play,
+  Share2,
   TrendingUp,
   X,
 } from "lucide-react";
-import { Card } from "@/components";
+import { Button, Card } from "@/components";
 import { formatCount } from "@/lib/formatters";
 import type { PublicProfileData } from "@/types";
 import { PostDetailModal } from "./PostDetailModal";
+import { ShareProfileCardModal } from "./ShareProfileCardModal";
 
 interface PublicProfileReportProps {
   profile: PublicProfileData;
@@ -49,6 +51,7 @@ export function PublicProfileReport({
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showLinksModal, setShowLinksModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   const postInsights = useMemo(() => {
     const posts = profile.postsAnalyzed;
@@ -176,7 +179,7 @@ export function PublicProfileReport({
                 <BadgeCheck className="h-4.5 w-4.5 shrink-0 text-[#0095f6]" />
               )}
               {profile.isPrivate && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212] px-2.5 py-0.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212] px-2.5 py-0.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                   <Lock className="h-3 w-3" />
                   Private
                 </span>
@@ -227,6 +230,16 @@ export function PublicProfileReport({
               )}
           </div>
         </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setShowShareModal(true)}
+          className="shrink-0 whitespace-nowrap"
+        >
+          <Share2 className="h-3.5 w-3.5" />
+          <span>Share Card</span>
+        </Button>
       </div>
 
       {/* Bio & Links */}
@@ -294,7 +307,7 @@ export function PublicProfileReport({
             <div className="overflow-hidden rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212]">
               <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#efefef] dark:divide-[#262626]">
                 <div className="p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                     <Heart className="h-3.5 w-3.5 text-[#e1306c]" />
                     <span>Avg. Likes</span>
                   </div>
@@ -306,7 +319,7 @@ export function PublicProfileReport({
                 </div>
 
                 <div className="p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                     <MessageCircle className="h-3.5 w-3.5 text-[#0095f6]" />
                     <span>Avg. Comments</span>
                   </div>
@@ -316,7 +329,7 @@ export function PublicProfileReport({
                 </div>
 
                 <div className="p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                     <TrendingUp className="h-3.5 w-3.5 text-[#10b981]" />
                     <span>Engagement</span>
                   </div>
@@ -328,7 +341,7 @@ export function PublicProfileReport({
                 </div>
 
                 <div className="p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                     <Layers className="h-3.5 w-3.5 text-[#8b5cf6]" />
                     <span>Top Format</span>
                   </div>
@@ -352,7 +365,7 @@ export function PublicProfileReport({
                     />
                   ))}
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#525252] dark:text-[#d4d4d8]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#525252] dark:text-[#d4d4d8]">
                   {postInsights.formatSegments.map((seg) => (
                     <span
                       key={seg.type}
@@ -374,13 +387,13 @@ export function PublicProfileReport({
               {/* Top Hashtags */}
               {postInsights.topHashtags.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 border-t border-[#efefef] dark:border-[#262626] px-3.5 py-2.5">
-                  <span className="text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8] mr-1">
+                  <span className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8] mr-1">
                     Top hashtags
                   </span>
                   {postInsights.topHashtags.map(([tag, count]) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#e5e5e5] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-2.5 py-0.5 text-[11px] font-medium text-[#262626] dark:text-[#e0e0e0]"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#e5e5e5] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-2.5 py-0.5 text-xs font-medium text-[#262626] dark:text-[#e0e0e0]"
                     >
                       <span>#{tag}</span>
                       <span className="text-[#737373] dark:text-[#a8a8a8] tabular-nums">
@@ -400,7 +413,7 @@ export function PublicProfileReport({
                 Recent Public Posts ({profile.postsAnalyzed.length})
               </h3>
 
-              <div className="inline-flex rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212] p-0.5 text-[11px] font-semibold">
+              <div className="inline-flex rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212] p-0.5 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setSortBy("latest")}
@@ -554,6 +567,13 @@ export function PublicProfileReport({
           avatarFailed={avatarFailed}
           onClose={() => setSelectedIndex(null)}
           onSelectIndex={setSelectedIndex}
+        />
+      )}
+
+      {showShareModal && (
+        <ShareProfileCardModal
+          profile={profile}
+          onClose={() => setShowShareModal(false)}
         />
       )}
 

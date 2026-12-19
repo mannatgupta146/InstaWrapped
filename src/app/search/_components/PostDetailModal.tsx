@@ -271,7 +271,7 @@ export function PostDetailModal({
                       <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#0095f6]" />
                     )}
                   </div>
-                  <p className="text-[11px] text-[#737373] dark:text-[#a8a8a8]">
+                  <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
                     {post.type} &bull; {post.date}
                     {post.isPaidPartnership ? " · Paid Partnership" : ""}
                   </p>
@@ -290,7 +290,7 @@ export function PostDetailModal({
 
             {/* Caption */}
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#a8a8a8]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#737373] dark:text-[#a8a8a8]">
                 Caption
               </p>
               {post.caption ? (
@@ -307,7 +307,7 @@ export function PostDetailModal({
             {/* Available Post Metrics */}
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] p-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                   <Heart className="h-3.5 w-3.5 text-[#e1306c]" />
                   <span>Likes</span>
                 </div>
@@ -317,7 +317,7 @@ export function PostDetailModal({
               </div>
 
               <div className="rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] p-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                   <MessageCircle className="h-3.5 w-3.5 text-[#0095f6]" />
                   <span>Comments</span>
                 </div>
@@ -330,7 +330,7 @@ export function PostDetailModal({
 
               {typeof post.videoPlayCount === "number" ? (
                 <div className="rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                     <Play className="h-3.5 w-3.5 text-[#8b5cf6]" />
                     <span>Plays</span>
                   </div>
@@ -340,7 +340,7 @@ export function PostDetailModal({
                 </div>
               ) : (
                 <div className="rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                     <TrendingUp className="h-3.5 w-3.5 text-[#10b981]" />
                     <span>Engagement</span>
                   </div>
@@ -356,7 +356,7 @@ export function PostDetailModal({
               )}
 
               <div className="rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] p-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                   <Calendar className="h-3.5 w-3.5 text-[#f59e0b]" />
                   <span>Posted</span>
                 </div>
@@ -409,7 +409,7 @@ export function PostDetailModal({
                     {post.hashtags.slice(0, 8).map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-md bg-[#efefef] dark:bg-[#1a1a1a] px-2 py-0.5 text-[11px] font-medium text-[#525252] dark:text-[#a8a8a8]"
+                        className="rounded-md bg-[#efefef] dark:bg-[#1a1a1a] px-2 py-0.5 text-xs font-medium text-[#525252] dark:text-[#a8a8a8]"
                       >
                         #{tag.replace(/^#/, "")}
                       </span>
@@ -449,7 +449,7 @@ export function PostDetailModal({
                   </button>
                 </>
               )}
-              <span className="text-[11px] text-[#737373] dark:text-[#a8a8a8] ml-1">
+              <span className="text-xs text-[#737373] dark:text-[#a8a8a8] ml-1">
                 {selectedIndex + 1} / {posts.length}
               </span>
             </div>
