@@ -8,7 +8,6 @@ import {
   Copy,
   Heart,
   Layers,
-  Link as LinkIcon,
   Lock,
   MessageCircle,
   Pin,
@@ -20,6 +19,7 @@ import {
 import { Button, Card } from "@/components";
 import { formatCount } from "@/lib/formatters";
 import type { PublicProfileData } from "@/types";
+import { BrandLinkIcon } from "./BrandLinkIcon";
 import { PostDetailModal } from "./PostDetailModal";
 import { ShareProfileCardModal } from "./ShareProfileCardModal";
 
@@ -150,7 +150,7 @@ export function PublicProfileReport({
         : [];
 
   return (
-    <Card className="space-y-5">
+    <Card className="space-y-5 rounded-2xl">
       {/* Top Profile Header */}
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
@@ -258,7 +258,7 @@ export function PublicProfileReport({
                   onClick={() => setShowLinksModal(true)}
                   className="inline-flex flex-wrap items-center gap-1.5 text-left font-semibold text-[#262626] dark:text-[#e0e0e0] hover:opacity-80 cursor-pointer"
                 >
-                  <LinkIcon className="h-3.5 w-3.5 shrink-0" />
+                  <BrandLinkIcon url={bioLinks[0].url} className="h-3.5 w-3.5 shrink-0" />
                   <span>
                     {bioLinks[0].title ||
                       bioLinks[0].url
@@ -276,7 +276,7 @@ export function PublicProfileReport({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 font-semibold text-[#262626] dark:text-[#e0e0e0] hover:opacity-80 break-all"
                 >
-                  <LinkIcon className="h-3.5 w-3.5 shrink-0" />
+                  <BrandLinkIcon url={bioLinks[0].url} className="h-3.5 w-3.5 shrink-0" />
                   <span>
                     {bioLinks[0].title ||
                       bioLinks[0].url
@@ -614,7 +614,7 @@ export function PublicProfileReport({
                     className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#fafafa] dark:hover:bg-[#222222]"
                   >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#dbdbdb] dark:border-[#363636] bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#e0e0e0]">
-                      <LinkIcon className="h-4.5 w-4.5" />
+                      <BrandLinkIcon url={link.url} className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <p className="text-sm font-semibold text-[#262626] dark:text-[#e0e0e0] wrap-break-word">

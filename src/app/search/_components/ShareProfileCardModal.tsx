@@ -5,10 +5,12 @@ import { Check, ChevronDown, Copy, Download, Palette, X } from "lucide-react";
 import { Button } from "@/components";
 import { formatCount } from "@/lib/formatters";
 import type { PostSummary, PublicProfileData } from "@/types";
+import { formatBrandLinkHandle } from "./BrandLinkIcon";
 import {
   CARD_STYLES,
   RATIO_DIMENSIONS,
   drawBackgroundPattern,
+  drawCanvasBrandIcon,
   type CardRatio,
   type CardStyleId,
 } from "./profileCardThemes";
@@ -32,6 +34,24 @@ function formatCompact(value: number | null): string {
 function getInitials(username: string): string {
   const clean = username.replace(/^[_.\s]+/, "");
   return (clean.slice(0, 2) || username.slice(0, 2) || "IG").toUpperCase();
+}
+
+function getCardBadgeTitle(
+  profile: PublicProfileData,
+  hasPublicPosts: boolean
+): string {
+  const followers = profile.followers ?? 0;
+  if (profile.isPrivate) {
+    return followers < 500 ? "CLOSE FRIENDS" : "PRIVATE PROFILE";
+  }
+  if (!hasPublicPosts) {
+    return "PROFILE CARD";
+  }
+  if (followers >= 1_000_000) return "PUBLIC ICON";
+  if (followers >= 100_000) return "CREATOR SPOTLIGHT";
+  if (followers >= 10_000) return "RISING VOICE";
+  if (followers >= 1_000 || profile.isBusinessAccount) return "PUBLIC HIGHLIGHTS";
+  return "PERSONAL FEED";
 }
 
 function loadProxiedImage(url: string): Promise<HTMLImageElement | null> {
@@ -87,27 +107,49 @@ function wrapTextLines(
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = text.replace(/\s+/g, " ").trim().split(" ");
+  const paragraphs = text.split(/\r?\n/);
   const lines: string[] = [];
-  let current = "";
+  let truncated = false;
 
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length === maxLines) break;
+  for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+    if (lines.length >= maxLines) {
+      truncated = true;
+      break;
+    }
+    const rawPara = paragraphs[pIdx].replace(/[ \t]+/g, " ").trim();
+    if (!rawPara) {
+      if (lines.length > 0 && lines.length < maxLines) {
+        lines.push("");
+      }
+      continue;
+    }
+
+    const words = rawPara.split(" ");
+    let current = "";
+
+    for (let wIdx = 0; wIdx < words.length; wIdx++) {
+      const word = words[wIdx];
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+        if (lines.length >= maxLines) {
+          truncated = true;
+          break;
+        }
+      }
+    }
+
+    if (current && lines.length < maxLines) {
+      lines.push(current);
+    } else if (current) {
+      truncated = true;
     }
   }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  if (
-    lines.length === maxLines &&
-    words.join(" ").length > lines.join(" ").length
-  ) {
+
+  if (truncated && lines.length === maxLines) {
     const last = lines[maxLines - 1];
     lines[maxLines - 1] =
       last.length > 3 ? `${last.slice(0, -3).trimEnd()}...` : `${last}...`;
@@ -120,7 +162,7 @@ export function ShareProfileCardModal({
   onClose,
 }: ShareProfileCardModalProps) {
   const [ratio, setRatio] = useState<CardRatio>("9:16");
-  const [styleId, setStyleId] = useState<CardStyleId>("noir");
+  const [styleId, setStyleId] = useState<CardStyleId>("alabaster");
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [rendering, setRendering] = useState(true);
@@ -270,109 +312,293 @@ export function ShareProfileCardModal({
       const isSquare = ratio === "1:1";
       const headerLabelY = isStory ? 128 : isSquare ? 72 : 74;
 
+      const cardTitle = getCardBadgeTitle(profile, Boolean(publicAnalytics));
+
       // Subtle section label pinned near top
       ctx.font = `700 ${isStory ? 36 : 26}px system-ui, -apple-system, sans-serif`;
       ctx.fillStyle = st.accent;
       ctx.textBaseline = "alphabetic";
-      ctx.fillText(
-        publicAnalytics ? "CREATOR SNAPSHOT" : "PROFILE CARD",
-        pad,
-        headerLabelY
-      );
+      ctx.fillText(cardTitle, pad, headerLabelY);
 
-      let y = isStory ? 248 : isSquare ? 154 : 144;
+      if (!publicAnalytics) {
+        // Unified Single-Card Editorial Layout for Private / 0-Post accounts
+        const pAvatarSize = isStory ? 210 : isSquare ? 148 : 172;
+        const pBioMaxLines = isStory ? 5 : isSquare ? 3 : 4;
+        const bioFontSize = isStory ? 28 : 25;
+        ctx.font = `500 ${bioFontSize}px system-ui, -apple-system, sans-serif`;
+        const pBioLines = profile.bio
+          ? wrapTextLines(ctx, profile.bio, contentW - 76, pBioMaxLines)
+          : [];
 
-      // Avatar + Identity
-      const avatarSize = isStory ? 184 : isSquare ? 138 : 148;
-      const cx = pad + avatarSize / 2;
-      const cy = y + avatarSize / 2;
+        const rawLinks =
+          profile.externalUrls && profile.externalUrls.length > 0
+            ? profile.externalUrls.map((l) => l.url)
+            : profile.externalUrl
+              ? [profile.externalUrl]
+              : [];
+        const cardLinks = rawLinks.slice(0, 3).map((url) => ({
+          url,
+          label: formatBrandLinkHandle(url),
+        }));
 
-      const ringGrad = ctx.createLinearGradient(pad, y, pad + avatarSize, y + avatarSize);
-      ringGrad.addColorStop(0, "#f58529");
-      ringGrad.addColorStop(0.5, "#dd2a7b");
-      ringGrad.addColorStop(1, "#8134af");
-      ctx.beginPath();
-      ctx.arc(cx, cy, avatarSize / 2 + 5, 0, Math.PI * 2);
-      ctx.fillStyle = ringGrad;
-      ctx.fill();
+        const cardPadY = isStory ? 66 : isSquare ? 42 : 52;
+        const bioLineH = isStory ? 42 : 36;
+        const statsH = isStory ? 114 : 94;
+        const linksOuterH = cardLinks.length > 0 ? 78 : 0;
+        const innerH =
+          cardPadY * 2 +
+          pAvatarSize +
+          42 + // gap to username
+          50 + // username
+          (profile.fullName ? 42 : 0) +
+          (pBioLines.length > 0 ? 28 + pBioLines.length * bioLineH : 0) +
+          42 + // divider gap
+          statsH;
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, avatarSize / 2, 0, Math.PI * 2);
-      ctx.clip();
-      if (avatarImg) {
-        ctx.drawImage(avatarImg, pad, y, avatarSize, avatarSize);
-      } else {
+        const topBound = headerLabelY + 42;
+        const bottomBound = h - 88;
+        const cardY = Math.max(
+          topBound,
+          Math.round(
+            topBound + (bottomBound - topBound - (innerH + linksOuterH)) / 2
+          )
+        );
+
+        // Single Unified Card Container
+        drawRoundedRect(ctx, pad, cardY, contentW, innerH, 20);
         ctx.fillStyle = st.cardBg;
-        ctx.fillRect(pad, y, avatarSize, avatarSize);
-        ctx.fillStyle = st.textMain;
-        ctx.font = "700 42px system-ui, -apple-system, sans-serif";
+        ctx.fill();
+        ctx.strokeStyle = st.border;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const pcx = w / 2;
+        let py = cardY + cardPadY;
+
+        // Centered Avatar + IG Ring
+        const pcy = py + pAvatarSize / 2;
+        const pRing = ctx.createLinearGradient(
+          pcx - pAvatarSize / 2,
+          py,
+          pcx + pAvatarSize / 2,
+          py + pAvatarSize
+        );
+        pRing.addColorStop(0, "#f58529");
+        pRing.addColorStop(0.5, "#dd2a7b");
+        pRing.addColorStop(1, "#8134af");
+        ctx.beginPath();
+        ctx.arc(pcx, pcy, pAvatarSize / 2 + 6, 0, Math.PI * 2);
+        ctx.fillStyle = pRing;
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pcx, pcy, pAvatarSize / 2, 0, Math.PI * 2);
+        ctx.clip();
+        if (avatarImg) {
+          ctx.drawImage(
+            avatarImg,
+            pcx - pAvatarSize / 2,
+            py,
+            pAvatarSize,
+            pAvatarSize
+          );
+        } else {
+          ctx.fillStyle = st.bgEnd;
+          ctx.fillRect(
+            pcx - pAvatarSize / 2,
+            py,
+            pAvatarSize,
+            pAvatarSize
+          );
+          ctx.fillStyle = st.textMain;
+          ctx.font = "700 52px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(getInitials(profile.username), pcx, pcy);
+        }
+        ctx.restore();
+        py += pAvatarSize + 54;
+
+        // Centered Username + Full Name
         ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(getInitials(profile.username), cx, cy);
-        ctx.textAlign = "left";
-      }
-      ctx.restore();
-
-      const infoX = pad + avatarSize + 36;
-      ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = st.textMain;
-      ctx.font = `800 ${isStory ? 56 : 48}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText(`@${profile.username}`, infoX, y + (isStory ? 50 : 46));
-
-      if (profile.fullName) {
-        ctx.fillStyle = st.textMuted;
-        ctx.font = `600 ${isStory ? 34 : 30}px system-ui, -apple-system, sans-serif`;
-        ctx.fillText(profile.fullName, infoX, y + (isStory ? 114 : 92));
-      }
-
-      // Inline stats inside header
-      const inlineY = y + (profile.fullName ? (isStory ? 174 : 136) : (isStory ? 122 : 96));
-      let statCursorX = infoX;
-      const inlineStats = [
-        { val: formatCompact(profile.posts), label: "posts" },
-        { val: formatCompact(profile.followers), label: "followers" },
-        { val: formatCompact(profile.following), label: "following" },
-      ];
-      inlineStats.forEach((s) => {
+        ctx.textBaseline = "alphabetic";
         ctx.fillStyle = st.textMain;
-        ctx.font = `800 ${isStory ? 30 : 27}px system-ui, -apple-system, sans-serif`;
-        ctx.fillText(s.val, statCursorX, inlineY);
-        statCursorX += ctx.measureText(s.val).width + 8;
+        ctx.font = `800 ${isStory ? 54 : 46}px system-ui, -apple-system, sans-serif`;
+        ctx.fillText(`@${profile.username}`, pcx, py);
+        py += 44;
 
-        ctx.fillStyle = st.textMuted;
-        ctx.font = `500 ${isStory ? 27 : 25}px system-ui, -apple-system, sans-serif`;
-        ctx.fillText(s.label, statCursorX, inlineY);
-        statCursorX += ctx.measureText(s.label).width + 28;
-      });
+        if (profile.fullName) {
+          ctx.fillStyle = st.textMuted;
+          ctx.font = `600 ${isStory ? 32 : 28}px system-ui, -apple-system, sans-serif`;
+          ctx.fillText(profile.fullName, pcx, py);
+          py += 40;
+        }
 
-      const headerBlockH = Math.max(avatarSize, inlineY - y);
-      y += headerBlockH + (isStory ? 56 : isSquare ? 40 : 34);
+        // Centered Bio (no extra inner box)
+        if (pBioLines.length > 0) {
+          py += 14;
+          ctx.fillStyle = st.textMain;
+          ctx.font = `500 ${bioFontSize}px system-ui, -apple-system, sans-serif`;
+          pBioLines.forEach((line, li) => {
+            ctx.fillText(line, pcx, py + 24 + li * bioLineH);
+          });
+          py += pBioLines.length * bioLineH + 22;
+        } else {
+          py += 16;
+        }
 
-      // Clean borderless Bio text
-      if (profile.bio) {
-        ctx.font = `500 ${isStory ? 32 : isSquare ? 26 : 28}px system-ui, -apple-system, sans-serif`;
-        const bioMaxLines = publicAnalytics
-          ? isStory
-            ? 3
-            : isSquare
-              ? 2
-              : 2
-          : isStory
-            ? 6
-            : 4;
-        const bioLines = wrapTextLines(ctx, profile.bio, contentW, bioMaxLines);
-        ctx.fillStyle = st.textMuted;
-        bioLines.forEach((line, li) => {
-          ctx.fillText(line, pad, y + 22 + li * 36);
+        // Subtle Hairline Divider
+        ctx.beginPath();
+        ctx.moveTo(pad + 56, py);
+        ctx.lineTo(w - pad - 56, py);
+        ctx.strokeStyle = st.border;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        py += 26;
+
+        // 3-Column Stats inside the same card
+        const pStats = [
+          { label: "Posts", val: formatCompact(profile.posts) },
+          { label: "Followers", val: formatCompact(profile.followers) },
+          { label: "Following", val: formatCompact(profile.following) },
+        ];
+        const pColW = (contentW - 64) / 3;
+        pStats.forEach((s, idx) => {
+          const mx = pad + 32 + idx * pColW + pColW / 2;
+          ctx.fillStyle = st.textMain;
+          ctx.font = `800 ${isStory ? 46 : 40}px system-ui, -apple-system, sans-serif`;
+          ctx.fillText(s.val, mx, py + Math.round(statsH * 0.44));
+          ctx.fillStyle = st.textMuted;
+          ctx.font = "600 22px system-ui, -apple-system, sans-serif";
+          ctx.fillText(s.label, mx, py + Math.round(statsH * 0.78));
         });
-        y += bioLines.length * 36 + (isStory ? 60 : isSquare ? 36 : 24);
-      }
+        py += statsH;
 
-      if (publicAnalytics) {
+        // Top 3 Bio Links below the card: 1 -> left, 2 -> left/right, 3 -> left/middle/right
+        if (cardLinks.length > 0) {
+          const linkFontSize = isStory ? 30 : 28;
+          const iconSize = isStory ? 34 : 30;
+          ctx.font = `600 ${linkFontSize}px system-ui, -apple-system, sans-serif`;
+          const itemWidths = cardLinks.map(
+            (item) => iconSize + 12 + ctx.measureText(item.label).width
+          );
+          const ly = cardY + innerH + (isStory ? 48 : 40);
+
+          const positions: number[] =
+            cardLinks.length === 1
+              ? [pad]
+              : cardLinks.length === 2
+                ? [pad, w - pad - itemWidths[1]]
+                : [
+                    pad,
+                    Math.round((w - itemWidths[1]) / 2),
+                    w - pad - itemWidths[2],
+                  ];
+
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          cardLinks.forEach((item, idx) => {
+            const lx = positions[idx];
+            drawCanvasBrandIcon(
+              ctx,
+              item.url,
+              lx,
+              ly - iconSize / 2,
+              iconSize,
+              st.textMain
+            );
+            ctx.fillStyle = st.textMain;
+            ctx.fillText(item.label, lx + iconSize + 12, ly + 1);
+          });
+          ctx.textBaseline = "alphabetic";
+        }
+
+        ctx.textAlign = "left";
+      } else {
+        let y = isStory ? 248 : isSquare ? 154 : 144;
+
+        // Avatar + Identity
+        const avatarSize = isStory ? 184 : isSquare ? 138 : 148;
+        const cx = pad + avatarSize / 2;
+        const cy = y + avatarSize / 2;
+
+        const ringGrad = ctx.createLinearGradient(pad, y, pad + avatarSize, y + avatarSize);
+        ringGrad.addColorStop(0, "#f58529");
+        ringGrad.addColorStop(0.5, "#dd2a7b");
+        ringGrad.addColorStop(1, "#8134af");
+        ctx.beginPath();
+        ctx.arc(cx, cy, avatarSize / 2 + 5, 0, Math.PI * 2);
+        ctx.fillStyle = ringGrad;
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, avatarSize / 2, 0, Math.PI * 2);
+        ctx.clip();
+        if (avatarImg) {
+          ctx.drawImage(avatarImg, pad, y, avatarSize, avatarSize);
+        } else {
+          ctx.fillStyle = st.cardBg;
+          ctx.fillRect(pad, y, avatarSize, avatarSize);
+          ctx.fillStyle = st.textMain;
+          ctx.font = "700 42px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(getInitials(profile.username), cx, cy);
+          ctx.textAlign = "left";
+        }
+        ctx.restore();
+
+        const infoX = pad + avatarSize + 36;
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = st.textMain;
+        ctx.font = `800 ${isStory ? 56 : 48}px system-ui, -apple-system, sans-serif`;
+        ctx.fillText(`@${profile.username}`, infoX, y + (isStory ? 50 : 46));
+
+        if (profile.fullName) {
+          ctx.fillStyle = st.textMuted;
+          ctx.font = `600 ${isStory ? 34 : 30}px system-ui, -apple-system, sans-serif`;
+          ctx.fillText(profile.fullName, infoX, y + (isStory ? 114 : 92));
+        }
+
+        // Inline stats inside header
+        const inlineY = y + (profile.fullName ? (isStory ? 174 : 136) : (isStory ? 122 : 96));
+        let statCursorX = infoX;
+        const inlineStats = [
+          { val: formatCompact(profile.posts), label: "posts" },
+          { val: formatCompact(profile.followers), label: "followers" },
+          { val: formatCompact(profile.following), label: "following" },
+        ];
+        inlineStats.forEach((s) => {
+          ctx.fillStyle = st.textMain;
+          ctx.font = `800 ${isStory ? 30 : 27}px system-ui, -apple-system, sans-serif`;
+          ctx.fillText(s.val, statCursorX, inlineY);
+          statCursorX += ctx.measureText(s.val).width + 8;
+
+          ctx.fillStyle = st.textMuted;
+          ctx.font = `500 ${isStory ? 27 : 25}px system-ui, -apple-system, sans-serif`;
+          ctx.fillText(s.label, statCursorX, inlineY);
+          statCursorX += ctx.measureText(s.label).width + 28;
+        });
+
+        const headerBlockH = Math.max(avatarSize, inlineY - y);
+        y += headerBlockH + (isStory ? 56 : isSquare ? 40 : 34);
+
+        // Clean borderless Bio text
+        if (profile.bio) {
+          ctx.font = `500 ${isStory ? 32 : isSquare ? 26 : 28}px system-ui, -apple-system, sans-serif`;
+          const bioMaxLines = isStory ? 3 : 2;
+          const bioLines = wrapTextLines(ctx, profile.bio, contentW, bioMaxLines);
+          ctx.fillStyle = st.textMuted;
+          bioLines.forEach((line, li) => {
+            ctx.fillText(line, pad, y + 22 + li * 36);
+          });
+          y += bioLines.length * 36 + (isStory ? 60 : isSquare ? 36 : 24);
+        }
         // 4-Metric Snapshot Strip
         const stripH = isStory ? 162 : isSquare ? 128 : 114;
-        drawRoundedRect(ctx, pad, y, contentW, stripH, 24);
+        drawRoundedRect(ctx, pad, y, contentW, stripH, 16);
         ctx.fillStyle = st.cardBg;
         ctx.fill();
         ctx.strokeStyle = st.border;
@@ -414,32 +640,44 @@ export function ShareProfileCardModal({
         ctx.textAlign = "left";
         y += stripH + (isStory ? 64 : isSquare ? 38 : 24);
 
-        // Top Recent & Top Liked Post Cards
+        // Top Recent & Top Liked Post Cards (or single Featured Post when only 1 post exists)
         const hasTags = publicAnalytics.topTags.length > 0;
         const postGap = 24;
-        const postCardW = (contentW - postGap) / 2;
+        const singlePostOnly =
+          publicAnalytics.topRecent.ts === publicAnalytics.topLiked.ts &&
+          publicAnalytics.topRecent.likes === publicAnalytics.topLiked.likes &&
+          profile.postsAnalyzed.length === 1;
+        const postCardW = singlePostOnly ? contentW : (contentW - postGap) / 2;
 
-        const postCards = [
-          {
-            badge: "TOP RECENT",
-            post: publicAnalytics.topRecent,
-            img: recentImg,
-          },
-          {
-            badge: "TOP LIKED",
-            post: publicAnalytics.topLiked,
-            img: likedImg,
-          },
-        ];
+        const postCards = singlePostOnly
+          ? [
+              {
+                badge: "FEATURED POST",
+                post: publicAnalytics.topRecent,
+                img: recentImg,
+              },
+            ]
+          : [
+              {
+                badge: "TOP RECENT",
+                post: publicAnalytics.topRecent,
+                img: recentImg,
+              },
+              {
+                badge: "TOP LIKED",
+                post: publicAnalytics.topLiked,
+                img: likedImg,
+              },
+            ];
 
-        if (isSquare) {
-          // Horizontal side-by-side cards with 4:5 portrait thumbnails in Square mode
-          const postCardH = 264;
-          const thumbW = 176;
-          const thumbH = 220;
+        if (isSquare || singlePostOnly) {
+          // Horizontal card(s) with 4:5 portrait thumbnails
+          const postCardH = singlePostOnly && !isSquare ? 320 : 264;
+          const thumbW = singlePostOnly && !isSquare ? 220 : 176;
+          const thumbH = singlePostOnly && !isSquare ? 276 : 220;
           postCards.forEach((item, idx) => {
             const px = pad + idx * (postCardW + postGap);
-            drawRoundedRect(ctx, px, y, postCardW, postCardH, 24);
+            drawRoundedRect(ctx, px, y, postCardW, postCardH, 16);
             ctx.fillStyle = st.cardBg;
             ctx.fill();
             ctx.strokeStyle = st.border;
@@ -452,11 +690,18 @@ export function ShareProfileCardModal({
               drawCoverImage(ctx, item.img, imgX, imgY, thumbW, thumbH, 16);
             } else {
               drawRoundedRect(ctx, imgX, imgY, thumbW, thumbH, 16);
-              ctx.fillStyle = "rgba(255,255,255,0.04)";
+              ctx.fillStyle = st.border;
               ctx.fill();
+              ctx.fillStyle = st.textMuted;
+              ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(item.post.type, imgX + thumbW / 2, imgY + thumbH / 2);
+              ctx.textAlign = "left";
+              ctx.textBaseline = "alphabetic";
             }
 
-            const tx = imgX + thumbW + 22;
+            const tx = imgX + thumbW + 24;
             ctx.fillStyle = st.accent;
             ctx.font = "700 18px system-ui, -apple-system, sans-serif";
             ctx.fillText(item.badge, tx, y + 72);
@@ -486,7 +731,7 @@ export function ShareProfileCardModal({
 
           postCards.forEach((item, idx) => {
             const px = pad + idx * (postCardW + postGap);
-            drawRoundedRect(ctx, px, y, postCardW, postCardH, 26);
+            drawRoundedRect(ctx, px, y, postCardW, postCardH, 16);
             ctx.fillStyle = st.cardBg;
             ctx.fill();
             ctx.strokeStyle = st.border;
@@ -503,8 +748,19 @@ export function ShareProfileCardModal({
               drawCoverImage(ctx, item.img, px + imgPad, imgTop, imgW, imgH, 16);
             } else {
               drawRoundedRect(ctx, px + imgPad, imgTop, imgW, imgH, 16);
-              ctx.fillStyle = "rgba(255,255,255,0.04)";
+              ctx.fillStyle = st.border;
               ctx.fill();
+              ctx.fillStyle = st.textMuted;
+              ctx.font = "600 22px system-ui, -apple-system, sans-serif";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(
+                item.post.type,
+                px + imgPad + imgW / 2,
+                imgTop + imgH / 2
+              );
+              ctx.textAlign = "left";
+              ctx.textBaseline = "alphabetic";
             }
 
             const infoY = imgTop + imgH + 36;
@@ -617,7 +873,10 @@ export function ShareProfileCardModal({
         <div className="flex items-center justify-between border-b border-[#efefef] dark:border-[#262626] px-5 py-3.5">
           <div>
             <h3 className="text-base font-bold text-[#262626] dark:text-[#e0e0e0]">
-              {publicAnalytics ? "Share Creator Snapshot" : "Share Profile Card"}
+              Share{" "}
+              {getCardBadgeTitle(profile, Boolean(publicAnalytics))
+                .toLowerCase()
+                .replace(/\b\w/g, (c) => c.toUpperCase())}
             </h3>
             <p className="text-xs sm:text-sm text-[#737373] dark:text-[#a8a8a8]">
               {publicAnalytics
@@ -699,7 +958,7 @@ export function ShareProfileCardModal({
         <div className="flex items-center justify-center bg-[#f4f4f5] dark:bg-[#080808] p-4 sm:p-6">
           <canvas
             ref={canvasRef}
-            className={`max-h-[52vh] w-auto rounded-xl shadow-xl transition-opacity ${rendering ? "opacity-60" : "opacity-100"
+            className={`max-h-[52vh] w-auto rounded-lg shadow-xl transition-opacity ${rendering ? "opacity-60" : "opacity-100"
               }`}
           />
         </div>
