@@ -1,73 +1,112 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parsePastedProfileText, parseProfileJson } from "@/lib/instagram/profile";
 import { normalizeUsername } from "@/lib/formatters";
+import {
+  checkRateLimit,
+  getCachedProfile,
+  setCachedProfile,
+} from "@/lib/instagram/cache";
+import { apifyProvider } from "@/lib/instagram/providers/apify";
+import { metaGraphProvider } from "@/lib/instagram/providers/meta";
+import { publicMetadataProvider } from "@/lib/instagram/providers/publicMetadata";
+import { thirdPartyProvider } from "@/lib/instagram/providers/thirdParty";
+import type { ProviderAttempt } from "@/lib/instagram/providers/types";
 import { isValidInstagramUsername } from "@/lib/validation/schemas";
+
+const PROVIDERS = [
+  metaGraphProvider,
+  apifyProvider,
+  thirdPartyProvider,
+  publicMetadataProvider,
+];
 
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("username") ?? "";
   const username = normalizeUsername(raw);
+
   if (!username || !isValidInstagramUsername(username)) {
     return NextResponse.json(
-      { error: "Valid Instagram username is required" },
+      { code: "INVALID_USERNAME", error: "Valid Instagram username is required" },
       { status: 400 }
     );
   }
 
-  try {
-    const apiRes = await fetch(
-      `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(
-        username
-      )}`,
-      {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-          Accept: "*/*",
-          "Accept-Language": "en-US,en;q=0.9",
-          "X-IG-App-ID": "936619743392459",
-          Referer: `https://www.instagram.com/${encodeURIComponent(username)}/`,
-        },
-        cache: "no-store",
-      }
-    );
-
-    if (apiRes.ok) {
-      const json = await apiRes.json();
-      const profile = parseProfileJson(json, username, "Instagram Public");
-      return NextResponse.json(profile);
-    }
-
-    // Fallback: fetch public profile HTML meta tags directly from the server
-    const pageRes = await fetch(
-      `https://www.instagram.com/${encodeURIComponent(username)}/`,
-      {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-          Accept: "text/html,application/xhtml+xml",
-          "Accept-Language": "en-US,en;q=0.9",
-        },
-        cache: "no-store",
-      }
-    );
-
-    if (pageRes.ok) {
-      const html = await pageRes.text();
-      const profile = parsePastedProfileText(html, username);
-      return NextResponse.json({
-        ...profile,
-        source: "Instagram Public",
-      });
-    }
-
+  const clientKey =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  if (!checkRateLimit(clientKey)) {
     return NextResponse.json(
-      { error: "Instagram blocked this lookup" },
-      { status: apiRes.status || 502 }
-    );
-  } catch {
-    return NextResponse.json(
-      { error: "Lookup could not be completed" },
-      { status: 502 }
+      { code: "RATE_LIMITED", error: "Rate limit exceeded" },
+      { status: 429 }
     );
   }
+
+  const cached = getCachedProfile(username);
+  if (cached) {
+    return NextResponse.json(cached, { status: 200 });
+  }
+
+  const attempts: ProviderAttempt[] = [];
+  let confirmedNotFound = false;
+  let rateLimited = false;
+
+  for (const provider of PROVIDERS) {
+    const start = Date.now();
+    try {
+      const result = await provider.fetchProfile(username);
+      const latencyMs = Date.now() - start;
+      attempts.push({
+        provider: provider.name,
+        ok: result.ok,
+        status: result.status,
+        code: result.code,
+        latencyMs,
+        detail: result.detail,
+      });
+
+      if (result.ok && result.data) {
+        setCachedProfile(username, result.data);
+        if (process.env.NODE_ENV !== "production") {
+          console.info("[api/profile] success", { username, attempts });
+        }
+        return NextResponse.json(result.data, { status: 200 });
+      }
+
+      if (result.code === "NOT_FOUND") confirmedNotFound = true;
+      if (result.code === "RATE_LIMITED") rateLimited = true;
+    } catch (err) {
+      attempts.push({
+        provider: provider.name,
+        ok: false,
+        status: 502,
+        code: "UPSTREAM_ERROR",
+        latencyMs: Date.now() - start,
+        detail: err instanceof Error ? err.message : "Unknown error",
+      });
+    }
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.warn("[api/profile] all providers failed", { username, attempts });
+  }
+
+  if (confirmedNotFound) {
+    return NextResponse.json(
+      { code: "NOT_FOUND", error: "Instagram account not found" },
+      { status: 404 }
+    );
+  }
+
+  if (rateLimited) {
+    return NextResponse.json(
+      { code: "RATE_LIMITED", error: "Instagram rate limit exceeded" },
+      { status: 429 }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      code: "UNAVAILABLE",
+      error: "Profile lookup temporarily unavailable",
+    },
+    { status: 503 }
+  );
 }

@@ -5,6 +5,8 @@ export interface PostSummary {
   likes: number;
   comments: number;
   caption: string;
+  thumbnailUrl?: string;
+  postUrl?: string;
 }
 
 export interface PublicProfileData {
@@ -18,6 +20,7 @@ export interface PublicProfileData {
   posts: number | null;
   externalUrl: string;
   category: string;
+  profilePicUrl?: string;
   source: string;
   basicOnly: boolean;
   postsAnalyzed: PostSummary[];
