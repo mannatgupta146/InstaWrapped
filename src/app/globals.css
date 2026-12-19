@@ -225,3 +225,93 @@
 .ig-paused .ig-anim {
   animation-play-state: paused !important;
 }
+
+@keyframes wrappedPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) translateY(10px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes wrappedRiseIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wrappedRingPulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes wrappedOrbDrift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(18px, -14px) scale(1.08);
+  }
+}
+
+@keyframes wrappedOrbitSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes wrappedBarFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.wrapped-pop-in {
+  animation: wrappedPopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wrapped-rise-in {
+  animation: wrappedRiseIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wrapped-ring-pulse {
+  animation: wrappedRingPulse 1.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wrapped-orb-drift {
+  animation: wrappedOrbDrift 7s ease-in-out infinite;
+}
+
+.wrapped-orbit-spin {
+  animation: wrappedOrbitSpin 28s linear infinite;
+}
+
+.wrapped-bar-fill {
+  transform-origin: left center;
+  animation: wrappedBarFill 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
