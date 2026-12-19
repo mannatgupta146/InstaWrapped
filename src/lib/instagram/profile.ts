@@ -223,21 +223,16 @@ export async function lookupPublicProfile(
     },
   ];
 
-  const errors: string[] = [];
   for (const route of routes) {
-    onStatus?.(`Trying ${route.name}...`);
+    onStatus?.(`Looking up @${username}...`);
     try {
       return await route.run();
-    } catch (err) {
-      errors.push(
-        `${route.name}: ${err instanceof Error ? err.message : "Failed"}`
-      );
+    } catch {
+      // Try next fallback silently
     }
   }
 
   throw new Error(
-    `All public lookup routes were blocked or rate-limited by Instagram (${errors.join(
-      " | "
-    )}). Use the Paste Fallback or upload your Export ZIP.`
+    "Instagram blocked the public lookup right now. You can use Paste fallback above or upload your Instagram export ZIP for the full Wrapped."
   );
 }

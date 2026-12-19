@@ -1,5 +1,5 @@
 import React from "react";
-import { Lock, Sparkles, Zap } from "lucide-react";
+import { Layers, Lock, Zap } from "lucide-react";
 import { Card } from "@/components";
 
 export function FeaturesSection() {
@@ -15,7 +15,7 @@ export function FeaturesSection() {
       desc: "Your messages, likes and searches never leave your browser.",
     },
     {
-      icon: Sparkles,
+      icon: Layers,
       title: "Story Slides & Breakdown",
       desc: "Swipe through 6 Wrapped slides or inspect every creator and DM ranking.",
     },

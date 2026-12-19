@@ -63,17 +63,10 @@ export function SidebarNav() {
           title={theme === "dark" ? "Light" : "Dark"}
           className="flex w-full items-center justify-center lg:justify-start gap-3.5 rounded-lg p-3 lg:px-3 lg:py-2.5 text-[15px] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#f5f5f5] dark:hover:bg-[#121212] transition-colors cursor-pointer"
         >
-          {theme === "dark" ? (
-            <>
-              <Sun className="h-6 w-6 shrink-0 stroke-[1.8]" />
-              <span className="hidden lg:inline">Light</span>
-            </>
-          ) : (
-            <>
-              <Moon className="h-6 w-6 shrink-0 stroke-[1.8]" />
-              <span className="hidden lg:inline">Dark</span>
-            </>
-          )}
+          <Sun className="hidden dark:block h-6 w-6 shrink-0 stroke-[1.8]" />
+          <span className="hidden dark:lg:inline">Light</span>
+          <Moon className="block dark:hidden h-6 w-6 shrink-0 stroke-[1.8]" />
+          <span className="hidden lg:inline dark:hidden">Dark</span>
         </button>
       </aside>
 
@@ -87,8 +80,10 @@ export function SidebarNav() {
           onClick={toggleTheme}
           className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#f5f5f5] dark:hover:bg-[#121212] cursor-pointer"
         >
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          <span>{theme === "dark" ? "Light" : "Dark"}</span>
+          <Sun className="hidden dark:block h-4 w-4" />
+          <span className="hidden dark:inline">Light</span>
+          <Moon className="block dark:hidden h-4 w-4" />
+          <span className="inline dark:hidden">Dark</span>
         </button>
       </header>
 

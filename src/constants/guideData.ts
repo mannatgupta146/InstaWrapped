@@ -38,28 +38,48 @@ export const DOWNLOAD_STEPS: GuideStep[] = [
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    question: "How long does the Instagram export take?",
+    question: "Is it safe to upload my Instagram file here?",
     answer:
-      "It varies. Small accounts often get the download in minutes. Larger accounts or All time requests can take hours and sometimes a few days. Instagram sends a notification when it is ready.",
+      "Yes. Your file stays on your own device and is read right inside your browser. Nothing is uploaded to any server and we never ask for your Instagram password.",
   },
   {
-    question: "Is it safe to use my export?",
+    question: "How long does Instagram take to prepare my file?",
     answer:
-      "Your export is sensitive because it can contain messages and login history. Never send it to a stranger, never share your Instagram password and keep the ZIP in a place only you control. This app parses everything locally in your browser.",
+      "Smaller accounts usually get the download within a few minutes. Bigger accounts or All time exports can take a few hours or up to a couple of days. Instagram will notify you as soon as it is ready.",
   },
   {
-    question: "JSON or HTML: which format should I choose?",
+    question: "Why should I untick Media (photos and videos)?",
     answer:
-      "Choose JSON if you can. JSON keeps usernames, titles and timestamps in a clean structure, so counts and charts are more accurate. HTML is still supported as a fallback.",
+      "Photos and videos make the download file huge and slow to prepare. We only read your activity stats like likes, comments, messages and followers, so unticking Media keeps your file small and fast.",
   },
   {
-    question: "Why did public username lookup fail?",
+    question: "JSON or HTML: which one should I pick?",
     answer:
-      "Instagram can block automated profile requests and public proxy services can be slow, rate-limited or down. If every route fails, use the Paste button or upload your own export ZIP for the full Wrapped.",
+      "Pick JSON if you see it. It keeps names, dates and counts neat so your Wrapped is as accurate as possible. HTML also works if you already downloaded it.",
   },
   {
-    question: "Can a username lookup show my messages or top friends?",
+    question: "Do I need to unzip the downloaded file?",
     answer:
-      "No. Messages, top friends, saved posts and searches are never public. Only your own Instagram export ZIP contains that history.",
+      "No. Upload the .zip file directly as you downloaded it. If you already unzipped it, you can also pick the whole extracted folder.",
+  },
+  {
+    question: "Why are some numbers showing 0 in my Wrapped?",
+    answer:
+      "If you did not include a category like likes, comments or messages when requesting your export from Instagram, or if a file was too large to include, that section will show 0.",
+  },
+  {
+    question: "Can I share my Wrapped without showing my friends' names?",
+    answer:
+      "Yes. Inside the poster and slide options you can hide other people's names so only your stats and numbers appear.",
+  },
+  {
+    question: "Can I use this on both my phone and laptop?",
+    answer:
+      "Yes. Everything works on mobile browsers as well as desktop and laptop browsers.",
+  },
+  {
+    question: "Can a username search show my private messages or likes?",
+    answer:
+      "No. Messages, likes, saved posts and search history are always private. Only your own Instagram download file includes that information.",
   },
 ];

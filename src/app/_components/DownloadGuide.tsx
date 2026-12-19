@@ -12,7 +12,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { Card, SectionHeader } from "@/components";
+import { Card } from "@/components";
 import { DesktopScreen } from "./download-guide/DesktopScreen";
 import { StatusBar } from "./download-guide/GuideShared";
 import {
@@ -124,8 +124,10 @@ export function DownloadGuide() {
   return (
     <div id="download">
       <Card className="p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SectionHeader title="How to download your Instagram data" />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 pb-4">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-[#d4d4d8]">
+            How to download your Instagram data
+          </h2>
 
           <div className="flex shrink-0 items-center gap-2">
             <button
@@ -136,8 +138,8 @@ export function DownloadGuide() {
               }}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 device === "mobile"
-                  ? "bg-[#262626] text-white dark:bg-[#262626] dark:text-[#f5f5f5] dark:ring-1 dark:ring-[#3d3d3d]"
-                  : "border border-[#dbdbdb] dark:border-[#262626] text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#f5f5f5]"
+                  ? "bg-[#262626] text-white dark:bg-[#262626] dark:text-[#e5e5e5] dark:ring-1 dark:ring-[#3d3d3d]"
+                  : "border border-[#dbdbdb] dark:border-[#262626] text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#e5e5e5]"
               }`}
             >
               <Smartphone className="w-3.5 h-3.5 shrink-0" />
@@ -151,8 +153,8 @@ export function DownloadGuide() {
               }}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 device === "desktop"
-                  ? "bg-[#262626] text-white dark:bg-[#262626] dark:text-[#f5f5f5] dark:ring-1 dark:ring-[#3d3d3d]"
-                  : "border border-[#dbdbdb] dark:border-[#262626] text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#f5f5f5]"
+                  ? "bg-[#262626] text-white dark:bg-[#262626] dark:text-[#e5e5e5] dark:ring-1 dark:ring-[#3d3d3d]"
+                  : "border border-[#dbdbdb] dark:border-[#262626] text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#e5e5e5]"
               }`}
             >
               <Laptop className="w-3.5 h-3.5 shrink-0" />
@@ -284,11 +286,11 @@ export function DownloadGuide() {
                     <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
                       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-xs shadow-lg transition-transform">
                         {!isPlaying ? (
-                          <Play className="h-6 w-6 ml-0.5 fill-white/90" />
+                          <Play className="h-6 w-6 ml-0.5 fill-white/80" />
                         ) : playFeedback === "pause" ? (
-                          <Pause className="h-6 w-6 fill-white/90" />
+                          <Pause className="h-6 w-6 fill-white/80" />
                         ) : (
-                          <Play className="h-6 w-6 ml-0.5 fill-white/90" />
+                          <Play className="h-6 w-6 ml-0.5 fill-white/80" />
                         )}
                       </div>
                     </div>
@@ -358,13 +360,13 @@ export function DownloadGuide() {
             <div className="mx-auto max-w-lg text-center">
               <p
                 key={`${device}-${current.step}`}
-                className="min-h-12 flex items-center justify-center text-sm sm:text-base text-[#262626] dark:text-[#f5f5f5] leading-relaxed"
+                className="min-h-12 flex items-center justify-center text-sm sm:text-base text-[#262626] dark:text-[#a8a8a8] leading-relaxed"
                 style={{
                   animation: "igCaptionSmooth 0.28s ease-out both",
                 }}
               >
                 <span>
-                  <span className="font-extrabold text-[#262626] dark:text-[#e5e5e5] mr-1.5">
+                  <span className="font-extrabold text-[#262626] dark:text-[#d4d4d8] mr-1.5">
                     Step {current.step}.
                   </span>
                   {current.caption}

@@ -45,10 +45,8 @@ export function PublicLookupForm({ onProfileReady }: PublicLookupFormProps) {
             Your Instagram Wrapped
           </h1>
           <p className="text-sm leading-relaxed text-[#737373] dark:text-[#a8a8a8]">
-            Search a username and this page tries real fetch routes in order.
-            The first route that returns real public data builds your report.
-            No password and no invented stats. Private accounts show basic
-            public info only.
+            Enter any public Instagram username to preview profile stats. No
+            password needed. Private accounts only show basic public info.
           </p>
         </div>
 
@@ -81,7 +79,7 @@ export function PublicLookupForm({ onProfileReady }: PublicLookupFormProps) {
         </form>
 
         <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-          The @ sign is optional. Each route gets 8 seconds.{" "}
+          The @ sign is optional.{" "}
           <button
             type="button"
             onClick={() => setPasteOpen(true)}
@@ -98,7 +96,7 @@ export function PublicLookupForm({ onProfileReady }: PublicLookupFormProps) {
         )}
 
         {error && (
-          <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+          <div className="rounded-xl border border-red-500/20 bg-red-500/5 dark:border-red-500/25 dark:bg-red-950/20 px-4 py-3 text-xs sm:text-sm text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
