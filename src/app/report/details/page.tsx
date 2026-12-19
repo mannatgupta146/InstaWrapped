@@ -6,11 +6,11 @@ import { ArrowLeft, Sparkles, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
-import { ActivitySection } from "../_components/ActivitySection";
-import { DeepBreakdownSection } from "../_components/DeepBreakdownSection";
-import { InsightsSection } from "../_components/InsightsSection";
-import { OverviewCards } from "../_components/OverviewCards";
-import { TimeChartsSection } from "../_components/TimeChartsSection";
+import { ActivitySection } from "../_components/details/ActivitySection";
+import { DeepBreakdownSection } from "../_components/details/DeepBreakdownSection";
+import { InsightsSection } from "../_components/details/InsightsSection";
+import { OverviewCards } from "../_components/details/OverviewCards";
+import { TimeChartsSection } from "../_components/details/TimeChartsSection";
 
 export default function ReportDetailsPage() {
   const { wrappedReport, setWrappedReport } = useWrapped();
