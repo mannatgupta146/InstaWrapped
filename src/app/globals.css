@@ -68,3 +68,160 @@
     transform: translateY(0) scale(1);
   }
 }
+
+@keyframes igScreenPush {
+  from {
+    opacity: 0.45;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes igScreenPop {
+  from {
+    opacity: 0.45;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes igTapPuck {
+  0% {
+    opacity: 0;
+    transform: translate(18px, 22px) scale(1.1);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  34% {
+    opacity: 1;
+    transform: translate(0, 1px) scale(0.75);
+  }
+  48% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  82% {
+    opacity: 0.9;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.95);
+  }
+}
+
+@keyframes igTapRipple {
+  0%,
+  31% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  35% {
+    opacity: 0.7;
+    transform: scale(0.85);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes igTargetPress {
+  0%,
+  30% {
+    transform: scale(1);
+  }
+  36%,
+  44% {
+    transform: scale(0.965);
+  }
+  56%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes igReelFill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes igReelStepProgress {
+  from {
+    width: var(--reel-from, 0%);
+  }
+  to {
+    width: var(--reel-to, 100%);
+  }
+}
+
+@keyframes igHeartPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) rotate(-10deg);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.22) rotate(6deg);
+  }
+  48% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-3deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-6px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2) translateY(-22px);
+  }
+}
+
+@keyframes igToastPop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+@keyframes igCaptionSmooth {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ig-paused .ig-anim {
+  animation-play-state: paused !important;
+}
