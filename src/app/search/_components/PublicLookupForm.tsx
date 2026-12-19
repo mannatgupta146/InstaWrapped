@@ -1,29 +1,62 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, Search, X } from "lucide-react";
+import { Loader2, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@/components";
+import { normalizeUsername } from "@/lib/formatters";
 import { lookupPublicProfile } from "@/lib/instagram/profile";
 import type { PublicProfileData } from "@/types";
 
 interface PublicLookupFormProps {
+  hasResult?: boolean;
+  onSearchStart?: () => void;
+  onReset?: () => void;
   onProfileReady: (profile: PublicProfileData) => void;
 }
 
-export function PublicLookupForm({ onProfileReady }: PublicLookupFormProps) {
+export function PublicLookupForm({
+  hasResult = false,
+  onSearchStart,
+  onReset,
+  onProfileReady,
+}: PublicLookupFormProps) {
   const [username, setUsername] = useState("");
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!loading) return;
+    const clean = normalizeUsername(username) || username.trim();
+    const t1 = setTimeout(
+      () => setStatus(`Fetching @${clean}'s public profile...`),
+      2200
+    );
+    const t2 = setTimeout(
+      () => setStatus("Loading recent posts & engagement stats..."),
+      5500
+    );
+    const t3 = setTimeout(
+      () => setStatus("Almost there, wrapping up details..."),
+      11000
+    );
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [loading, username]);
+
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim()) return;
 
+    onSearchStart?.();
     setLoading(true);
     setError(null);
-    setStatus("Looking up profile...");
+    const clean = normalizeUsername(username) || username.trim();
+    setStatus(`Searching for @${clean}...`);
 
     try {
       const profile = await lookupPublicProfile(username, setStatus);
@@ -79,17 +112,27 @@ export function PublicLookupForm({ onProfileReady }: PublicLookupFormProps) {
         <Button
           type="submit"
           disabled={loading || !username.trim()}
-          className="shrink-0 whitespace-nowrap"
+          className="shrink-0 whitespace-nowrap sm:w-28 justify-center"
         >
-          {loading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Searching...
-            </>
-          ) : (
-            "Search this username"
-          )}
+          {loading ? "Searching..." : "Search"}
         </Button>
+
+        {(hasResult || error) && !loading && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setUsername("");
+              setError(null);
+              setStatus(null);
+              onReset?.();
+            }}
+            className="shrink-0 whitespace-nowrap"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </Button>
+        )}
       </form>
 
       <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
@@ -103,10 +146,11 @@ export function PublicLookupForm({ onProfileReady }: PublicLookupFormProps) {
         .
       </p>
 
-      {status && (
-        <p className="text-center text-xs text-[#737373] dark:text-[#a8a8a8]">
-          {status}
-        </p>
+      {loading && status && (
+        <div className="flex items-center gap-3 rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212] px-4 py-3 text-xs sm:text-sm text-[#525252] dark:text-[#d4d4d8]">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0095f6]" />
+          <span className="font-medium">{status}</span>
+        </div>
       )}
 
       {error && (

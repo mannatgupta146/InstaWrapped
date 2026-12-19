@@ -3,7 +3,9 @@ import { normalizeUsername } from "@/lib/formatters";
 import {
   checkRateLimit,
   getCachedProfile,
+  getInFlightLookup,
   setCachedProfile,
+  setInFlightLookup,
 } from "@/lib/instagram/cache";
 import { apifyProvider } from "@/lib/instagram/providers/apify";
 import { metaGraphProvider } from "@/lib/instagram/providers/meta";
@@ -44,6 +46,22 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(cached, { status: 200 });
   }
 
+  const existing = getInFlightLookup(username);
+  if (existing) {
+    const shared = await existing;
+    if (shared) {
+      return NextResponse.json(shared, { status: 200 });
+    }
+  }
+
+  let resolveInFlight!: (val: ReturnType<typeof getCachedProfile>) => void;
+  const inFlightPromise = new Promise<ReturnType<typeof getCachedProfile>>(
+    (resolve) => {
+      resolveInFlight = resolve;
+    }
+  );
+  setInFlightLookup(username, inFlightPromise);
+
   const attempts: ProviderAttempt[] = [];
   let confirmedNotFound = false;
   let rateLimited = false;
@@ -64,6 +82,7 @@ export async function GET(request: NextRequest) {
 
       if (result.ok && result.data) {
         setCachedProfile(username, result.data);
+        resolveInFlight(result.data);
         if (process.env.NODE_ENV !== "production") {
           console.info("[api/profile] success", { username, attempts });
         }
@@ -83,6 +102,8 @@ export async function GET(request: NextRequest) {
       });
     }
   }
+
+  resolveInFlight(null);
 
   if (process.env.NODE_ENV !== "production") {
     console.warn("[api/profile] all providers failed", { username, attempts });
