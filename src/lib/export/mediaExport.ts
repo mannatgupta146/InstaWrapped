@@ -4,6 +4,21 @@ import { formatCompactCount, formatCount } from "@/lib/formatters";
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
+export type VideoDesignId =
+  | "spotlight"
+  | "editorial"
+  | "bento"
+  | "timeline"
+  | "kinetic";
+
+export const VIDEO_DESIGNS: Array<{ id: VideoDesignId; label: string }> = [
+  { id: "editorial", label: "Editorial Classic" },
+  { id: "spotlight", label: "Hero Spotlight" },
+  { id: "bento", label: "Bento Showcase" },
+  { id: "timeline", label: "HUD Telemetry" },
+  { id: "kinetic", label: "Kinetic Poster" },
+];
+
 export interface StatCell {
   value: string;
   label: string;
@@ -36,12 +51,7 @@ export function buildWrappedSlides(
   options: { hideNames?: boolean } = {}
 ): WrappedSlide[] {
   const hideNames = Boolean(options.hideNames);
-  const yearLabel =
-    data.earliestYear && data.latestYear
-      ? data.earliestYear === data.latestYear
-        ? `${data.latestYear}`
-        : `${data.earliestYear}-${data.latestYear}`
-      : "All Time";
+  const yearLabel = `${data.latestYear ?? new Date().getFullYear()}`;
 
   return [
     {
@@ -336,9 +346,9 @@ function parseHex(hex: string): [number, number, number] {
   const full =
     clean.length === 3
       ? clean
-          .split("")
-          .map((c) => c + c)
-          .join("")
+        .split("")
+        .map((c) => c + c)
+        .join("")
       : clean;
   const n = parseInt(full, 16);
   if (Number.isNaN(n)) return [20, 20, 40];
@@ -359,16 +369,469 @@ function lerpColorRgba(
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface Camera3D {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  roll: number;
+  fov: number;
+}
+
+function project3D(
+  world: Vec3,
+  cam: Camera3D,
+  cx: number,
+  cy: number
+): { x: number; y: number; scale: number; z: number } | null {
+  // Translate relative to camera
+  const dx = world.x - cam.x;
+  const dy = world.y - cam.y;
+  const dz = world.z - cam.z;
+  // Apply inverse camera rotation (yaw, pitch, roll)
+  const cosY = Math.cos(-cam.yaw);
+  const sinY = Math.sin(-cam.yaw);
+  const x1 = dx * cosY + dz * sinY;
+  const z1 = -dx * sinY + dz * cosY;
+
+  const cosP = Math.cos(-cam.pitch);
+  const sinP = Math.sin(-cam.pitch);
+  const y2 = dy * cosP - z1 * sinP;
+  const z2 = dy * sinP + z1 * cosP;
+
+  if (z2 <= 0.35) return null;
+
+  const cosR = Math.cos(-cam.roll);
+  const sinR = Math.sin(-cam.roll);
+  const xr = x1 * cosR - y2 * sinR;
+  const yr = x1 * sinR + y2 * cosR;
+
+  const scale = cam.fov / z2;
+  return {
+    x: cx + xr * scale,
+    y: cy + yr * scale,
+    scale,
+    z: z2,
+  };
+}
+
+function drawMeteor(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  size: number,
+  intensity = 1,
+  seedOffset = 0
+): void {
+  const speed = Math.hypot(vx, vy) || 1;
+  const nx = vx / speed;
+  const ny = vy / speed;
+  const tailLen = size * 18;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, intensity));
+
+  // Outer fiery plasma tail
+  const tailGrad = ctx.createLinearGradient(
+    x,
+    y,
+    x - nx * tailLen,
+    y - ny * tailLen
+  );
+  tailGrad.addColorStop(0, "rgba(255, 240, 180, 0.92)");
+  tailGrad.addColorStop(0.22, "rgba(249, 115, 22, 0.65)");
+  tailGrad.addColorStop(0.58, "rgba(220, 38, 38, 0.25)");
+  tailGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+  const perpX = -ny;
+  const perpY = nx;
+  ctx.fillStyle = tailGrad;
+  ctx.beginPath();
+  ctx.moveTo(x + perpX * size * 0.95, y + perpY * size * 0.95);
+  ctx.quadraticCurveTo(
+    x - nx * tailLen * 0.45 + perpX * size * 0.45,
+    y - ny * tailLen * 0.45 + perpY * size * 0.45,
+    x - nx * tailLen,
+    y - ny * tailLen
+  );
+  ctx.quadraticCurveTo(
+    x - nx * tailLen * 0.45 - perpX * size * 0.45,
+    y - ny * tailLen * 0.45 - perpY * size * 0.45,
+    x - perpX * size * 0.95,
+    y - perpY * size * 0.95
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // Trailing fire embers & sparks
+  for (let i = 0; i < 16; i++) {
+    const t = (i + 1) / 16;
+    const wobble = Math.sin(seedOffset * 7.3 + i * 2.1) * size * (0.4 + t * 1.4);
+    const ex = x - nx * tailLen * t * 0.95 + perpX * wobble;
+    const ey = y - ny * tailLen * t * 0.95 + perpY * wobble;
+    const er = Math.max(1, size * (0.34 * (1 - t * 0.72)));
+    ctx.fillStyle =
+      i % 3 === 0
+        ? `rgba(254, 240, 138, ${(0.85 * (1 - t)).toFixed(3)})`
+        : `rgba(249, 115, 22, ${(0.75 * (1 - t)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(ex, ey, er, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Blazing radial corona around meteor head
+  const coronaR = size * 3.4;
+  const corona = ctx.createRadialGradient(x, y, size * 0.2, x, y, coronaR);
+  corona.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+  corona.addColorStop(0.28, "rgba(253, 224, 71, 0.75)");
+  corona.addColorStop(0.6, "rgba(249, 115, 22, 0.28)");
+  corona.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = corona;
+  ctx.beginPath();
+  ctx.arc(x, y, coronaR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shock-cone bow wave in front of meteor
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 237, 213, 0.55)";
+  ctx.lineWidth = Math.max(1.2, size * 0.18);
+  ctx.beginPath();
+  ctx.arc(x - nx * size * 0.2, y - ny * size * 0.2, size * 1.45, Math.atan2(ny, nx) - 0.95, Math.atan2(ny, nx) + 0.95);
+  ctx.stroke();
+  ctx.restore();
+
+  // Craggy dark rocky meteoroid core with molten leading-edge rim
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(ny, nx));
+  ctx.fillStyle = "#1c1917";
+  ctx.strokeStyle = "rgba(253, 186, 116, 0.95)";
+  ctx.lineWidth = Math.max(1.5, size * 0.22);
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const r = size * (0.62 + (i % 2) * 0.24);
+    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawCosmicEvent(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  baseScale: number,
+  slideIndex: number,
+  p: number,
+  globalTime: number,
+  isAnimated: boolean
+): { shakeX: number; shakeY: number } {
+  if (!isAnimated) return { shakeX: 0, shakeY: 0 };
+
+  const chapter = slideIndex % 9;
+  const meteorSize = Math.max(7, baseScale * 0.011);
+  let shakeX = 0;
+  let shakeY = 0;
+
+  if (chapter === 0) {
+    // 01 | INTRO — Diagonal Meteor Arrival + subtle Milky Way stardust band
+    ctx.save();
+    ctx.translate(width * 0.5, height * 0.45);
+    ctx.rotate(-0.42);
+    const bandGrad = ctx.createLinearGradient(0, -height * 0.14, 0, height * 0.14);
+    bandGrad.addColorStop(0, "rgba(0,0,0,0)");
+    bandGrad.addColorStop(0.5, "rgba(148,163,184,0.08)");
+    bandGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bandGrad;
+    ctx.fillRect(-width, -height * 0.14, width * 2, height * 0.28);
+    ctx.restore();
+
+    const t = easeOutCubic(Math.min(1, p / 0.88));
+    const mx = width * (-0.06 + t * 1.12);
+    const my = height * (0.14 + t * 0.38);
+    drawMeteor(ctx, mx, my, width * 1.12, height * 0.38, meteorSize * 1.2, Math.sin(Math.min(1, p) * Math.PI), globalTime);
+  } else if (chapter === 1) {
+    // 02 | YOUR CIRCLE — Black-hole sphere + glowing golden accretion halo + multi-ring orbital slingshot
+    const ringX = width * 0.5;
+    const ringY = height * 0.44;
+    const ringR = baseScale * 0.26;
+    const holeR = baseScale * 0.1;
+
+    ctx.save();
+    // Swirling golden accretion rings
+    for (let r = 0; r < 3; r++) {
+      const rx = ringR * (0.85 + r * 0.22);
+      const ry = rx * 0.32;
+      ctx.strokeStyle = `rgba(253, 210, 140, ${(0.28 - r * 0.07).toFixed(3)})`;
+      ctx.lineWidth = r === 0 ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.ellipse(ringX, ringY, rx, ry, -0.24, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Dark eclipsed sphere with luminous golden rim
+    const holeGlow = ctx.createRadialGradient(ringX, ringY, holeR * 0.85, ringX, ringY, holeR * 1.35);
+    holeGlow.addColorStop(0, "rgba(3, 4, 10, 0.96)");
+    holeGlow.addColorStop(0.55, "rgba(253, 186, 116, 0.45)");
+    holeGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = holeGlow;
+    ctx.beginPath();
+    ctx.arc(ringX, ringY, holeR * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const angle = -Math.PI * 0.95 + p * Math.PI * 1.5;
+    const mx = ringX + Math.cos(angle) * ringR * 1.05;
+    const my = ringY + Math.sin(angle) * ringR * 0.38;
+    const vx = -Math.sin(angle) * ringR * 1.05;
+    const vy = Math.cos(angle) * ringR * 0.38;
+    drawMeteor(ctx, mx, my, vx, vy, meteorSize, 0.95, globalTime);
+  } else if (chapter === 2) {
+    // 03 | LIKES & SAVES — Fiery Solar Flare Limb + curved magnetic plasma loops + 22 rising embers
+    const sunR = Math.max(width, height) * 0.72;
+    const sunX = width * 0.5;
+    const sunY = height + sunR * 0.84;
+
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.88, sunX, sunY, sunR * 1.15);
+    sunGrad.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+    sunGrad.addColorStop(0.35, "rgba(249, 115, 22, 0.38)");
+    sunGrad.addColorStop(0.7, "rgba(220, 38, 38, 0.14)");
+    sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Curved solar flare plasma loops erupting from bottom limb
+    ctx.save();
+    for (let l = 0; l < 3; l++) {
+      const lx = width * (0.28 + l * 0.22);
+      const ly = height * 0.96;
+      const archH = baseScale * (0.14 + Math.sin(p * Math.PI + l) * 0.05);
+      ctx.strokeStyle = `rgba(253, 186, 116, ${(0.35 + Math.sin(p * Math.PI) * 0.2).toFixed(3)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(lx - baseScale * 0.06, ly);
+      ctx.quadraticCurveTo(lx, ly - archH, lx + baseScale * 0.06, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    for (let i = 0; i < 22; i++) {
+      const ex = width * (0.08 + ((i * 0.043 + Math.sin(i * 3.1) * 0.03) % 0.85));
+      const ey = height * ((1.05 - ((p * 0.85 + i * 0.07) % 1.05)));
+      const er = (1.8 + (i % 4) * 1.1) * (baseScale / 1080);
+      const alpha = Math.sin(((height - ey) / height) * Math.PI) * 0.78;
+      ctx.fillStyle = i % 2 === 0 ? `rgba(253, 224, 71, ${alpha.toFixed(3)})` : `rgba(249, 115, 22, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(ex + Math.sin(p * 6 + i) * 10, ey, er, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const mx = width * (0.1 + p * 0.85);
+    const my = height * (0.76 - p * 0.45);
+    drawMeteor(ctx, mx, my, width * 0.85, -height * 0.45, meteorSize * 1.1, 0.95, globalTime);
+  } else if (chapter === 3) {
+    // 04 | IN THE DMs — Hyperdrive Speed Streaks (dense radial blue-white warp field + diagonal meteor)
+    const cx = width * 0.5;
+    const cy = height * 0.46;
+    const warpAlpha = 0.25 + Math.sin(p * Math.PI) * 0.4;
+    ctx.save();
+    for (let i = 0; i < 76; i++) {
+      const theta = (i / 76) * Math.PI * 2 + (i % 3) * 0.04;
+      const r0 = baseScale * (0.1 + ((p * 1.8 + i * 0.09) % 0.65));
+      const r1 = r0 + baseScale * (0.1 + (i % 4) * 0.04);
+      ctx.strokeStyle =
+        i % 3 === 0
+          ? `rgba(224, 242, 254, ${(warpAlpha * 0.9).toFixed(3)})`
+          : `rgba(147, 197, 253, ${(warpAlpha * 0.65).toFixed(3)})`;
+      ctx.lineWidth = i % 4 === 0 ? 1.8 : 1.1;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(theta) * r0, cy + Math.sin(theta) * r0);
+      ctx.lineTo(cx + Math.cos(theta) * r1, cy + Math.sin(theta) * r1);
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawMeteor(ctx, width * (0.86 - p * 0.72), height * (0.2 + p * 0.54), -width * 0.72, height * 0.54, meteorSize, 0.9, globalTime);
+  } else if (chapter === 4) {
+    // 05 | TOP LIKED CREATORS — Two-Asteroid Collision + Tilted Concentric Shockwave Rings + 26 Sparks
+    const impactX = width * 0.5;
+    const impactY = height * 0.46;
+    const impactP = 0.22;
+
+    const drawRock = (rx: number, ry: number, rad: number, rot: number) => {
+      ctx.save();
+      ctx.fillStyle = "rgba(30, 34, 42, 0.85)";
+      ctx.strokeStyle = "rgba(253, 186, 116, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * Math.PI * 2 + rot;
+        const rr = rad * (0.76 + (a % 3) * 0.22);
+        const ax = rx + Math.cos(ang) * rr;
+        const ay = ry + Math.sin(ang) * rr;
+        if (a === 0) ctx.moveTo(ax, ay);
+        else ctx.lineTo(ax, ay);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (p < impactP) {
+      const t = p / impactP;
+      const mx = width * (0.08 + t * 0.42);
+      const my = height * (0.2 + t * 0.26);
+      drawMeteor(ctx, mx, my, 1, 0.62, meteorSize * 1.25, 1, globalTime);
+      drawRock(impactX + (1 - t) * width * 0.14, impactY, baseScale * 0.045, p * 2);
+    } else {
+      const since = (p - impactP) / (1 - impactP);
+      if (since < 0.28) {
+        const mag = (1 - since / 0.28) * 9;
+        shakeX = Math.sin(since * 95) * mag;
+        shakeY = Math.cos(since * 110) * mag;
+      }
+
+      // Separating fractured rock halves
+      drawRock(impactX - since * width * 0.18, impactY - since * 24, baseScale * 0.04, -since * 2);
+      drawRock(impactX + since * width * 0.2, impactY + since * 20, baseScale * 0.036, since * 2.4);
+
+      // Fiery core flash
+      if (since < 0.35) {
+        const fAlpha = (1 - since / 0.35) * 0.85;
+        const fGrad = ctx.createRadialGradient(impactX, impactY, 2, impactX, impactY, baseScale * 0.16);
+        fGrad.addColorStop(0, `rgba(255, 255, 255, ${fAlpha.toFixed(3)})`);
+        fGrad.addColorStop(0.4, `rgba(253, 186, 116, ${(fAlpha * 0.7).toFixed(3)})`);
+        fGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = fGrad;
+        ctx.beginPath();
+        ctx.arc(impactX, impactY, baseScale * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Tilted concentric shockwave rings (matches panel 05!)
+      const ringT = easeOutCubic(Math.min(1, since * 1.3));
+      const ringAlpha = Math.max(0, 1 - ringT) * 0.8;
+      ctx.save();
+      for (let r = 0; r < 2; r++) {
+        const rr = baseScale * (0.04 + ringT * (0.52 - r * 0.15));
+        ctx.strokeStyle = `rgba(253, 210, 150, ${(ringAlpha * (1 - r * 0.3)).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.5, (4.5 - r * 1.5) * (1 - ringT));
+        ctx.beginPath();
+        ctx.ellipse(impactX, impactY, rr * 0.65, rr, -0.25, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      for (let s = 0; s < 26; s++) {
+        const ang = (s / 26) * Math.PI * 2 + 0.31;
+        const dist = baseScale * (0.03 + easeOutCubic(since) * (0.38 + (s % 4) * 0.12));
+        const sx = impactX + Math.cos(ang) * dist;
+        const sy = impactY + Math.sin(ang) * dist + since * since * 28;
+        const sa = Math.max(0, 1 - since * 1.15) * 0.9;
+        ctx.fillStyle = s % 2 === 0 ? `rgba(253, 224, 71, ${sa.toFixed(3)})` : `rgba(249, 115, 22, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(1, 3.2 * (1 - since)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (chapter === 5) {
+    // 06 | TOP SEARCHES — Meteor Sweep & Glittering Stardust Fan
+    const mx = width * (0.86 - p * 0.74);
+    const my = height * (0.22 + p * 0.56);
+    // Broad glittering stardust fan left in the wake
+    for (let d = 0; d < 48; d++) {
+      const t = (d + 1) / 48;
+      const spread = (Math.sin(d * 5.7) * 0.5 + 0.5) * baseScale * 0.12 * t;
+      const dx = mx + width * 0.55 * t + Math.cos(d * 2.3) * spread;
+      const dy = my - height * 0.42 * t + Math.sin(d * 3.1) * spread;
+      if (dx < 0 || dx > width || dy < 0 || dy > height) continue;
+      const da = Math.max(0, (1 - t * 0.7) * 0.75);
+      ctx.fillStyle = d % 3 === 0 ? `rgba(254, 240, 138, ${da.toFixed(3)})` : `rgba(253, 186, 116, ${(da * 0.8).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(dx, dy, (1 + (d % 3) * 0.8) * (baseScale / 1080), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawMeteor(ctx, mx, my, -0.74, 0.56, meteorSize * 1.05, 0.92, globalTime);
+  } else if (chapter === 6) {
+    // 07 | IG CHARACTER — Supernova Core (radiant star + anamorphic flare spikes + fiery expanding ring)
+    const cx = width * 0.5;
+    const cy = height * 0.45;
+    const bloom = easeOutCubic(Math.min(1, p * 1.35));
+    const coreR = baseScale * (0.06 + bloom * 0.44);
+    const fade = 1 - bloom * 0.45;
+
+    const supGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, coreR);
+    supGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.55 * fade).toFixed(3)})`);
+    supGrad.addColorStop(0.25, `rgba(253, 224, 71, ${(0.35 * fade).toFixed(3)})`);
+    supGrad.addColorStop(0.6, `rgba(249, 115, 22, ${(0.18 * fade).toFixed(3)})`);
+    supGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = supGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Anamorphic horizontal & vertical flare spikes + radial rays
+    ctx.save();
+    const spikeLen = baseScale * (0.28 + bloom * 0.2);
+    const hSpike = ctx.createLinearGradient(cx - spikeLen, cy, cx + spikeLen, cy);
+    hSpike.addColorStop(0, "rgba(255,255,255,0)");
+    hSpike.addColorStop(0.5, `rgba(255, 237, 213, ${(0.5 * fade).toFixed(3)})`);
+    hSpike.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.strokeStyle = hSpike;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - spikeLen, cy);
+    ctx.lineTo(cx + spikeLen, cy);
+    ctx.stroke();
+
+    // Expanding fiery plasma ring
+    ctx.strokeStyle = `rgba(253, 186, 116, ${(0.48 * (1 - bloom * 0.7)).toFixed(3)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, baseScale * (0.05 + bloom * 0.32), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    // 08 | THAT'S A WRAP & SUMMARY — Distant Comet Skimming Golden Horizon + Rising Embers
+    const mx = width * (0.85 - p * 0.75);
+    const my = height * (0.26 + Math.sin(p * Math.PI) * 0.08);
+    drawMeteor(ctx, mx, my, -0.75, 0.15, meteorSize * 0.95, 0.88, globalTime);
+    for (let i = 0; i < 18; i++) {
+      const ex = width * (0.1 + ((i * 0.052) % 0.82));
+      const ey = height * (0.98 - ((p * 0.65 + i * 0.08) % 0.85));
+      const ea = Math.sin(((height - ey) / height) * Math.PI) * 0.65;
+      ctx.fillStyle = `rgba(253, 224, 71, ${ea.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2.2 * (baseScale / 1080), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  return { shakeX, shakeY };
+}
+
 export function drawSlideToCanvas(
   canvas: HTMLCanvasElement,
   slides: WrappedSlide[],
   slideIndex: number,
   ratio: CardRatio,
-  slideProgress = 1
+  slideProgress = 1,
+  designId: VideoDesignId = "editorial"
 ): void {
   const { width, height } = getCanvasDimensions(ratio);
-  canvas.width = width;
-  canvas.height = height;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -381,215 +844,188 @@ export function drawSlideToCanvas(
   const blendT = isAnimated && p > 0.72 ? (p - 0.72) / 0.28 : 0;
   const baseScale = Math.min(width, height);
 
-  // 1. Deep Universe Void Base
-  const spaceGrad = ctx.createLinearGradient(0, 0, width, height);
-  spaceGrad.addColorStop(0, "#040612");
-  spaceGrad.addColorStop(0.55, "#070b1e");
-  spaceGrad.addColorStop(1, "#03040c");
-  ctx.fillStyle = spaceGrad;
+  // 3D Camera flying smoothly forward along Z with banking & pitch
+  const cam: Camera3D = {
+    x: isAnimated ? Math.sin(globalTime * 0.65) * 1.15 : 0,
+    y: isAnimated ? Math.cos(globalTime * 0.45) * 0.45 : 0,
+    z: globalTime * 4.5,
+    yaw: isAnimated ? Math.sin(globalTime * 0.65) * 0.08 : 0,
+    pitch: isAnimated ? Math.cos(globalTime * 0.45) * 0.04 : 0,
+    roll: isAnimated ? Math.sin(globalTime * 0.65) * 0.055 : 0,
+    fov: baseScale * 0.78,
+  };
+  const cx = width * 0.5;
+  const cy = height * 0.47;
+
+  // 1. Pure Pitch-Black Universe Void Base
+  ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, width, height);
 
-  // 2. Continuous Cosmic Nebula Clouds (smoothly cross-fading between chapters)
-  const neb1X = width * (0.28 + Math.sin(globalTime * 0.45) * 0.14);
-  const neb1Y = height * (0.26 + Math.cos(globalTime * 0.35) * 0.1);
-  const neb1 = ctx.createRadialGradient(
-    neb1X,
-    neb1Y,
-    20,
-    neb1X,
-    neb1Y,
-    width * 0.68
-  );
-  neb1.addColorStop(0, lerpColorRgba(slide.colors[1], nextSlide.colors[1], blendT, 0.48));
-  neb1.addColorStop(0.5, lerpColorRgba(slide.colors[1], nextSlide.colors[1], blendT, 0.16));
-  neb1.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = neb1;
-  ctx.fillRect(0, 0, width, height);
-
-  const neb2X = width * (0.74 - Math.sin(globalTime * 0.4) * 0.14);
-  const neb2Y = height * (0.74 + Math.sin(globalTime * 0.3) * 0.1);
-  const neb2 = ctx.createRadialGradient(
-    neb2X,
-    neb2Y,
-    20,
-    neb2X,
-    neb2Y,
-    width * 0.65
-  );
-  neb2.addColorStop(0, lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 0.42));
-  neb2.addColorStop(0.5, lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 0.14));
-  neb2.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = neb2;
-  ctx.fillRect(0, 0, width, height);
-
-  // 3. 3D Spaceship Warp Starfield (continuous forward travel across all slides)
-  const vanishX = width * 0.5;
-  const vanishY = height * 0.46;
-  const maxRadius = Math.hypot(width, height) * 0.65;
-  const starCount = 115;
-
-  for (let i = 0; i < starCount; i++) {
-    const theta = ((i * 137.508) % 360) * (Math.PI / 180);
-    const z0 = ((i * 0.6180339887) % 1);
-    const z = isAnimated ? ((z0 - globalTime * 0.24) % 1 + 1) % 1 : z0;
-    const depth = 1 - z; // 0 = far center, 1 = close edge
-    const r = Math.pow(depth, 1.75) * maxRadius;
-    const sx = vanishX + Math.cos(theta) * r;
-    const sy = vanishY + Math.sin(theta) * r;
-
-    if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue;
-
-    const alpha = Math.min(0.95, depth * 1.15) * (0.5 + 0.5 * ((i % 3) / 2));
-    const starSize = (0.9 + depth * 2.5) * (baseScale / 1080);
-
-    // Subtle warp speed trail behind closer stars
-    if (isAnimated && depth > 0.25) {
-      const prevR = Math.pow(Math.max(0, depth - 0.045), 1.75) * maxRadius;
-      const px = vanishX + Math.cos(theta) * prevR;
-      const py = vanishY + Math.sin(theta) * prevR;
-      ctx.strokeStyle = `rgba(255,255,255,${(alpha * 0.42).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.8, starSize * 0.85);
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(sx, sy);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(sx, sy, starSize, 0, Math.PI * 2);
-    ctx.fill();
+  // 2. Subtle Warm Planetary Horizon Glow ONLY on Ch 7 & 8 (Eclipse Horizon & Finale)
+  if (slideIndex % 9 >= 7) {
+    const horizonR = Math.max(width, height) * 0.88;
+    const horizonX = width * 0.5 - cam.x * 18;
+    const horizonY = height + horizonR * 0.84;
+    const rimGrad = ctx.createRadialGradient(
+      horizonX,
+      horizonY,
+      horizonR * 0.94,
+      horizonX,
+      horizonY,
+      horizonR * 1.09
+    );
+    rimGrad.addColorStop(0, "rgba(0,0,0,0.98)");
+    rimGrad.addColorStop(0.32, "rgba(224,122,79,0.32)");
+    rimGrad.addColorStop(0.62, "rgba(180,83,9,0.12)");
+    rimGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rimGrad;
+    ctx.fillRect(0, 0, width, height);
   }
 
-  // 4. Distant Glowing Planet & Cosmic Horizon Arc (continuous orbital motion)
-  const planetX = width * (0.84 - Math.sin(globalTime * 0.25) * 0.06);
-  const planetY = height * (0.2 + Math.cos(globalTime * 0.22) * 0.04);
-  const planetR = baseScale * 0.13;
-  const planetGrad = ctx.createRadialGradient(
-    planetX - planetR * 0.35,
-    planetY - planetR * 0.35,
-    planetR * 0.08,
-    planetX,
-    planetY,
-    planetR
+  // 4. Realistic 3D Camera-Projected Pinpoint Stars & Soft Depth-of-Field Bokeh
+  const starCount = 140;
+  const starSpanZ = 22;
+  for (let i = 0; i < starCount; i++) {
+    const theta = ((i * 137.508) % 360) * (Math.PI / 180);
+    const radial = 1.2 + ((i * 7.31) % 10.5);
+    const sx = Math.cos(theta) * radial;
+    const sy = Math.sin(theta) * radial;
+    const zBase = (i * 0.6180339887) * starSpanZ;
+    const sz = cam.z + (((zBase - cam.z) % starSpanZ + starSpanZ) % starSpanZ) + 0.8;
+
+    const pt = project3D({ x: sx, y: sy, z: sz }, cam, cx, cy);
+    if (!pt) continue;
+    if (pt.x < -40 || pt.x > width + 40 || pt.y < -40 || pt.y > height + 40) continue;
+
+    const depth = Math.max(0, Math.min(1, 1 - (sz - cam.z) / starSpanZ));
+    const twinkle = 0.65 + 0.35 * Math.sin(globalTime * 2.4 + i);
+    const alpha = Math.min(0.9, depth * 1.05 * twinkle);
+
+    if (i % 9 === 0 && depth > 0.35) {
+      // Soft out-of-focus depth-of-field bokeh orb
+      const bokehR = (8 + depth * 22) * (baseScale / 1080);
+      const bokehGrad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, bokehR);
+      bokehGrad.addColorStop(0, `rgba(255,255,255,${(alpha * 0.24).toFixed(3)})`);
+      bokehGrad.addColorStop(0.5, lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, Number((alpha * 0.14).toFixed(3))));
+      bokehGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bokehGrad;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, bokehR, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Crisp glowing pinpoint star
+      const starSize = Math.max(0.7, (0.7 + depth * 1.7) * (baseScale / 1080));
+      ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, starSize, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 4.5. Interactive Cosmic Event (Meteor, Fire/Embers, Asteroid Impact & Shockwaves)
+  const { shakeX, shakeY } = drawCosmicEvent(
+    ctx,
+    width,
+    height,
+    baseScale,
+    slideIndex,
+    p,
+    globalTime,
+    isAnimated
   );
-  planetGrad.addColorStop(0, "rgba(255,255,255,0.28)");
-  planetGrad.addColorStop(0.65, lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 0.22));
-  planetGrad.addColorStop(1, "rgba(255,255,255,0.02)");
-  ctx.fillStyle = planetGrad;
-  ctx.beginPath();
-  ctx.arc(planetX, planetY, planetR, 0, Math.PI * 2);
-  ctx.fill();
 
-  // Tilted planetary ring
-  ctx.save();
-  ctx.translate(planetX, planetY);
-  ctx.rotate(-0.35 + globalTime * 0.05);
-  ctx.strokeStyle = "rgba(255,255,255,0.16)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, planetR * 1.65, planetR * 0.36, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // Subtle cosmic horizon arc at bottom
-  ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.12)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(width / 2, height * 1.62, height * 0.8, Math.PI * 1.25, Math.PI * 1.75);
-  ctx.stroke();
-  ctx.restore();
+  // Subtle protective vignette behind center text so editorial typography stays razor-sharp
+  const scrimGrad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.5,
+    baseScale * 0.1,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.65
+  );
+  scrimGrad.addColorStop(0, "rgba(4, 6, 16, 0.34)");
+  scrimGrad.addColorStop(1, "rgba(4, 6, 16, 0)");
+  ctx.fillStyle = scrimGrad;
+  ctx.fillRect(0, 0, width, height);
 
   const pad = Math.round(width * 0.08);
   const contentWidth = width - pad * 2;
   const isCompactHeight = height <= width;
 
-  // 5. Top Story Progress Bars
-  if (isAnimated && slides.length > 1) {
-    const barY = Math.round(height * 0.036);
-    const barGap = 8;
-    const eachW = (contentWidth - barGap * (slides.length - 1)) / slides.length;
-    for (let i = 0; i < slides.length; i++) {
-      const bx = pad + i * (eachW + barGap);
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.beginPath();
-      ctx.roundRect(bx, barY, eachW, 4.5, 3);
-      ctx.fill();
+  // Eyebrow (Editorial renders its own top header bar)
+  if (designId !== "editorial") {
+    const eyebrowAlpha = isAnimated ? easeOutCubic(segmentProgress(p, 0.0, 0.16)) : 1;
+    const eyebrowExit = isAnimated && p > 0.86 ? 1 - (p - 0.86) / 0.14 : 1;
+    const eyebrowY = Math.round(height * (isCompactHeight ? 0.075 : 0.082));
+    ctx.save();
+    ctx.globalAlpha = eyebrowAlpha * eyebrowExit;
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = `700 ${Math.round(baseScale * 0.025)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText(slide.eyebrow, pad, eyebrowY);
+    ctx.restore();
+  }
 
-      const fillRatio = i < slideIndex ? 1 : i === slideIndex ? p : 0;
-      if (fillRatio > 0) {
-        ctx.fillStyle = "rgba(255,255,255,0.95)";
-        ctx.beginPath();
-        ctx.roundRect(bx, barY, Math.max(4, eachW * fillRatio), 4.5, 3);
-        ctx.fill();
-      }
+  // Pre-measure & render inner structure according to selected VideoDesignId
+  const innerPadX = Math.round(width * 0.04);
+  const innerWidth = contentWidth - innerPadX * 2;
+  const innerX = pad + innerPadX;
+  const centerX = width / 2;
+
+  const displayTitle = slide.title;
+  const displayStat = slide.stat;
+
+  const listItems = slide.list ?? [];
+  const stats = slide.stats ?? [];
+
+  // Per-chapter motion synced to the meteor / cosmic event (stats never stay pinned in one static spot)
+  const chapter = slideIndex % 9;
+  const enterT = isAnimated ? easeOutCubic(segmentProgress(p, 0.0, 0.24)) : 1;
+  const rawExit = isAnimated && p > 0.8 ? (p - 0.8) / 0.2 : 0;
+  const exitT =
+    rawExit < 0.5
+      ? 4 * rawExit * rawExit * rawExit
+      : 1 - Math.pow(-2 * rawExit + 2, 3) / 2;
+
+  let stageX = 0;
+  let stageY = isAnimated ? (1 - enterT) * 24 - exitT * 22 : 0;
+  let eventAlphaMul = 1;
+
+  if (isAnimated) {
+    if (chapter === 0) {
+      // Follows meteor diagonal wake from top-left toward center-right
+      stageX = (1 - enterT) * -52 + exitT * 36;
+      stageY = (1 - enterT) * -28 + exitT * 18;
+    } else if (chapter === 1) {
+      // Drifts along the orbital slingshot arc
+      stageX = Math.cos(p * Math.PI) * -32;
+      stageY = Math.sin(p * Math.PI) * -16 - exitT * 18;
+    } else if (chapter === 2) {
+      // Rises up out of the fiery solar flare
+      stageY = (1 - enterT) * 58 - exitT * 28;
+    } else if (chapter === 3) {
+      // Sweeps in from right with hyperdrive speed streaks
+      stageX = (1 - enterT) * 54 - exitT * 42;
+      stageY = -exitT * 14;
+    } else if (chapter === 4) {
+      // Emerges right after the asteroid collision at p = 0.22
+      const postImpact = easeOutCubic(segmentProgress(p, 0.2, 0.44));
+      eventAlphaMul = postImpact;
+      stageY = (1 - postImpact) * 28 - exitT * 20;
+    } else if (chapter === 5) {
+      // Follows meteor diagonal sweep from top-right to bottom-left
+      stageX = (1 - enterT) * 46 - exitT * 36;
+      stageY = (1 - enterT) * -28 + exitT * 22;
+    } else if (chapter === 6) {
+      // Blooms smoothly from supernova core
+      stageY = (1 - enterT) * 18 - exitT * 20;
+    } else {
+      // Floats gracefully above the glowing golden horizon
+      stageY = -18 + (1 - enterT) * 24 - exitT * 20;
     }
   }
 
-  // Eyebrow
-  const eyebrowAlpha = isAnimated ? easeOutCubic(segmentProgress(p, 0.0, 0.16)) : 1;
-  const eyebrowExit = isAnimated && p > 0.86 ? 1 - (p - 0.86) / 0.14 : 1;
-  const eyebrowY = Math.round(height * (isCompactHeight ? 0.088 : 0.095));
-  ctx.save();
-  ctx.globalAlpha = eyebrowAlpha * eyebrowExit;
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.font = `700 ${Math.round(baseScale * 0.023)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillText(slide.eyebrow, pad, eyebrowY);
-  ctx.restore();
-
-  // Pre-measure floating cosmic content (NO heavy outer box, NO icon circle)
-  const innerPadX = Math.round(width * 0.04);
-  const innerWidth = contentWidth - innerPadX * 2;
-
-  const titleFontSize = Math.round(baseScale * (isCompactHeight ? 0.064 : 0.074));
-  ctx.font = `900 ${titleFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const countProgress = isAnimated ? segmentProgress(p, 0.06, 0.56) : 1;
-  const displayTitle = isAnimated
-    ? animateNumericText(slide.title, countProgress)
-    : slide.title;
-  const titleLines = wrapText(ctx, displayTitle, innerWidth);
-
-  const statFontSize = Math.round(baseScale * 0.032);
-  ctx.font = `700 ${statFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const displayStat = isAnimated
-    ? animateNumericText(slide.stat, countProgress)
-    : slide.stat;
-  const statWidth = Math.min(innerWidth, ctx.measureText(displayStat).width + 56);
-  const pillHeight = statFontSize + 28;
-
-  const subFontSize = Math.round(baseScale * 0.028);
-  ctx.font = `400 ${subFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const subLines = wrapText(ctx, slide.subtitle, innerWidth);
-
-  const listSize = Math.round(baseScale * 0.024);
-  const listRowHeight = Math.round(listSize * 2.15);
-  const listItems = slide.list ?? [];
-
-  const statsCols = slide.stats && slide.stats.length > 4 ? 3 : 2;
-  const statsRows = slide.stats ? Math.ceil(slide.stats.length / statsCols) : 0;
-  const statsRowHeight = Math.round(baseScale * 0.122);
-  const statsGridHeight = statsRows > 0 ? statsRows * statsRowHeight + 28 : 0;
-
-  const totalContentHeight =
-    titleLines.length * (titleFontSize * 1.15) +
-    16 +
-    pillHeight +
-    28 +
-    subLines.length * (subFontSize * 1.38) +
-    statsGridHeight +
-    (listItems.length > 0 ? 28 + listItems.length * listRowHeight : 0);
-
-  const startY = Math.round((height - totalContentHeight) / 2);
-
-  // Seamless spaceship fly-through camera transform (emerge from deep space -> fly past camera)
-  const enterT = isAnimated ? easeOutCubic(segmentProgress(p, 0.0, 0.22)) : 1;
-  const exitT = isAnimated && p > 0.85 ? (p - 0.85) / 0.15 : 0;
-  const flyScale = isAnimated
-    ? (0.86 + 0.14 * enterT) * (1 + 0.025 * p) * (1 + 0.12 * exitT)
-    : 1;
   const flyAlpha = isAnimated
-    ? Math.max(0, Math.min(1, enterT * (1 - exitT)))
+    ? Math.max(0, Math.min(1, enterT * eventAlphaMul * (1 - exitT)))
     : 1;
 
   ctx.imageSmoothingEnabled = true;
@@ -597,118 +1033,20 @@ export function drawSlideToCanvas(
 
   ctx.save();
   ctx.globalAlpha = flyAlpha;
-  ctx.translate(width / 2, height / 2);
-  ctx.scale(flyScale, flyScale);
-  ctx.translate(-width / 2, -height / 2);
+  ctx.translate(stageX + shakeX, stageY + shakeY);
 
-  const centerX = width / 2;
-  const innerX = pad + innerPadX;
-  let y = startY + titleFontSize * 0.85;
-
-  // Kinetic Title with cosmic glow
-  const titleT = isAnimated ? easeOutCubic(segmentProgress(p, 0.04, 0.26)) : 1;
-  ctx.save();
-  ctx.globalAlpha = flyAlpha * titleT;
-  ctx.shadowColor = "rgba(0,0,0,0.55)";
-  ctx.shadowBlur = 28;
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.font = `900 ${titleFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const titleOffsetY = (1 - titleT) * 20;
-  for (const l of titleLines) {
-    ctx.fillText(l, centerX, y + titleOffsetY);
-    y += titleFontSize * 1.15;
-  }
-  ctx.restore();
-
-  // Floating Glass Achievement Pill
-  y += 8;
-  const pillT = isAnimated ? easeOutBack(segmentProgress(p, 0.12, 0.34)) : 1;
-  ctx.save();
-  ctx.globalAlpha = flyAlpha * Math.min(1, pillT * 1.2);
-  ctx.translate(centerX, y + pillHeight / 2);
-  ctx.scale(Math.max(0.01, pillT), Math.max(0.01, pillT));
-  ctx.font = `700 ${statFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillStyle = "rgba(255,255,255,0.12)";
-  ctx.beginPath();
-  ctx.roundRect(-statWidth / 2, -pillHeight / 2, statWidth, pillHeight, 20);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.34)";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.fillText(displayStat, 0, statFontSize * 0.34);
-  ctx.restore();
-  y += pillHeight + 34;
-
-  // Subtitle
-  const subT = isAnimated ? easeOutCubic(segmentProgress(p, 0.16, 0.36)) : 1;
-  ctx.save();
-  ctx.globalAlpha = flyAlpha * subT;
-  ctx.font = `400 ${subFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillStyle = "rgba(255,255,255,0.88)";
-  ctx.textAlign = "center";
-  for (const l of subLines) {
-    ctx.fillText(l, centerX, y + (1 - subT) * 14);
-    y += subFontSize * 1.38;
-  }
-  ctx.restore();
-
-  // Floating Translucent Cosmic Stat Tiles (no heavy outer container)
-  if (slide.stats && slide.stats.length > 0) {
-    const colGap = 16;
-    const rowGap = 14;
-    const tileW = (innerWidth - colGap * (statsCols - 1)) / statsCols;
-    const tileH = statsRowHeight - rowGap;
-    const valSize = Math.round(baseScale * 0.036);
-    const lblSize = Math.round(baseScale * 0.021);
-
-    ctx.textAlign = "left";
-    slide.stats.forEach((cell, idx) => {
-      const col = idx % statsCols;
-      const row = Math.floor(idx / statsCols);
-      const cellEnter = isAnimated
-        ? easeOutCubic(segmentProgress(p, 0.2 + idx * 0.055, 0.42 + idx * 0.055))
-        : 1;
-      const cellCountP = isAnimated
-        ? segmentProgress(p, 0.22 + idx * 0.04, 0.62 + idx * 0.03)
-        : 1;
-      const cellX = innerX + col * (tileW + colGap);
-      const cellY = y + 14 + row * statsRowHeight + (1 - cellEnter) * 20;
-
-      ctx.save();
-      ctx.globalAlpha = flyAlpha * cellEnter;
-      ctx.fillStyle = "rgba(255,255,255,0.08)";
-      ctx.beginPath();
-      ctx.roundRect(cellX, cellY, tileW, tileH, 18);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.2)";
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
-
-      ctx.fillStyle = "rgba(255,255,255,0.72)";
-      ctx.font = `700 ${lblSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(cell.label.toUpperCase(), cellX + 18, cellY + 15 + lblSize * 0.8);
-
-      const displayVal = isAnimated
-        ? animateNumericText(cell.value, cellCountP)
-        : cell.value;
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `800 ${valSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(
-        displayVal,
-        cellX + 18,
-        cellY + 15 + lblSize * 0.8 + valSize + 6
-      );
-      ctx.restore();
+  const drawLeaderboard = (startListY: number, maxW: number, startListX: number) => {
+    const listSize = Math.round(baseScale * 0.029);
+    const listRowHeight = Math.round(baseScale * 0.056);
+    const fallbackRatios = [1.0, 0.78, 0.62, 0.48, 0.36];
+    const parsedCounts = listItems.map((row) => {
+      const m = row.match(/\(([\d,]+)/);
+      return m ? parseFloat(m[1].replace(/,/g, "")) : NaN;
     });
-  }
-
-  // Animated Leaderboard Bars for List Slides
-  if (listItems.length > 0) {
-    y += 14;
-    const barRatios = [1.0, 0.8, 0.65, 0.52, 0.4];
+    const maxCount = Math.max(
+      1,
+      ...parsedCounts.filter((n) => Number.isFinite(n) && n > 0)
+    );
     listItems.forEach((rawRow, idx) => {
       const rowEnter = isAnimated
         ? easeOutCubic(segmentProgress(p, 0.2 + idx * 0.06, 0.44 + idx * 0.06))
@@ -716,40 +1054,900 @@ export function drawSlideToCanvas(
       const barGrow = isAnimated
         ? easeOutCubic(segmentProgress(p, 0.26 + idx * 0.06, 0.6 + idx * 0.06))
         : 1;
-      const rowY = y + idx * listRowHeight + (1 - rowEnter) * 18;
-      const barH = listRowHeight - 8;
+      const rowY = startListY + idx * listRowHeight + (1 - rowEnter) * 16;
+      const rowH = listRowHeight - 6;
+      const textY = rowY + rowH * 0.56;
+      const lineY = rowY + rowH - 3;
+
+      const match = rawRow.match(/^\d+\.\s+(.+?)\s+\(([^)]+)\)$/);
+      const label = match ? match[1] : rawRow.replace(/^\d+\.\s+/, "");
+      const count = match ? match[2] : "";
+      const ratioVal = Number.isFinite(parsedCounts[idx])
+        ? Math.max(0.18, parsedCounts[idx] / maxCount)
+        : (fallbackRatios[idx] ?? 0.35);
 
       ctx.save();
       ctx.globalAlpha = flyAlpha * rowEnter;
-      ctx.fillStyle = "rgba(255,255,255,0.07)";
-      ctx.beginPath();
-      ctx.roundRect(innerX, rowY, innerWidth, barH, 14);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.14)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      const rankStr = `0${idx + 1}`;
+      if (idx === 0) {
+        const badgeW = Math.round(listSize * 1.9);
+        const badgeH = Math.round(listSize * 1.2);
+        ctx.fillStyle = lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 0.85);
+        ctx.beginPath();
+        ctx.roundRect(startListX, textY - badgeH * 0.68, badgeW, badgeH, 999);
+        ctx.fill();
+        ctx.textAlign = "center";
+        ctx.font = `800 ${Math.round(listSize * 0.72)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(rankStr, startListX + badgeW / 2, textY - badgeH * 0.08);
+      } else {
+        ctx.textAlign = "left";
+        ctx.font = `700 ${Math.round(listSize * 0.78)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = "rgba(255,255,255,0.48)";
+        ctx.fillText(rankStr, startListX + 6, textY);
+      }
 
-      const fillW = innerWidth * (barRatios[idx] ?? 0.35) * barGrow;
-      ctx.fillStyle =
-        idx === 0 ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.12)";
-      ctx.beginPath();
-      ctx.roundRect(innerX, rowY, Math.max(16, fillW), barH, 14);
-      ctx.fill();
-
+      const labelX = startListX + Math.round(listSize * 2.5);
       ctx.textAlign = "left";
       ctx.font = `${idx === 0 ? "800" : "600"} ${listSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(rawRow, innerX + 18, rowY + barH * 0.66);
+      ctx.fillStyle = idx === 0 ? "#ffffff" : "rgba(255,255,255,0.9)";
+      ctx.fillText(label, labelX, textY);
+
+      if (count) {
+        ctx.textAlign = "right";
+        ctx.font = `700 ${Math.round(listSize * 0.92)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = idx === 0 ? "#ffffff" : "rgba(255,255,255,0.75)";
+        ctx.fillText(count, startListX + maxW, textY);
+      }
+
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      ctx.beginPath();
+      ctx.roundRect(startListX, lineY, maxW, 3, 2);
+      ctx.fill();
+
+      const fillW = Math.max(12, maxW * ratioVal * barGrow);
+      const barGrad = ctx.createLinearGradient(startListX, lineY, startListX + fillW, lineY);
+      barGrad.addColorStop(
+        0,
+        lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, idx === 0 ? 0.95 : 0.65)
+      );
+      barGrad.addColorStop(1, "rgba(255,255,255,0.85)");
+      ctx.fillStyle = barGrad;
+      ctx.beginPath();
+      ctx.roundRect(startListX, lineY, fillW, 3, 2);
+      ctx.fill();
       ctx.restore();
     });
+  };
+
+  if (designId === "editorial") {
+    // 1. EDITORIAL CLASSIC: Centered Hero Stat + Bottom Divider Row (or 2-Col Serif Split for Leaderboards)
+    const cream = "#f5efe6";
+    const accent = "#e07a4f";
+    const sage = "#94b0a7";
+    const edWidth = Math.min(innerWidth, Math.round(height * 0.86));
+    const edX = Math.round((width - edWidth) / 2);
+
+    const topLeftX = Math.round(width * 0.055);
+    const topLeftY = Math.round(height * 0.068);
+
+    if (listItems.length > 0) {
+      // Leaderboard Slide (top-left eyebrow + 2-col split: italic serif lead-in & big #1 on left, #2-#5 on right)
+      ctx.save();
+      ctx.globalAlpha = flyAlpha;
+      ctx.textAlign = "left";
+      ctx.font = `600 ${Math.round(baseScale * 0.02)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillStyle = "rgba(245,239,230,0.68)";
+      ctx.fillText(slide.eyebrow.toUpperCase().split("").join(" "), topLeftX, topLeftY);
+      ctx.restore();
+
+      const parseRow = (row: string) => {
+        const m = row.match(/^\d+\.\s+(.+?)\s+\(([^)]+)\)$/);
+        return {
+          label: m ? m[1] : row.replace(/^\d+\.\s+/, ""),
+          count: m ? m[2] : "",
+        };
+      };
+      const first = parseRow(listItems[0]);
+      const rest = listItems.slice(1).map(parseRow);
+
+      const isSplit = width >= height;
+      const leftW = isSplit ? Math.round(edWidth * 0.46) : edWidth;
+      const rightW = isSplit ? Math.round(edWidth * 0.46) : edWidth;
+      const rightX = isSplit ? edX + edWidth - rightW : edX;
+
+      const leadSize = Math.round(baseScale * 0.044);
+      const maxLeftTextW = isSplit ? leftW - 36 : leftW;
+      let topNameSize = Math.round(baseScale * (isSplit ? 0.088 : 0.078));
+      ctx.font = `700 ${topNameSize}px Georgia, "Times New Roman", serif`;
+      while (ctx.measureText(first.label).width > maxLeftTextW && topNameSize > 34) {
+        topNameSize -= 2;
+        ctx.font = `700 ${topNameSize}px Georgia, "Times New Roman", serif`;
+      }
+      const firstLines = wrapText(ctx, first.label, maxLeftTextW);
+      const firstLineH = Math.round(topNameSize * 1.16);
+      const countSize = Math.round(baseScale * 0.064);
+
+      const leftH = leadSize + 20 + firstLines.length * firstLineH + 26 + countSize;
+      const rightRowH = Math.round(baseScale * 0.088);
+      const rightH = Math.max(1, rest.length) * rightRowH;
+      const blockH = isSplit ? Math.max(leftH, rightH) : leftH + 48 + rightH;
+      const topY = Math.round((height - blockH) / 2);
+
+      // Left column (#1 Favourite)
+      const lyStart = isSplit ? Math.round((height - leftH) / 2) : topY;
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.font = `italic 400 ${leadSize}px Georgia, "Times New Roman", serif`;
+      ctx.fillStyle = sage;
+      const leadText = slide.eyebrow.includes("SEARCH") ? "Most searched." : "The favourite.";
+      ctx.fillText(leadText, edX, lyStart + leadSize * 0.85);
+
+      let ny = lyStart + leadSize + 22 + topNameSize * 0.85;
+      ctx.font = `700 ${topNameSize}px Georgia, "Times New Roman", serif`;
+      ctx.fillStyle = cream;
+      firstLines.forEach((l, i) => {
+        ctx.fillText(l, edX, ny);
+        if (i < firstLines.length - 1) ny += firstLineH;
+      });
+
+      if (first.count) {
+        const countMatch = first.count.match(/^([\d,]+)\s*(.*)$/);
+        const numPart = countMatch ? countMatch[1] : first.count;
+        const rawUnit = countMatch ? countMatch[2] : "";
+        const isMultiplier = rawUnit.toLowerCase() === "x";
+        const displayNum = isMultiplier ? `${numPart}x` : numPart;
+        const unitText = isMultiplier ? "searches" : rawUnit || "likes";
+        const cy = ny + 30 + countSize * 0.82;
+        ctx.font = `700 ${countSize}px Georgia, "Times New Roman", serif`;
+        ctx.fillStyle = sage;
+        ctx.fillText(displayNum, edX, cy);
+        const numW = ctx.measureText(displayNum).width;
+        ctx.font = `400 ${Math.round(countSize * 0.42)}px Georgia, "Times New Roman", serif`;
+        ctx.fillStyle = "rgba(245,239,230,0.75)";
+        ctx.fillText(unitText, edX + numW + 10, cy);
+      }
+      ctx.restore();
+
+      // Vertical divider line on Wide/Square
+      if (isSplit) {
+        const divX = edX + Math.round(edWidth * 0.5);
+        ctx.save();
+        ctx.strokeStyle = "rgba(245,239,230,0.2)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(divX, topY);
+        ctx.lineTo(divX, topY + blockH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Right column (#2-#5 clean list, no boxes, no bars)
+      const ryStart = isSplit ? Math.round((height - rightH) / 2) : topY + leftH + 48;
+      const itemFont = Math.round(baseScale * 0.032);
+      rest.forEach((item, idx) => {
+        const cEnter = isAnimated
+          ? easeOutCubic(segmentProgress(p, 0.16 + idx * 0.07, 0.42 + idx * 0.07))
+          : 1;
+        const ry = ryStart + idx * rightRowH + rightRowH * 0.58 + (1 - cEnter) * 14;
+        ctx.save();
+        ctx.globalAlpha = flyAlpha * cEnter;
+        ctx.textAlign = "left";
+        ctx.font = `500 ${itemFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = cream;
+        ctx.fillText(item.label, rightX, ry);
+
+        if (item.count) {
+          ctx.textAlign = "right";
+          ctx.font = `500 ${itemFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          ctx.fillStyle = sage;
+          ctx.fillText(item.count, rightX + rightW, ry);
+        }
+        ctx.restore();
+      });
+    } else {
+      // Stat Slide (top-left eyebrow + italic serif accent + clean sans-serif numbers)
+      ctx.save();
+      ctx.globalAlpha = flyAlpha;
+      ctx.textAlign = "left";
+      ctx.font = `600 ${Math.round(baseScale * 0.02)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillStyle = "rgba(245,239,230,0.68)";
+      ctx.fillText(slide.eyebrow.toUpperCase().split("").join(" "), topLeftX, topLeftY);
+      ctx.restore();
+
+      const hasHeroStat = stats.length >= 3;
+      const heroStat = hasHeroStat ? stats[0] : null;
+      const bottomStats = hasHeroStat
+        ? stats.slice(1, 5)
+        : stats;
+
+      const leadSize = Math.round(baseScale * 0.036);
+      const titleSize = Math.round(baseScale * (isCompactHeight ? 0.056 : 0.064));
+      const titleLineH = Math.round(titleSize * 1.18);
+      ctx.font = `700 ${titleSize}px Georgia, "Times New Roman", serif`;
+      const titleLines = wrapText(ctx, displayTitle, edWidth * 0.9);
+      const subSize = Math.round(baseScale * 0.026);
+      const subLineH = Math.round(subSize * 1.42);
+      ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      const subLines = !hasHeroStat ? wrapText(ctx, slide.subtitle, edWidth * 0.85) : [];
+
+      const bigStatSize = Math.round(baseScale * (isCompactHeight ? 0.092 : 0.106));
+      const bigLblSize = Math.round(baseScale * 0.021);
+      const rowH = Math.round(baseScale * 0.115);
+
+      const heroBlockH = heroStat
+        ? 34 + bigStatSize + 14 + bigLblSize
+        : subLines.length > 0
+          ? 24 + subLines.length * subLineH
+          : 0;
+
+      const totalH =
+        leadSize +
+        14 +
+        titleLines.length * titleLineH +
+        24 +
+        heroBlockH +
+        (bottomStats.length > 0 ? 44 + rowH : 0);
+
+      let ey = Math.max(topLeftY + 48, Math.round((height - totalH) / 2)) + leadSize * 0.85;
+
+      // Italic serif lead-in (same style as "The favourite.")
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = `italic 400 ${leadSize}px Georgia, "Times New Roman", serif`;
+      ctx.fillStyle = sage;
+      ctx.fillText(displayStat, centerX, ey);
+      ctx.restore();
+
+      // Bold Georgia serif heading
+      ey += 18 + titleSize * 0.85;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = `700 ${titleSize}px Georgia, "Times New Roman", serif`;
+      ctx.fillStyle = cream;
+      titleLines.forEach((l, i) => {
+        ctx.fillText(l, centerX, ey);
+        if (i < titleLines.length - 1) ey += titleLineH;
+      });
+      ctx.restore();
+
+      // Short centered accent dash
+      ey += 24;
+      ctx.save();
+      ctx.fillStyle = sage;
+      ctx.beginPath();
+      ctx.roundRect(centerX - 28, ey, 56, 4, 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (heroStat) {
+        // Giant crisp sans-serif Hero Stat + Tracked Label
+        const cP0 = isAnimated ? segmentProgress(p, 0.08, 0.56) : 1;
+        const heroVal = isAnimated ? animateNumericText(heroStat.value, cP0) : heroStat.value;
+        let fitBig = bigStatSize;
+        ctx.font = `800 ${fitBig}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        while (ctx.measureText(heroVal).width > edWidth * 0.9 && fitBig > 36) {
+          fitBig -= 4;
+          ctx.font = `800 ${fitBig}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        }
+
+        ey += 34 + fitBig * 0.82;
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = `800 ${fitBig}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = cream;
+        ctx.fillText(heroVal, centerX, ey);
+
+        if (heroStat.label) {
+          ey += 16 + bigLblSize * 0.8;
+          ctx.font = `500 ${bigLblSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          ctx.fillStyle = "rgba(245,239,230,0.72)";
+          ctx.fillText(heroStat.label.toUpperCase().split("").join(" "), centerX, ey);
+        }
+        ctx.restore();
+      } else if (subLines.length > 0) {
+        ey += 24 + subSize * 0.8;
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = "rgba(245,239,230,0.78)";
+        subLines.forEach((l, i) => {
+          ctx.fillText(l, centerX, ey);
+          if (i < subLines.length - 1) ey += subLineH;
+        });
+        ctx.restore();
+      }
+
+      // Horizontal divider + bottom row of remaining crisp sans-serif stats
+      if (bottomStats.length > 0) {
+        ey += 30;
+        ctx.save();
+        ctx.strokeStyle = "rgba(245,239,230,0.2)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(edX, ey);
+        ctx.lineTo(edX + edWidth, ey);
+        ctx.stroke();
+        ctx.restore();
+
+        ey += 26;
+        const cols = bottomStats.length;
+        const colW = edWidth / cols;
+        const bLblSize = Math.round(baseScale * 0.018);
+
+        bottomStats.forEach((cell, idx) => {
+          const cx = edX + idx * colW + colW / 2;
+          const cEnter = isAnimated
+            ? easeOutCubic(segmentProgress(p, 0.2 + idx * 0.06, 0.44 + idx * 0.06))
+            : 1;
+          const dVal = cell.value;
+
+          ctx.save();
+          ctx.globalAlpha = flyAlpha * cEnter;
+          ctx.textAlign = "center";
+
+          let vSize = Math.round(baseScale * (cols > 3 ? 0.04 : 0.05));
+          ctx.font = `800 ${vSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          while (ctx.measureText(dVal).width > colW - 20 && vSize > 20) {
+            vSize -= 2;
+            ctx.font = `800 ${vSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          }
+
+          const valY = ey + vSize * 0.85 + (1 - cEnter) * 12;
+          ctx.fillStyle = cream;
+          ctx.fillText(dVal, cx, valY);
+
+          ctx.font = `600 ${bLblSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          ctx.fillStyle = idx === cols - 1 ? sage : "rgba(245,239,230,0.72)";
+          ctx.fillText(
+            cell.label.toUpperCase().split("").join(" "),
+            cx,
+            valY + 14 + bLblSize * 0.8
+          );
+
+          if (idx > 0) {
+            const divX = edX + idx * colW;
+            ctx.strokeStyle = "rgba(245,239,230,0.2)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(divX, ey + 4);
+            ctx.lineTo(divX, ey + rowH - 22);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+    }
+  } else if (designId === "bento") {
+    // 2. BENTO SHOWCASE: Top Hero Banner + Bottom Asymmetric Bento Cards
+    const titleSize = Math.round(baseScale * 0.052);
+    const titleLineH = Math.round(titleSize * 1.24);
+    const subSize = Math.round(baseScale * 0.025);
+    const subLineH = Math.round(subSize * 1.42);
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const titleLines = wrapText(ctx, displayTitle, innerWidth * 0.58);
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const subLines = wrapText(ctx, slide.subtitle, innerWidth * 0.58);
+
+    const heroContentH =
+      titleLines.length * titleLineH + 16 + subLines.length * subLineH;
+    const heroH = Math.max(Math.round(baseScale * 0.2), heroContentH + 56);
+    const listRowH = Math.round(baseScale * 0.06);
+    const bodyH =
+      listItems.length > 0
+        ? listItems.length * listRowH
+        : stats.length > 0
+          ? Math.round(baseScale * 0.27)
+          : 0;
+    const totalH = heroH + 26 + bodyH;
+    const topY = Math.round((height - totalH) / 2);
+
+    ctx.save();
+    const heroGrad = ctx.createLinearGradient(innerX, topY, innerX + innerWidth, topY + heroH);
+    heroGrad.addColorStop(0, "rgba(255,255,255,0.13)");
+    heroGrad.addColorStop(1, lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 0.22));
+    ctx.fillStyle = heroGrad;
+    ctx.beginPath();
+    ctx.roundRect(innerX, topY, innerWidth, heroH, 24);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    let hy = topY + Math.round((heroH - heroContentH) / 2) + titleSize * 0.85;
+    ctx.textAlign = "left";
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "#ffffff";
+    titleLines.forEach((l, i) => {
+      ctx.fillText(l, innerX + 32, hy);
+      if (i < titleLines.length - 1) hy += titleLineH;
+    });
+
+    hy += 20 + subSize * 0.8;
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "rgba(255,255,255,0.78)";
+    subLines.forEach((l, i) => {
+      ctx.fillText(l, innerX + 32, hy);
+      if (i < subLines.length - 1) hy += subLineH;
+    });
+
+    // Right accent callout inside hero banner (auto-fitted so no collision)
+    let badgeFontSize = Math.round(baseScale * 0.032);
+    ctx.textAlign = "right";
+    ctx.font = `800 ${badgeFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    while (ctx.measureText(displayStat).width > innerWidth * 0.32 && badgeFontSize > 18) {
+      badgeFontSize -= 2;
+      ctx.font = `800 ${badgeFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    }
+    ctx.fillStyle = lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 1);
+    ctx.fillText(displayStat, innerX + innerWidth - 32, topY + heroH * 0.54);
+    ctx.restore();
+
+    const bodyY = topY + heroH + 26;
+    if (listItems.length > 0) {
+      drawLeaderboard(bodyY, innerWidth, innerX);
+    } else if (stats.length > 0) {
+      const featW = Math.round(innerWidth * 0.38);
+      const restW = innerWidth - featW - 18;
+      const feat = stats[0];
+      const rest = stats.slice(1);
+      const cellCount0 = isAnimated ? segmentProgress(p, 0.2, 0.62) : 1;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      ctx.beginPath();
+      ctx.roundRect(innerX, bodyY, featW, bodyH, 22);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.font = `700 ${Math.round(baseScale * 0.02)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(feat.label.toUpperCase(), innerX + featW / 2, bodyY + bodyH * 0.38);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 ${Math.round(baseScale * 0.052)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(
+        isAnimated ? animateNumericText(feat.value, cellCount0) : feat.value,
+        innerX + featW / 2,
+        bodyY + bodyH * 0.66
+      );
+      ctx.restore();
+
+      const eachH = Math.round((bodyH - (rest.length - 1) * 12) / Math.max(1, rest.length));
+      rest.forEach((cell, idx) => {
+        const cy = bodyY + idx * (eachH + 12);
+        const cxLeft = innerX + featW + 18;
+        const cP = isAnimated ? segmentProgress(p, 0.24 + idx * 0.05, 0.64 + idx * 0.04) : 1;
+        ctx.save();
+        ctx.fillStyle = "rgba(18,20,38,0.48)";
+        ctx.beginPath();
+        ctx.roundRect(cxLeft, cy, restW, eachH, 16);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.14)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "rgba(255,255,255,0.68)";
+        ctx.font = `700 ${Math.round(baseScale * 0.02)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillText(cell.label.toUpperCase(), cxLeft + 22, cy + eachH * 0.58);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 ${Math.round(baseScale * 0.032)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillText(
+          isAnimated ? animateNumericText(cell.value, cP) : cell.value,
+          cxLeft + restW - 22,
+          cy + eachH * 0.61
+        );
+        ctx.restore();
+      });
+    }
+  } else if (designId === "timeline") {
+    // 3. HUD TELEMETRY: Cockpit bracket frame + horizontal meter bars
+    const titleSize = Math.round(baseScale * 0.054);
+    const titleLineH = Math.round(titleSize * 1.24);
+    const subSize = Math.round(baseScale * 0.026);
+    const subLineH = Math.round(subSize * 1.42);
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const titleLines = wrapText(ctx, displayTitle, innerWidth * 0.62);
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const subLines = wrapText(ctx, slide.subtitle, innerWidth);
+
+    const rowH = Math.round(baseScale * 0.072);
+    const count = listItems.length > 0 ? listItems.length : stats.length;
+    const headerH =
+      titleLines.length * titleLineH + 18 + subLines.length * subLineH;
+    const totalH = headerH + 34 + count * rowH;
+    const topY = Math.round((height - totalH) / 2);
+
+    const bLen = 28;
+    const bx1 = innerX - 18;
+    const bx2 = innerX + innerWidth + 18;
+    const by1 = topY - 24;
+    const by2 = topY + totalH + 24;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx1, by1 + bLen); ctx.lineTo(bx1, by1); ctx.lineTo(bx1 + bLen, by1);
+    ctx.moveTo(bx2 - bLen, by1); ctx.lineTo(bx2, by1); ctx.lineTo(bx2, by1 + bLen);
+    ctx.moveTo(bx1, by2 - bLen); ctx.lineTo(bx1, by2); ctx.lineTo(bx1 + bLen, by2);
+    ctx.moveTo(bx2 - bLen, by2); ctx.lineTo(bx2, by2); ctx.lineTo(bx2, by2 - bLen);
+    ctx.stroke();
+
+    let ty = topY + titleSize * 0.85;
+    ctx.textAlign = "left";
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "#ffffff";
+    titleLines.forEach((l, i) => {
+      ctx.fillText(l, innerX, ty);
+      if (i < titleLines.length - 1) ty += titleLineH;
+    });
+
+    let tagSize = Math.round(baseScale * 0.025);
+    ctx.textAlign = "right";
+    ctx.font = `700 ${tagSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    while (ctx.measureText(`[ ${displayStat} ]`).width > innerWidth * 0.34 && tagSize > 14) {
+      tagSize -= 2;
+      ctx.font = `700 ${tagSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    }
+    ctx.fillStyle = lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 1);
+    ctx.fillText(`[ ${displayStat} ]`, innerX + innerWidth, topY + titleSize * 0.78);
+
+    ty += 22 + subSize * 0.8;
+    ctx.textAlign = "left";
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    subLines.forEach((l, i) => {
+      ctx.fillText(l, innerX, ty);
+      if (i < subLines.length - 1) ty += subLineH;
+    });
+    ctx.restore();
+
+    const bodyY = topY + headerH + 34;
+    if (listItems.length > 0) {
+      drawLeaderboard(bodyY, innerWidth, innerX);
+    } else {
+      const meterRatios = [0.92, 0.76, 0.64, 0.84, 0.58, 0.7];
+      stats.forEach((cell, idx) => {
+        const cEnter = isAnimated
+          ? easeOutCubic(segmentProgress(p, 0.18 + idx * 0.06, 0.42 + idx * 0.06))
+          : 1;
+        const cP = isAnimated ? segmentProgress(p, 0.22 + idx * 0.04, 0.62 + idx * 0.03) : 1;
+        const ry = bodyY + idx * rowH + (1 - cEnter) * 14;
+        ctx.save();
+        ctx.globalAlpha = flyAlpha * cEnter;
+        ctx.textAlign = "left";
+        ctx.font = `700 ${Math.round(baseScale * 0.02)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = "rgba(255,255,255,0.68)";
+        ctx.fillText(cell.label.toUpperCase(), innerX, ry + 20);
+
+        ctx.textAlign = "right";
+        ctx.font = `800 ${Math.round(baseScale * 0.03)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(
+          isAnimated ? animateNumericText(cell.value, cP) : cell.value,
+          innerX + innerWidth,
+          ry + 22
+        );
+
+        ctx.fillStyle = "rgba(255,255,255,0.1)";
+        ctx.beginPath();
+        ctx.roundRect(innerX, ry + 34, innerWidth, 5, 3);
+        ctx.fill();
+
+        const barW = innerWidth * (meterRatios[idx % meterRatios.length] ?? 0.7) * cEnter;
+        const mGrad = ctx.createLinearGradient(innerX, ry, innerX + barW, ry);
+        mGrad.addColorStop(0, lerpColorRgba(slide.colors[1], nextSlide.colors[1], blendT, 0.9));
+        mGrad.addColorStop(1, lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 1));
+        ctx.fillStyle = mGrad;
+        ctx.beginPath();
+        ctx.roundRect(innerX, ry + 34, Math.max(12, barW), 5, 3);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+  } else if (designId === "kinetic") {
+    // 4. KINETIC POSTER: Giant left-aligned stacked Swiss typography + inline capsule chips
+    const titleSize = Math.round(baseScale * (isCompactHeight ? 0.068 : 0.076));
+    const titleLineH = Math.round(titleSize * 1.24);
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const titleLines = wrapText(ctx, displayTitle, innerWidth);
+    const statLineSize = Math.round(baseScale * 0.042);
+    const subSize = Math.round(baseScale * 0.028);
+    const subLineH = Math.round(subSize * 1.42);
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const subLines = wrapText(ctx, slide.subtitle, innerWidth);
+
+    const chipH = Math.round(baseScale * 0.058);
+    const listRowH = Math.round(baseScale * 0.06);
+    const bodyH =
+      listItems.length > 0
+        ? listItems.length * listRowH
+        : stats.length > 0
+          ? chipH * Math.ceil(stats.length / 2) + 16
+          : 0;
+    const totalH =
+      titleLines.length * titleLineH +
+      20 +
+      statLineSize +
+      32 +
+      bodyH +
+      28 +
+      subLines.length * subLineH;
+    let ky = Math.round((height - totalH) / 2) + titleSize * 0.85;
+
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "#ffffff";
+    titleLines.forEach((l, i) => {
+      ctx.fillText(l, innerX, ky);
+      if (i < titleLines.length - 1) ky += titleLineH;
+    });
+
+    ky += 24 + statLineSize * 0.85;
+    ctx.font = `800 ${statLineSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 1);
+    ctx.fillText(displayStat, innerX, ky);
+    ctx.restore();
+
+    ky += 32;
+    if (listItems.length > 0) {
+      drawLeaderboard(ky, innerWidth, innerX);
+      ky += listItems.length * listRowH + 24;
+    } else if (stats.length > 0) {
+      const chipW = Math.round((innerWidth - 16) / 2);
+      stats.forEach((cell, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const cx = innerX + col * (chipW + 16);
+        const cy = ky + row * (chipH + 12);
+        const cP = isAnimated ? segmentProgress(p, 0.2 + idx * 0.04, 0.6 + idx * 0.03) : 1;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(255,255,255,0.1)";
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, chipW, chipH, 999);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.22)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.font = `800 ${Math.round(baseScale * 0.028)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(
+          isAnimated ? animateNumericText(cell.value, cP) : cell.value,
+          cx + 24,
+          cy + chipH * 0.62
+        );
+
+        ctx.textAlign = "right";
+        ctx.font = `600 ${Math.round(baseScale * 0.02)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.fillText(cell.label.toUpperCase(), cx + chipW - 24, cy + chipH * 0.6);
+        ctx.restore();
+      });
+      ky += Math.ceil(stats.length / 2) * (chipH + 12) + 20;
+    }
+
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "rgba(255,255,255,0.74)";
+    let sySub = ky + subSize * 0.8;
+    subLines.forEach((l, i) => {
+      ctx.fillText(l, innerX, sySub);
+      if (i < subLines.length - 1) sySub += subLineH;
+    });
+    ctx.restore();
+  } else {
+    // 5. HERO SPOTLIGHT (Default): Centered Kicker -> Hero Title -> Subtitle -> Unified Frosted Glass Dock
+    const isPortrait = height > width;
+    const dockMaxW = Math.min(innerWidth, Math.round(baseScale * 0.94));
+    const dockX = Math.round((width - dockMaxW) / 2);
+
+    const kickerSize = Math.round(baseScale * 0.025);
+    const kickerLineH = Math.round(kickerSize * 1.3);
+    ctx.font = `800 ${kickerSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const kickerLines = wrapText(ctx, displayStat.toUpperCase(), dockMaxW);
+
+    const titleSize = Math.round(baseScale * (isCompactHeight ? 0.064 : 0.072));
+    const titleLineH = Math.round(titleSize * 1.24);
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const titleLines = wrapText(ctx, displayTitle, dockMaxW);
+
+    const subSize = Math.round(baseScale * 0.028);
+    const subLineH = Math.round(subSize * 1.44);
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const subLines = wrapText(ctx, slide.subtitle, dockMaxW * 0.9);
+
+    const dockCols =
+      stats.length > 4 ? 3 : isPortrait && stats.length > 2 ? 2 : Math.max(1, stats.length);
+    const dockRows = stats.length > 0 ? Math.ceil(stats.length / dockCols) : 0;
+    const dockRowH = Math.round(baseScale * 0.112);
+    const dockPadY = Math.round(baseScale * 0.022);
+    const listRowH = Math.round(baseScale * 0.056);
+
+    const bodyH =
+      listItems.length > 0
+        ? listItems.length * listRowH + dockPadY * 2
+        : dockRows > 0
+          ? dockRows * dockRowH + dockPadY * 2
+          : 0;
+
+    const totalH =
+      kickerLines.length * kickerLineH +
+      20 +
+      titleLines.length * titleLineH +
+      18 +
+      subLines.length * subLineH +
+      (bodyH > 0 ? 38 + bodyH : 0);
+
+    let sy = Math.round((height - totalH) / 2) + kickerSize * 0.85;
+
+    // 1. Clean Luminous Kicker Text (no pill, no dot)
+    const kickerT = isAnimated ? easeOutCubic(segmentProgress(p, 0.02, 0.24)) : 1;
+    ctx.save();
+    ctx.globalAlpha = flyAlpha * kickerT;
+    ctx.textAlign = "center";
+    ctx.font = `700 ${kickerSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const kickerGrad = ctx.createLinearGradient(
+      centerX - dockMaxW * 0.3,
+      sy - kickerSize,
+      centerX + dockMaxW * 0.3,
+      sy
+    );
+    kickerGrad.addColorStop(0, "rgba(255,255,255,0.95)");
+    kickerGrad.addColorStop(1, lerpColorRgba(slide.colors[2], nextSlide.colors[2], blendT, 0.85));
+    ctx.fillStyle = kickerGrad;
+    kickerLines.forEach((l, i) => {
+      ctx.fillText(l, centerX, sy + (1 - kickerT) * 12);
+      if (i < kickerLines.length - 1) sy += kickerLineH;
+    });
+    ctx.restore();
+
+    // 2. Hero Display Title
+    sy += 24 + titleSize * 0.85;
+    const titleT = isAnimated ? easeOutCubic(segmentProgress(p, 0.06, 0.28)) : 1;
+    ctx.save();
+    ctx.globalAlpha = flyAlpha * titleT;
+    ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
+    ctx.shadowBlur = 24;
+    ctx.font = `900 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "#ffffff";
+    titleLines.forEach((l, i) => {
+      ctx.fillText(l, centerX, sy + (1 - titleT) * 16);
+      if (i < titleLines.length - 1) sy += titleLineH;
+    });
+    ctx.restore();
+
+    // 3. Soft Subtitle
+    sy += 20 + subSize * 0.85;
+    const subT = isAnimated ? easeOutCubic(segmentProgress(p, 0.12, 0.34)) : 1;
+    ctx.save();
+    ctx.globalAlpha = flyAlpha * subT;
+    ctx.textAlign = "center";
+    ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = "rgba(255,255,255,0.74)";
+    subLines.forEach((l, i) => {
+      ctx.fillText(l, centerX, sy + (1 - subT) * 12);
+      if (i < subLines.length - 1) sy += subLineH;
+    });
+    ctx.restore();
+
+    // 4. Unified Sleek Frosted Glass Dock
+    if (bodyH > 0) {
+      const dockY = sy + 38;
+      const dockEnter = isAnimated ? easeOutCubic(segmentProgress(p, 0.16, 0.4)) : 1;
+      const dockDrawY = dockY + (1 - dockEnter) * 18;
+
+      ctx.save();
+      ctx.globalAlpha = flyAlpha * dockEnter;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 14;
+      const dockGrad = ctx.createLinearGradient(dockX, dockDrawY, dockX, dockDrawY + bodyH);
+      dockGrad.addColorStop(0, "rgba(255,255,255,0.1)");
+      dockGrad.addColorStop(1, "rgba(255,255,255,0.03)");
+      ctx.fillStyle = dockGrad;
+      ctx.beginPath();
+      ctx.roundRect(dockX, dockDrawY, dockMaxW, bodyH, 26);
+      ctx.fill();
+      ctx.restore();
+
+      const dockBorder = ctx.createLinearGradient(dockX, dockDrawY, dockX, dockDrawY + bodyH);
+      dockBorder.addColorStop(0, "rgba(255,255,255,0.28)");
+      dockBorder.addColorStop(1, "rgba(255,255,255,0.08)");
+      ctx.strokeStyle = dockBorder;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(dockX, dockDrawY, dockMaxW, bodyH, 26);
+      ctx.stroke();
+
+      if (listItems.length > 0) {
+        const padList = Math.round(dockMaxW * 0.05);
+        drawLeaderboard(dockDrawY + dockPadY, dockMaxW - padList * 2, dockX + padList);
+      } else {
+        const colW = dockMaxW / dockCols;
+        const innerTop = dockDrawY + dockPadY;
+
+        // Subtle internal row divider if 2 rows
+        if (dockRows > 1) {
+          const midY = innerTop + dockRowH;
+          ctx.strokeStyle = "rgba(255,255,255,0.1)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(dockX + 24, midY);
+          ctx.lineTo(dockX + dockMaxW - 24, midY);
+          ctx.stroke();
+        }
+
+        stats.forEach((cell, idx) => {
+          const col = idx % dockCols;
+          const row = Math.floor(idx / dockCols);
+          const cx = dockX + col * colW + colW / 2;
+          const cy = innerTop + row * dockRowH;
+          const cEnter = isAnimated
+            ? easeOutCubic(segmentProgress(p, 0.2 + idx * 0.05, 0.44 + idx * 0.05))
+            : 1;
+          const cP = isAnimated ? segmentProgress(p, 0.22 + idx * 0.04, 0.62 + idx * 0.03) : 1;
+          const displayVal = isAnimated ? animateNumericText(cell.value, cP) : cell.value;
+
+          ctx.save();
+          ctx.globalAlpha = flyAlpha * dockEnter * cEnter;
+          ctx.textAlign = "center";
+
+          let vSize = Math.round(baseScale * (dockCols > 3 ? 0.038 : 0.044));
+          ctx.font = `800 ${vSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          while (ctx.measureText(displayVal).width > colW - 24 && vSize > 18) {
+            vSize -= 2;
+            ctx.font = `800 ${vSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          }
+          const lSize = Math.round(baseScale * 0.021);
+          const blockTop = cy + Math.round((dockRowH - (vSize + lSize + 12)) / 2);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(displayVal, cx, blockTop + vSize * 0.88);
+
+          ctx.fillStyle = "rgba(255,255,255,0.68)";
+          ctx.font = `700 ${lSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          ctx.fillText(cell.label.toUpperCase(), cx, blockTop + vSize + 12 + lSize * 0.78);
+
+          if (col > 0) {
+            const divX = dockX + col * colW;
+            const divGrad = ctx.createLinearGradient(divX, cy + 12, divX, cy + dockRowH - 12);
+            divGrad.addColorStop(0, "rgba(255,255,255,0)");
+            divGrad.addColorStop(0.5, "rgba(255,255,255,0.2)");
+            divGrad.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.strokeStyle = divGrad;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(divX, cy + 12);
+            ctx.lineTo(divX, cy + dockRowH - 12);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+      ctx.restore();
+    }
   }
 
   ctx.restore();
 
-  // Watermark footer
-  ctx.fillStyle = "rgba(255,255,255,0.65)";
-  ctx.font = `600 ${Math.round(width * 0.021)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillText("Insta Wrapped", pad, height - Math.round(height * 0.045));
+  // Consistent Footer Branding (matches ShareProfileCardModal)
+  ctx.fillStyle = "rgba(255,255,255,0.68)";
+  ctx.font = "600 24px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("by InstaWrapped", width / 2, height - 40);
+  ctx.textAlign = "left";
 }
 
 export async function downloadSingleSlidePng(
@@ -1673,14 +2871,15 @@ export async function downloadWrappedVideo(
   username: string,
   onProgress?: (pct: number) => void,
   withMusic = true,
-  trackId: MusicTrackId = "memories"
+  trackId: MusicTrackId = "memories",
+  designId: VideoDesignId = "editorial"
 ): Promise<void> {
   if (typeof MediaRecorder === "undefined") {
     throw new Error("Video recording is not supported in this browser.");
   }
 
   const canvas = document.createElement("canvas");
-  drawSlideToCanvas(canvas, slides, 0, ratio, 0);
+  drawSlideToCanvas(canvas, slides, 0, ratio, 0, designId);
 
   const msPerSlide = 3000;
   const totalMs = slides.length * msPerSlide;
@@ -1719,7 +2918,7 @@ export async function downloadWrappedVideo(
     const tick = () => {
       const elapsed = performance.now() - start;
       if (elapsed >= totalMs) {
-        drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1);
+        drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1, designId);
         onProgress?.(100);
         resolve();
         return;
@@ -1729,7 +2928,7 @@ export async function downloadWrappedVideo(
         Math.floor(elapsed / msPerSlide)
       );
       const slideProgress = (elapsed % msPerSlide) / msPerSlide;
-      drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress);
+      drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
       onProgress?.(Math.round((elapsed / totalMs) * 100));
       requestAnimationFrame(tick);
     };

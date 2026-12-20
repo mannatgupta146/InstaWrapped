@@ -315,3 +315,19 @@
   transform-origin: left center;
   animation: wrappedBarFill 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes wrapped3DCamEnter {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px) translateZ(-260px) rotateX(10deg) rotateY(-6deg) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1100px) translateZ(0px) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+}
+
+.wrapped-3d-enter {
+  transform-style: preserve-3d;
+  animation: wrapped3DCamEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
