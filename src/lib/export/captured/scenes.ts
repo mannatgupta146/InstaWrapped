@@ -224,8 +224,8 @@ function drawChapterHeader(
   s: number,
   alpha: number
 ): number {
-  const eyY = Math.round(height * 0.078);
-  const hY = Math.round(height * 0.138);
+  const eyY = Math.round(height * 0.075);
+  const hY = Math.round(eyY + Math.max(height * 0.058, s * 0.092));
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = "left";
@@ -280,37 +280,47 @@ export function drawCapturedScene(
   // =========================================================================
   if (sceneIndex === 0) {
     const expandT = enter(0.05, 0.55);
-    const iconFade = p > 0.45 ? Math.max(0, 1 - (p - 0.45) / 0.25) : 1;
-    const iconSize = s * (0.18 + expandT * 0.14);
+    const sceneFade = p > 0.86 ? Math.max(0, 1 - (p - 0.86) / 0.14) : 1;
+    const iconSize = isPortrait
+      ? s * (0.18 + expandT * 0.12)
+      : s * (0.15 + expandT * 0.09);
+    const iconCy = height * (isPortrait ? 0.34 : 0.31);
 
-    if (iconFade > 0) {
-      ctx.save();
-      ctx.globalAlpha = iconFade;
-      drawInstagramVectorGlyph(ctx, width * 0.5, height * 0.33, iconSize * 0.88, true);
-      ctx.restore();
-    }
-
-    const textReveal = enter(0.32, 0.72);
     ctx.save();
-    ctx.globalAlpha = textReveal;
+    ctx.globalAlpha = sceneFade;
+    drawInstagramVectorGlyph(ctx, width * 0.5, iconCy, iconSize * 0.88, true);
+
+    const textReveal = enter(0.28, 0.68);
+    ctx.globalAlpha = textReveal * sceneFade;
     ctx.textAlign = "center";
 
-    ctx.fillStyle = SUBTLE;
-    ctx.font = `600 ${Math.round(s * 0.024)}px ${SANS}`;
-    ctx.fillText(`${dateStr}  ·  ${timeStr}`, width * 0.5, height * 0.12);
-
-    const titleSz = Math.round(s * 0.105);
+    const titleSz = fitSize(
+      ctx,
+      "InstaWrapped",
+      contentW * 0.92,
+      Math.round(s * (isPortrait ? 0.102 : 0.088)),
+      Math.round(s * 0.055),
+      (sz) => `800 ${sz}px ${SANS}`
+    );
     ctx.fillStyle = WHITE;
     ctx.font = `800 ${titleSz}px ${SANS}`;
-    ctx.fillText("InstaWrapped", width * 0.5, height * 0.55);
+    ctx.fillText(
+      "InstaWrapped",
+      width * 0.5,
+      height * (isPortrait ? 0.56 : 0.595)
+    );
 
     ctx.fillStyle = MUTED;
     ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
-    ctx.fillText("Your year, unfolded.", width * 0.5, height * 0.62);
+    ctx.fillText(
+      "Your year, unfolded.",
+      width * 0.5,
+      height * (isPortrait ? 0.63 : 0.68)
+    );
 
     ctx.fillStyle = IG_PINK;
     ctx.font = `600 ${Math.round(s * 0.034)}px ${SANS}`;
-    ctx.fillText(userHandle, width * 0.5, height * 0.7);
+    ctx.fillText(userHandle, width * 0.5, height * (isPortrait ? 0.71 : 0.77));
     ctx.restore();
   }
 

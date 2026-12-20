@@ -31,7 +31,9 @@ import {
   getTotalVideoMs,
   preloadCapturedAssets,
   preloadCosmicAssets,
+  startCapturedAudioTrack,
   startWrappedSynthTrack,
+  type CapturedAudioHandle,
   type CardRatio,
   type MusicTrackId,
   type VideoDesignId,
@@ -87,6 +89,10 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [videoPct, setVideoPct] = useState<number>(0);
   const [withMusic, setWithMusic] = useState<boolean>(true);
+  const [withSfx, setWithSfx] = useState<boolean>(true);
+  const [musicVolume, setMusicVolume] = useState<number>(0.85);
+  const [sfxVolume, setSfxVolume] = useState<number>(0.75);
+  const [audioMenuOpen, setAudioMenuOpen] = useState<boolean>(false);
   const [trackId, setTrackId] = useState<MusicTrackId>("memories");
   const [trackMenuOpen, setTrackMenuOpen] = useState<boolean>(false);
   const [designId, setDesignId] = useState<VideoDesignId>("editorial");
@@ -100,10 +106,12 @@ export function StoryDeck({ data }: StoryDeckProps) {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<{ stop: () => void } | null>(null);
+  const capturedAudioRef = useRef<CapturedAudioHandle | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const trackMenuRef = useRef<HTMLDivElement | null>(null);
   const designMenuRef = useRef<HTMLDivElement | null>(null);
+  const audioMenuRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollTopRef = useRef<number | null>(null);
   const savedScrollYRef = useRef<number | null>(null);
   const elapsedRef = useRef<number>(0);
@@ -122,10 +130,10 @@ export function StoryDeck({ data }: StoryDeckProps) {
       : getTotalVideoMs(slides.length);
   const isCosmicLocked = designId === "editorial";
   const effectiveTrackId: MusicTrackId = "memories";
-  const effectiveWithMusic = isCosmicLocked ? withMusic : false;
+  const effectiveWithMusic = withMusic;
 
   useEffect(() => {
-    if (!trackMenuOpen && !designMenuOpen) return;
+    if (!trackMenuOpen && !designMenuOpen && !audioMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (
         trackMenuRef.current &&
@@ -139,10 +147,16 @@ export function StoryDeck({ data }: StoryDeckProps) {
       ) {
         setDesignMenuOpen(false);
       }
+      if (
+        audioMenuRef.current &&
+        !audioMenuRef.current.contains(e.target as Node)
+      ) {
+        setAudioMenuOpen(false);
+      }
     };
     window.addEventListener("mousedown", handleOutside);
     return () => window.removeEventListener("mousedown", handleOutside);
-  }, [trackMenuOpen, designMenuOpen]);
+  }, [trackMenuOpen, designMenuOpen, audioMenuOpen]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -218,25 +232,54 @@ export function StoryDeck({ data }: StoryDeckProps) {
     setIsPlaying(false);
     audioRef.current?.stop();
     audioRef.current = null;
+    capturedAudioRef.current?.stop();
+    capturedAudioRef.current = null;
   };
 
-  // Hot-swap tune or mute state without pausing playback
+  // Start/stop synchronized audio when playing or switching design
   useEffect(() => {
     audioRef.current?.stop();
     audioRef.current = null;
-    if (!isPlaying || !effectiveWithMusic) return;
+    capturedAudioRef.current?.stop();
+    capturedAudioRef.current = null;
 
-    const remainingMs = Math.max(1000, totalMs - elapsedRef.current);
-    audioRef.current = startWrappedSynthTrack(remainingMs, {
-      connectSpeakers: true,
-      trackId: effectiveTrackId,
-    });
+    if (!isPlaying) return;
+
+    if (designId === "captured") {
+      capturedAudioRef.current = startCapturedAudioTrack({
+        connectSpeakers: true,
+        startOffsetMs: elapsedRef.current,
+        withMusic,
+        musicVolume,
+        withSfx,
+        sfxVolume,
+      });
+    } else if (effectiveWithMusic) {
+      const remainingMs = Math.max(1000, totalMs - elapsedRef.current);
+      audioRef.current = startWrappedSynthTrack(remainingMs, {
+        connectSpeakers: true,
+        trackId: effectiveTrackId,
+      });
+    }
 
     return () => {
       audioRef.current?.stop();
       audioRef.current = null;
+      capturedAudioRef.current?.stop();
+      capturedAudioRef.current = null;
     };
-  }, [isPlaying, effectiveWithMusic, effectiveTrackId, totalMs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying, designId, totalMs, isCosmicLocked ? effectiveWithMusic : true, effectiveTrackId]);
+
+  // Live-update Journey music/SFX toggles & volume sliders without restarting playback
+  useEffect(() => {
+    const handle = capturedAudioRef.current;
+    if (!handle) return;
+    handle.setMusicEnabled(withMusic);
+    handle.setMusicVolume(musicVolume);
+    handle.setSfxEnabled(withSfx);
+    handle.setSfxVolume(sfxVolume);
+  }, [withMusic, musicVolume, withSfx, sfxVolume]);
 
   // Draw current frame whenever paused, scrubbed, or ratio/data changes
   useEffect(() => {
@@ -324,6 +367,17 @@ export function StoryDeck({ data }: StoryDeckProps) {
     const nextMs = Number(e.target.value);
     elapsedRef.current = nextMs;
     setElapsedMs(nextMs);
+    if (isPlaying && designId === "captured") {
+      capturedAudioRef.current?.stop();
+      capturedAudioRef.current = startCapturedAudioTrack({
+        connectSpeakers: true,
+        startOffsetMs: nextMs,
+        withMusic,
+        musicVolume,
+        withSfx,
+        sfxVolume,
+      });
+    }
   };
 
   const handleDownloadVideo = async () => {
@@ -338,7 +392,8 @@ export function StoryDeck({ data }: StoryDeckProps) {
         setVideoPct,
         effectiveWithMusic,
         effectiveTrackId,
-        designId
+        designId,
+        { withSfx, musicVolume, sfxVolume }
       );
     } finally {
       setIsExporting(false);
@@ -423,17 +478,90 @@ export function StoryDeck({ data }: StoryDeckProps) {
               )}
             </Button>
           ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled
-              className="w-26 justify-center whitespace-nowrap opacity-70"
-              title="No sound on Journey yet"
-            >
-              <VolumeX className="h-3.5 w-3.5" />
-              No Sound
-            </Button>
+            <div className="relative" ref={audioMenuRef}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="w-26 justify-center whitespace-nowrap"
+                onClick={() => setAudioMenuOpen((prev) => !prev)}
+                title="Customize Journey music and sound effects"
+              >
+                {withMusic || withSfx ? (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5" />
+                    Audio
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="h-3.5 w-3.5" />
+                    Muted
+                  </>
+                )}
+              </Button>
+
+              {audioMenuOpen && (
+                <div className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-3 shadow-xl space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#262626] dark:text-[#e0e0e0]">
+                        Background Music
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setWithMusic((v) => !v)}
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          withMusic
+                            ? "bg-[#e1306c]/15 text-[#e1306c]"
+                            : "bg-[#efefef] dark:bg-[#262626] text-[#737373]"
+                        }`}
+                      >
+                        {withMusic ? "On" : "Off"}
+                      </button>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(musicVolume * 100)}
+                      disabled={!withMusic}
+                      onChange={(e) => setMusicVolume(Number(e.target.value) / 100)}
+                      className="w-full accent-[#e1306c] cursor-pointer disabled:opacity-40"
+                    />
+                  </div>
+
+                  <div className="h-px bg-[#efefef] dark:bg-[#262626]" />
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#262626] dark:text-[#e0e0e0]">
+                        Sound Effects
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setWithSfx((v) => !v)}
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          withSfx
+                            ? "bg-[#e1306c]/15 text-[#e1306c]"
+                            : "bg-[#efefef] dark:bg-[#262626] text-[#737373]"
+                        }`}
+                      >
+                        {withSfx ? "On" : "Off"}
+                      </button>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(sfxVolume * 100)}
+                      disabled={!withSfx}
+                      onChange={(e) => setSfxVolume(Number(e.target.value) / 100)}
+                      className="w-full accent-[#e1306c] cursor-pointer disabled:opacity-40"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           )}
           <Button
             type="button"

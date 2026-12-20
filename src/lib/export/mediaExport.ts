@@ -10,6 +10,11 @@ import { drawCelestialStory } from "./cosmic/celestial";
 import { drawInterstellarChapterLayout } from "./cosmic/chapterLayout";
 import { preloadCosmicAssets } from "./cosmic/assets";
 import { preloadCapturedAssets } from "./captured/assets";
+import {
+  startCapturedAudioTrack,
+  type CapturedAudioHandle,
+  type CapturedAudioOptions,
+} from "./captured/audio";
 import { CAPTURED_TOTAL_MS, getCapturedAtMs } from "./captured/timeline";
 import { drawCapturedScene } from "./captured/scenes";
 
@@ -20,6 +25,9 @@ export {
   getTotalVideoMs,
   preloadCapturedAssets,
   preloadCosmicAssets,
+  startCapturedAudioTrack,
+  type CapturedAudioHandle,
+  type CapturedAudioOptions,
 };
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
@@ -2989,7 +2997,12 @@ export async function downloadWrappedVideo(
   onProgress?: (pct: number) => void,
   withMusic = true,
   trackId: MusicTrackId = "memories",
-  designId: VideoDesignId = "editorial"
+  designId: VideoDesignId = "editorial",
+  audioOptions?: {
+    withSfx?: boolean;
+    musicVolume?: number;
+    sfxVolume?: number;
+  }
 ): Promise<void> {
   if (typeof MediaRecorder === "undefined") {
     throw new Error("Video recording is not supported in this browser.");
@@ -3010,7 +3023,21 @@ export async function downloadWrappedVideo(
       : getTotalVideoMs(slides.length);
 
   const videoStream = canvas.captureStream(60);
-  const audio = withMusic ? startWrappedSynthTrack(totalMs, { trackId }) : null;
+  const withSfx = audioOptions?.withSfx ?? true;
+  const audio =
+    designId === "captured"
+      ? withMusic || withSfx
+        ? startCapturedAudioTrack({
+            startOffsetMs: 0,
+            withMusic,
+            musicVolume: audioOptions?.musicVolume ?? 0.85,
+            withSfx,
+            sfxVolume: audioOptions?.sfxVolume ?? 0.75,
+          })
+        : null
+      : withMusic
+        ? startWrappedSynthTrack(totalMs, { trackId })
+        : null;
   const combinedStream = new MediaStream([
     ...videoStream.getVideoTracks(),
     ...(audio ? audio.stream.getAudioTracks() : []),
