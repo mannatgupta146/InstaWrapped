@@ -112,6 +112,8 @@ export function StoryDeck({ data }: StoryDeckProps) {
     [effectiveData, hideNames]
   );
   const totalMs = getTotalVideoMs(slides.length);
+  const isCosmicLocked = designId === "editorial";
+  const effectiveTrackId: MusicTrackId = isCosmicLocked ? "memories" : trackId;
 
   useEffect(() => {
     if (!trackMenuOpen && !designMenuOpen) return;
@@ -201,14 +203,14 @@ export function StoryDeck({ data }: StoryDeckProps) {
     const remainingMs = Math.max(1000, totalMs - elapsedRef.current);
     audioRef.current = startWrappedSynthTrack(remainingMs, {
       connectSpeakers: true,
-      trackId,
+      trackId: effectiveTrackId,
     });
 
     return () => {
       audioRef.current?.stop();
       audioRef.current = null;
     };
-  }, [isPlaying, withMusic, trackId, totalMs]);
+  }, [isPlaying, withMusic, effectiveTrackId, totalMs]);
 
   // Draw current frame whenever paused, scrubbed, or ratio/data changes
   useEffect(() => {
@@ -296,7 +298,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
         effectiveData.username,
         setVideoPct,
         withMusic,
-        trackId,
+        effectiveTrackId,
         designId
       );
     } finally {
@@ -362,20 +364,34 @@ export function StoryDeck({ data }: StoryDeckProps) {
           <div className="relative" ref={trackMenuRef}>
             <button
               type="button"
-              onClick={() => setTrackMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#e0e0e0] hover:bg-[#efefef] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
+              disabled={isCosmicLocked}
+              onClick={() => {
+                if (!isCosmicLocked) setTrackMenuOpen((prev) => !prev);
+              }}
+              title={
+                isCosmicLocked
+                  ? "Warm Memories is permanently paired with this Cosmic video"
+                  : "Select soundtrack"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#e0e0e0] transition-colors whitespace-nowrap ${
+                isCosmicLocked
+                  ? "opacity-80 cursor-default"
+                  : "hover:bg-[#efefef] dark:hover:bg-[#222222] cursor-pointer"
+              }`}
             >
               <Music className="h-3.5 w-3.5 text-[#737373] dark:text-[#a8a8a8]" />
               <span>
-                {MUSIC_TRACKS.find((t) => t.id === trackId)?.label ?? "Tune"}
+                {MUSIC_TRACKS.find((t) => t.id === effectiveTrackId)?.label ?? "Warm Memories"}
               </span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 text-[#737373] transition-transform ${trackMenuOpen ? "rotate-180" : ""
-                  }`}
-              />
+              {!isCosmicLocked && (
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-[#737373] transition-transform ${trackMenuOpen ? "rotate-180" : ""
+                    }`}
+                />
+              )}
             </button>
 
-            {trackMenuOpen && (
+            {trackMenuOpen && !isCosmicLocked && (
               <div className="absolute right-0 z-30 mt-1.5 w-44 overflow-hidden rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-1 shadow-xl">
                 {MUSIC_TRACKS.map((t) => (
                   <button

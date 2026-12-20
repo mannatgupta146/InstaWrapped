@@ -980,12 +980,14 @@ export function drawInterstellarChapterLayout(
     }
   }
 
-  // Persistent subtle watermark footer
+  // Persistent bottom-center branding footer
   ctx.save();
-  ctx.globalAlpha = 0.45;
-  ctx.fillStyle = TEXT_SUBTLE;
-  ctx.font = `500 ${Math.round(Math.max(12, baseScale * 0.014))}px ${SANS_FONT}`;
+  ctx.globalAlpha = 0.86;
+  ctx.fillStyle = "rgba(244, 244, 245, 0.88)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+  ctx.shadowBlur = 8;
+  ctx.font = `600 ${Math.round(Math.max(16, baseScale * 0.017))}px ${SANS_FONT}`;
   ctx.textAlign = "center";
-  ctx.fillText("by InstaWrapped", width / 2, height - Math.round(height * 0.03));
+  ctx.fillText("by InstaWrapped", width / 2, height - Math.round(height * 0.032));
   ctx.restore();
 }
