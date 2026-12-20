@@ -95,6 +95,8 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [hideNames, setHideNames] = useState<boolean>(false);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
+  const [isSwitching, setIsSwitching] = useState<boolean>(false);
+  const didMountSwitchRef = useRef<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<{ stop: () => void } | null>(null);
@@ -119,7 +121,8 @@ export function StoryDeck({ data }: StoryDeckProps) {
       ? CAPTURED_TOTAL_MS
       : getTotalVideoMs(slides.length);
   const isCosmicLocked = designId === "editorial";
-  const effectiveTrackId: MusicTrackId = isCosmicLocked ? "memories" : trackId;
+  const effectiveTrackId: MusicTrackId = "memories";
+  const effectiveWithMusic = isCosmicLocked ? withMusic : false;
 
   useEffect(() => {
     if (!trackMenuOpen && !designMenuOpen) return;
@@ -194,6 +197,23 @@ export function StoryDeck({ data }: StoryDeckProps) {
     }
   }, [ratio]);
 
+  useEffect(() => {
+    if (!didMountSwitchRef.current) {
+      didMountSwitchRef.current = true;
+      return;
+    }
+    setIsSwitching(true);
+    const timer = window.setTimeout(() => {
+      setIsSwitching(false);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [designId, ratio]);
+
+  useEffect(() => {
+    elapsedRef.current = 0;
+    setElapsedMs(0);
+  }, [designId]);
+
   const stopPlayback = () => {
     setIsPlaying(false);
     audioRef.current?.stop();
@@ -204,7 +224,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
   useEffect(() => {
     audioRef.current?.stop();
     audioRef.current = null;
-    if (!isPlaying || !withMusic) return;
+    if (!isPlaying || !effectiveWithMusic) return;
 
     const remainingMs = Math.max(1000, totalMs - elapsedRef.current);
     audioRef.current = startWrappedSynthTrack(remainingMs, {
@@ -216,7 +236,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
       audioRef.current?.stop();
       audioRef.current = null;
     };
-  }, [isPlaying, withMusic, effectiveTrackId, totalMs]);
+  }, [isPlaying, effectiveWithMusic, effectiveTrackId, totalMs]);
 
   // Draw current frame whenever paused, scrubbed, or ratio/data changes
   useEffect(() => {
@@ -316,7 +336,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
         ratio,
         effectiveData.username,
         setVideoPct,
-        withMusic,
+        effectiveWithMusic,
         effectiveTrackId,
         designId
       );
@@ -341,14 +361,16 @@ export function StoryDeck({ data }: StoryDeckProps) {
             <button
               type="button"
               onClick={() => setDesignMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#e0e0e0] hover:bg-[#efefef] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex w-44 items-center justify-between gap-1.5 rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#e0e0e0] hover:bg-[#efefef] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Layout className="h-3.5 w-3.5 text-[#737373] dark:text-[#a8a8a8]" />
-              <span>
-                {VIDEO_DESIGNS.find((d) => d.id === designId)?.label ?? "Design"}
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Layout className="h-3.5 w-3.5 shrink-0 text-[#737373] dark:text-[#a8a8a8]" />
+                <span className="truncate">
+                  {VIDEO_DESIGNS.find((d) => d.id === designId)?.label ?? "Design"}
+                </span>
               </span>
               <ChevronDown
-                className={`h-3.5 w-3.5 text-[#737373] transition-transform ${
+                className={`h-3.5 w-3.5 shrink-0 text-[#737373] transition-transform ${
                   designMenuOpen ? "rotate-180" : ""
                 }`}
               />
@@ -380,80 +402,39 @@ export function StoryDeck({ data }: StoryDeckProps) {
             )}
           </div>
 
-          <div className="relative" ref={trackMenuRef}>
-            <button
+          {isCosmicLocked ? (
+            <Button
               type="button"
-              disabled={isCosmicLocked}
-              onClick={() => {
-                if (!isCosmicLocked) setTrackMenuOpen((prev) => !prev);
-              }}
-              title={
-                isCosmicLocked
-                  ? "Warm Memories is permanently paired with this Cosmic video"
-                  : "Select soundtrack"
-              }
-              className={`inline-flex items-center gap-1.5 rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#e0e0e0] transition-colors whitespace-nowrap ${
-                isCosmicLocked
-                  ? "opacity-80 cursor-default"
-                  : "hover:bg-[#efefef] dark:hover:bg-[#222222] cursor-pointer"
-              }`}
+              variant="secondary"
+              size="sm"
+              className="w-26 justify-center whitespace-nowrap"
+              onClick={() => setWithMusic((v) => !v)}
             >
-              <Music className="h-3.5 w-3.5 text-[#737373] dark:text-[#a8a8a8]" />
-              <span>
-                {MUSIC_TRACKS.find((t) => t.id === effectiveTrackId)?.label ?? "Warm Memories"}
-              </span>
-              {!isCosmicLocked && (
-                <ChevronDown
-                  className={`h-3.5 w-3.5 text-[#737373] transition-transform ${trackMenuOpen ? "rotate-180" : ""
-                    }`}
-                />
+              {withMusic ? (
+                <>
+                  <Volume2 className="h-3.5 w-3.5" />
+                  Music
+                </>
+              ) : (
+                <>
+                  <VolumeX className="h-3.5 w-3.5" />
+                  Muted
+                </>
               )}
-            </button>
-
-            {trackMenuOpen && !isCosmicLocked && (
-              <div className="absolute right-0 z-30 mt-1.5 w-44 overflow-hidden rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-1 shadow-xl">
-                {MUSIC_TRACKS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setTrackId(t.id);
-                      setTrackMenuOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${trackId === t.id
-                        ? "bg-[#efefef] dark:bg-[#262626] font-semibold text-[#262626] dark:text-[#e0e0e0]"
-                        : "text-[#525252] dark:text-[#a8a8a8] hover:bg-[#fafafa] dark:hover:bg-[#222222]"
-                      }`}
-                  >
-                    <span>{t.label}</span>
-                    {trackId === t.id && (
-                      <Check className="h-3.5 w-3.5 text-[#0095f6]" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="w-22 justify-center whitespace-nowrap"
-            onClick={() => setWithMusic((v) => !v)}
-          >
-            {withMusic ? (
-              <>
-                <Volume2 className="h-3.5 w-3.5" />
-                Music
-              </>
-            ) : (
-              <>
-                <VolumeX className="h-3.5 w-3.5" />
-                Muted
-              </>
-            )}
-          </Button>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled
+              className="w-26 justify-center whitespace-nowrap opacity-70"
+              title="No sound on Journey yet"
+            >
+              <VolumeX className="h-3.5 w-3.5" />
+              No Sound
+            </Button>
+          )}
           <Button
             type="button"
             variant={hideNames ? "primary" : "secondary"}
@@ -518,13 +499,13 @@ export function StoryDeck({ data }: StoryDeckProps) {
         )}
 
         <div
-          className={`relative overflow-hidden rounded-3xl bg-black shadow-2xl ${isFullscreen ? activeRatio.fullscreenClass : activeRatio.frameClass
+          className={`relative overflow-hidden rounded-3xl bg-black shadow-2xl transition-[max-width,aspect-ratio,height,opacity,transform] duration-300 ease-out ${isFullscreen ? activeRatio.fullscreenClass : activeRatio.frameClass
             } flex items-center justify-center select-none group`}
         >
           <canvas
             ref={canvasRef}
             onClick={togglePlay}
-            className="h-full w-full object-contain cursor-pointer"
+            className={`h-full w-full object-contain cursor-pointer transition-all duration-250 ease-out ${isSwitching ? "opacity-0 scale-[0.985]" : "opacity-100 scale-100"}`}
           />
 
           {/* Centered Play Button Overlay when paused */}

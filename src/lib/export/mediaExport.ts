@@ -24,21 +24,11 @@ export {
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
-export type VideoDesignId =
-  | "spotlight"
-  | "editorial"
-  | "captured"
-  | "bento"
-  | "timeline"
-  | "kinetic";
+export type VideoDesignId = "editorial" | "captured";
 
 export const VIDEO_DESIGNS: Array<{ id: VideoDesignId; label: string }> = [
-  { id: "editorial", label: "Editorial Classic" },
-  { id: "captured", label: "Captured · Journey" },
-  { id: "spotlight", label: "Hero Spotlight" },
-  { id: "bento", label: "Bento Showcase" },
-  { id: "timeline", label: "HUD Telemetry" },
-  { id: "kinetic", label: "Kinetic Poster" },
+  { id: "editorial", label: "Universe · Cosmic" },
+  { id: "captured", label: "Journey · Unfolded" },
 ];
 
 export interface StatCell {
@@ -1578,7 +1568,7 @@ export function drawSlideToCanvas(
         });
       }
     }
-  } else if (designId === "bento") {
+  } else if ((designId as string) === "bento") {
     // 2. BENTO SHOWCASE: Top Hero Banner + Bottom Asymmetric Bento Cards
     const titleSize = Math.round(baseScale * 0.052);
     const titleLineH = Math.round(titleSize * 1.24);
@@ -1705,7 +1695,7 @@ export function drawSlideToCanvas(
         ctx.restore();
       });
     }
-  } else if (designId === "timeline") {
+  } else if ((designId as string) === "timeline") {
     // 3. HUD TELEMETRY: Cockpit bracket frame + horizontal meter bars
     const titleSize = Math.round(baseScale * 0.054);
     const titleLineH = Math.round(titleSize * 1.24);
@@ -1810,7 +1800,7 @@ export function drawSlideToCanvas(
         ctx.restore();
       });
     }
-  } else if (designId === "kinetic") {
+  } else if ((designId as string) === "kinetic") {
     // 4. KINETIC POSTER: Giant left-aligned stacked Swiss typography + inline capsule chips
     const titleSize = Math.round(baseScale * (isCompactHeight ? 0.068 : 0.076));
     const titleLineH = Math.round(titleSize * 1.24);
@@ -2171,23 +2161,10 @@ export async function downloadAllSlidesZip(
   triggerDownload(zipBlob, `${username}-wrapped-images.zip`);
 }
 
-export type MusicTrackId =
-  | "memories"
-  | "midnight"
-  | "upbeat"
-  | "golden"
-  | "retro"
-  | "tropical"
-  | "piano";
+export type MusicTrackId = "memories";
 
 export const MUSIC_TRACKS: Array<{ id: MusicTrackId; label: string }> = [
   { id: "memories", label: "Warm Memories" },
-  { id: "midnight", label: "Midnight Lo-Fi" },
-  { id: "upbeat", label: "Upbeat Pop" },
-  { id: "golden", label: "Golden Hour" },
-  { id: "retro", label: "Retro Synthwave" },
-  { id: "tropical", label: "Summer Breeze" },
-  { id: "piano", label: "Soft Piano" },
 ];
 
 interface SynthBar {
@@ -2976,12 +2953,6 @@ export function startWrappedSynthTrack(
 
   const filterFreqByTrack: Record<MusicTrackId, number> = {
     memories: 1900,
-    midnight: 1400,
-    upbeat: 6800,
-    golden: 2800,
-    retro: 4200,
-    tropical: 5600,
-    piano: 2200,
   };
 
   const masterFilter = ctx.createBiquadFilter();
@@ -3000,22 +2971,8 @@ export function startWrappedSynthTrack(
   }
 
   const totalSec = totalMs / 1000;
-
-  if (trackId === "midnight") {
-    scheduleMidnightLofiTrack(ctx, masterFilter, totalSec);
-  } else if (trackId === "upbeat") {
-    scheduleUpbeatPopTrack(ctx, masterFilter, totalSec);
-  } else if (trackId === "golden") {
-    scheduleGoldenWaltzTrack(ctx, masterFilter, totalSec);
-  } else if (trackId === "retro") {
-    scheduleRetroSynthwaveTrack(ctx, masterFilter, totalSec);
-  } else if (trackId === "tropical") {
-    scheduleTropicalBreezeTrack(ctx, masterFilter, totalSec);
-  } else if (trackId === "piano") {
-    scheduleSoftPianoTrack(ctx, masterFilter, totalSec);
-  } else {
-    scheduleMemoriesTrack(ctx, masterFilter, totalSec);
-  }
+  void trackId;
+  scheduleMemoriesTrack(ctx, masterFilter, totalSec);
 
   return {
     stream: dest.stream,
