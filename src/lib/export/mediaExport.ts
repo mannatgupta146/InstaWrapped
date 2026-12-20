@@ -17,26 +17,39 @@ import {
 } from "./captured/audio";
 import { CAPTURED_TOTAL_MS, getCapturedAtMs } from "./captured/timeline";
 import { drawCapturedScene } from "./captured/scenes";
+import {
+  startMercuryAudioTrack,
+  type MercuryAudioHandle,
+  type MercuryAudioOptions,
+} from "./mercury/audio";
+import { drawMercuryScene } from "./mercury/layouts";
+import { MERCURY_TOTAL_MS, getMercuryAtMs } from "./mercury/timeline";
 
 export {
   CAPTURED_TOTAL_MS,
+  MERCURY_TOTAL_MS,
   getCapturedAtMs,
   getChapterAtMs,
+  getMercuryAtMs,
   getTotalVideoMs,
   preloadCapturedAssets,
   preloadCosmicAssets,
   startCapturedAudioTrack,
+  startMercuryAudioTrack,
   type CapturedAudioHandle,
   type CapturedAudioOptions,
+  type MercuryAudioHandle,
+  type MercuryAudioOptions,
 };
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
-export type VideoDesignId = "editorial" | "captured";
+export type VideoDesignId = "editorial" | "captured" | "mercury";
 
 export const VIDEO_DESIGNS: Array<{ id: VideoDesignId; label: string }> = [
   { id: "editorial", label: "Universe · Cosmic" },
   { id: "captured", label: "Journey · Unfolded" },
+  { id: "mercury", label: "Mercury · Liquid" },
 ];
 
 export interface StatCell {
@@ -973,6 +986,12 @@ export function drawSlideToCanvas(
   // "Captured — Your Instagram Journey" theme
   if ((designId as VideoDesignId) === "captured") {
     drawCapturedScene(ctx, slides, slideIndex, p, width, height, isAnimated);
+    return;
+  }
+
+  // "Mercury — Liquid Motion" Three.js liquid-chrome theme
+  if ((designId as VideoDesignId) === "mercury") {
+    drawMercuryScene(ctx, slides, slideIndex, p, width, height, isAnimated);
     return;
   }
 
@@ -3010,7 +3029,7 @@ export async function downloadWrappedVideo(
 
   if (designId === "captured") {
     await preloadCapturedAssets();
-  } else {
+  } else if (designId === "editorial") {
     await preloadCosmicAssets();
   }
 
@@ -3020,7 +3039,9 @@ export async function downloadWrappedVideo(
   const totalMs =
     designId === "captured"
       ? CAPTURED_TOTAL_MS
-      : getTotalVideoMs(slides.length);
+      : designId === "mercury"
+        ? MERCURY_TOTAL_MS
+        : getTotalVideoMs(slides.length);
 
   const videoStream = canvas.captureStream(60);
   const withSfx = audioOptions?.withSfx ?? true;
@@ -3035,9 +3056,19 @@ export async function downloadWrappedVideo(
             sfxVolume: audioOptions?.sfxVolume ?? 0.75,
           })
         : null
-      : withMusic
-        ? startWrappedSynthTrack(totalMs, { trackId })
-        : null;
+      : designId === "mercury"
+        ? withMusic || withSfx
+          ? startMercuryAudioTrack({
+              startOffsetMs: 0,
+              withMusic,
+              musicVolume: audioOptions?.musicVolume ?? 0.85,
+              withSfx,
+              sfxVolume: audioOptions?.sfxVolume ?? 0.75,
+            })
+          : null
+        : withMusic
+          ? startWrappedSynthTrack(totalMs, { trackId })
+          : null;
   const combinedStream = new MediaStream([
     ...videoStream.getVideoTracks(),
     ...(audio ? audio.stream.getAudioTracks() : []),
@@ -3070,7 +3101,7 @@ export async function downloadWrappedVideo(
     const tick = () => {
       const elapsed = performance.now() - start;
       if (elapsed >= totalMs) {
-        if (designId === "captured") {
+        if (designId === "captured" || designId === "mercury") {
           drawSlideToCanvas(canvas, slides, 8, ratio, 1, designId);
         } else {
           drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1, designId);
@@ -3081,6 +3112,9 @@ export async function downloadWrappedVideo(
       }
       if (designId === "captured") {
         const { sceneIndex, sceneProgress } = getCapturedAtMs(elapsed);
+        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+      } else if (designId === "mercury") {
+        const { sceneIndex, sceneProgress } = getMercuryAtMs(elapsed);
         drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
       } else {
         const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(

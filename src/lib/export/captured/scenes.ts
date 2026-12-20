@@ -296,16 +296,16 @@ export function drawCapturedScene(
 
     const titleSz = fitSize(
       ctx,
-      "InstaWrapped",
+      "Instagram Wrapped",
       contentW * 0.92,
-      Math.round(s * (isPortrait ? 0.102 : 0.088)),
-      Math.round(s * 0.055),
+      Math.round(s * (isPortrait ? 0.088 : 0.078)),
+      Math.round(s * 0.046),
       (sz) => `800 ${sz}px ${SANS}`
     );
     ctx.fillStyle = WHITE;
     ctx.font = `800 ${titleSz}px ${SANS}`;
     ctx.fillText(
-      "InstaWrapped",
+      "Instagram Wrapped",
       width * 0.5,
       height * (isPortrait ? 0.56 : 0.595)
     );
@@ -1108,10 +1108,30 @@ export function drawCapturedScene(
 
   // Persistent subtle bottom-center branding
   ctx.save();
-  ctx.globalAlpha = 0.72;
-  ctx.fillStyle = WHITE;
-  ctx.font = `600 ${Math.round(Math.max(15, s * 0.016))}px ${SANS}`;
-  ctx.textAlign = "center";
-  ctx.fillText("by InstaWrapped", width * 0.5, height - Math.round(height * 0.032));
+  ctx.globalAlpha = 0.85;
+  const wmSize = Math.round(Math.max(15, s * 0.016));
+  const wmY = height - Math.round(height * 0.032);
+  ctx.font = `500 ${wmSize}px ${SANS}`;
+  const byW = ctx.measureText("by ").width;
+  ctx.font = `italic 700 ${wmSize}px ${SANS}`;
+  const brandW = ctx.measureText("InstaWrapped").width;
+  const totalWmW = byW + brandW;
+  const wmStartX = width * 0.5 - totalWmW * 0.5;
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = MUTED;
+  ctx.font = `500 ${wmSize}px ${SANS}`;
+  ctx.fillText("by ", wmStartX, wmY);
+
+  const brandX = wmStartX + byW;
+  const wmGrad = ctx.createLinearGradient(brandX, 0, brandX + brandW, 0);
+  wmGrad.addColorStop(0, "#ffffff");
+  wmGrad.addColorStop(0.35, "#ffffff");
+  wmGrad.addColorStop(0.58, "#f5d0b5");
+  wmGrad.addColorStop(0.8, "#ee5d7c");
+  wmGrad.addColorStop(1, "#ec38bc");
+  ctx.fillStyle = wmGrad;
+  ctx.font = `italic 700 ${wmSize}px ${SANS}`;
+  ctx.fillText("InstaWrapped", brandX, wmY);
   ctx.restore();
 }
