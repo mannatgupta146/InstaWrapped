@@ -13,8 +13,10 @@ const SANS_FONT =
 const GOLD_HERO = "#f5d7b0";
 const GOLD_ACCENT = "#dfa970";
 const TEXT_WHITE = "#f5f5f4";
-const TEXT_MUTED = "rgba(228, 228, 231, 0.72)";
-const TEXT_SUBTLE = "rgba(212, 212, 216, 0.56)";
+const TEXT_BODY = "rgba(244, 244, 245, 0.86)";
+const TEXT_MUTED = "rgba(228, 228, 231, 0.74)";
+const TEXT_SUBTLE = "rgba(212, 212, 216, 0.62)";
+const HAIRLINE = "rgba(255, 255, 255, 0.14)";
 
 function splitLeadNumber(text: string): { lead: string; rest: string } {
   const m = text.match(/^([\d,.]+[KMB]?)\s+(.+)$/i);
@@ -39,9 +41,115 @@ function fitFontSize(
   return Math.max(minSize, sz);
 }
 
+function drawStatGrid(
+  ctx: CanvasRenderingContext2D,
+  cells: { value: string; label: string }[],
+  x: number,
+  y: number,
+  totalWidth: number,
+  cols: number,
+  rowGap: number,
+  valSize: number,
+  lblSize: number,
+  valColor: string,
+  enterFn: (start: number, end: number) => number,
+  globalExit: number,
+  isAnimated: boolean,
+  align: CanvasTextAlign = "left"
+): void {
+  const colW = totalWidth / cols;
+  cells.forEach((cell, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const cx =
+      align === "center"
+        ? x + col * colW + colW * 0.5
+        : x + col * colW;
+    const cy = y + row * rowGap;
+    const reveal = enterFn(0.24 + idx * 0.05, 0.52 + idx * 0.05);
+    const valText = isAnimated ? animateNumericText(cell.value, reveal) : cell.value;
+
+    const fittedValSz = fitFontSize(
+      ctx,
+      valText,
+      colW * 0.9,
+      valSize,
+      Math.round(valSize * 0.62),
+      (s) => `600 ${s}px ${SANS_FONT}`
+    );
+
+    ctx.save();
+    ctx.globalAlpha = enterFn(0.22 + idx * 0.05, 0.42 + idx * 0.05) * globalExit;
+    ctx.textAlign = align;
+    ctx.fillStyle = valColor;
+    ctx.font = `600 ${fittedValSz}px ${SANS_FONT}`;
+    ctx.fillText(valText, cx, cy);
+
+    ctx.fillStyle = TEXT_SUBTLE;
+    ctx.font = `600 ${lblSize}px ${SANS_FONT}`;
+    ctx.fillText(cell.label.toUpperCase(), cx, cy + lblSize * 1.45);
+    ctx.restore();
+  });
+}
+
+function drawRankedRows(
+  ctx: CanvasRenderingContext2D,
+  items: string[],
+  x: number,
+  y: number,
+  rowWidth: number,
+  rowStep: number,
+  rowSize: number,
+  enterFn: (start: number, end: number) => number,
+  globalExit: number
+): void {
+  items.forEach((item, idx) => {
+    const ry = y + idx * rowStep;
+    const m = item.match(/^(\d+\.)\s*(.+?)\s*\(([^)]+)\)$/);
+    const rank = m ? m[1] : `${idx + 1}.`;
+    const name = m ? m[2] : item;
+    const count = m ? m[3] : "";
+
+    ctx.save();
+    ctx.globalAlpha = enterFn(0.22 + idx * 0.05, 0.42 + idx * 0.05) * globalExit;
+
+    if (idx > 0) {
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(x, ry - rowStep * 0.56, rowWidth, 1);
+    }
+
+    ctx.fillStyle = GOLD_ACCENT;
+    ctx.font = `600 ${rowSize}px ${SANS_FONT}`;
+    ctx.fillText(rank, x, ry);
+
+    const nameX = x + rowSize * 1.65;
+    const maxNameW = rowWidth - rowSize * 1.65 - (count ? rowSize * 4.2 : 0);
+    const fittedNameSz = fitFontSize(
+      ctx,
+      name,
+      maxNameW,
+      rowSize,
+      Math.round(rowSize * 0.72),
+      (s) => `500 ${s}px ${SANS_FONT}`
+    );
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `500 ${fittedNameSz}px ${SANS_FONT}`;
+    ctx.fillText(name, nameX, ry);
+
+    if (count) {
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.textAlign = "right";
+      ctx.font = `500 ${rowSize}px ${SANS_FONT}`;
+      ctx.fillText(count, x + rowWidth, ry);
+    }
+    ctx.restore();
+  });
+}
+
 /**
- * Renders the Interstellar editorial typography & dynamic content layer
- * with large, legible scale proportions and distinct chapter compositions.
+ * Renders distinct, balanced editorial layouts across all 9 chapters,
+ * preserving every dynamic slide field, ranking, and subtitle without
+ * cluttering or hiding the cosmic background.
  */
 export function drawInterstellarChapterLayout(
   ctx: CanvasRenderingContext2D,
@@ -55,361 +163,770 @@ export function drawInterstellarChapterLayout(
 ): void {
   const isPortrait = height > width;
   const marginX = Math.round(width * 0.07);
-  const leftZoneW = isPortrait ? width - marginX * 2 : Math.round(width * 0.48);
+  const fullW = width - marginX * 2;
+  const leftZoneW = isPortrait ? fullW : Math.round(width * 0.46);
 
-  // Subtle dark left-side readability vignette (never hides celestial rim lights)
-  if (!isPortrait) {
-    const vig = ctx.createLinearGradient(0, 0, width * 0.62, 0);
-    vig.addColorStop(0, "rgba(0, 0, 0, 0.58)");
-    vig.addColorStop(0.65, "rgba(0, 0, 0, 0.22)");
+  // Subtle readability gradient only on chapters with right-side celestial objects or left text
+  if (!isPortrait && (chapter === 1 || chapter === 4)) {
+    const vig = ctx.createLinearGradient(0, 0, width * 0.6, 0);
+    vig.addColorStop(0, "rgba(0, 0, 0, 0.56)");
+    vig.addColorStop(0.7, "rgba(0, 0, 0, 0.18)");
     vig.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, width * 0.62, height);
+    ctx.fillRect(0, 0, width * 0.6, height);
   }
 
-  // Smooth fade-in and gentle end fade (never full-blackout)
   const enter = (start: number, end: number) =>
     isAnimated ? easeOutCubic(segmentProgress(p, start, end)) : 1;
-  const globalExit = isAnimated && p > 0.91 ? 1 - (p - 0.91) / 0.09 : 1;
+  const globalExit = isAnimated && p > 0.92 ? 1 - (p - 0.92) / 0.08 : 1;
 
-  // --- Eyebrow (Top Left, 2.2-2.6% of height) ---
+  // Consistent top chapter indicator (~7% margin, 2.2-2.5% height)
   const chNum = String(chapter + 1).padStart(2, "0");
   const cleanEyebrow = slide.eyebrow.replace(/•/g, "·");
   const eyebrowText = `${chNum}  ·  ${cleanEyebrow}`.toUpperCase();
   const eyebrowSize = Math.round(
-    Math.max(15, height * (isPortrait ? 0.019 : 0.025))
+    Math.max(15, height * (isPortrait ? 0.018 : 0.023))
   );
-  const eyebrowY = Math.round(height * (isPortrait ? 0.072 : 0.095));
+  const eyebrowY = Math.round(height * (isPortrait ? 0.068 : 0.085));
 
-  ctx.save();
-  ctx.globalAlpha = enter(0.0, 0.14) * globalExit;
-  ctx.fillStyle = TEXT_MUTED;
-  ctx.font = `600 ${eyebrowSize}px ${SANS_FONT}`;
-  ctx.fillText(eyebrowText, marginX, eyebrowY);
-  ctx.restore();
+  if (chapter !== 7) {
+    ctx.save();
+    ctx.globalAlpha = enter(0.0, 0.14) * globalExit;
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `600 ${eyebrowSize}px ${SANS_FONT}`;
+    ctx.fillText(eyebrowText, marginX, eyebrowY);
+    ctx.restore();
+  }
 
-  // --- CHAPTER 0: 01 · INTRO ---
+  // =========================================================================
+  // 01 · INTRO — Strong opening editorial composition above Earth horizon
+  // =========================================================================
   if (chapter === 0) {
-    const titleIdeal = Math.round(height * (isPortrait ? 0.056 : 0.074));
-    const titleY = Math.round(height * (isPortrait ? 0.155 : 0.215));
-    const titleReveal = enter(0.04, 0.22);
+    const titleSz = Math.round(height * (isPortrait ? 0.056 : 0.078));
+    const titleY = Math.round(height * (isPortrait ? 0.155 : 0.21));
+    const reveal = enter(0.04, 0.22);
 
     ctx.save();
-    ctx.globalAlpha = titleReveal * globalExit;
+    ctx.globalAlpha = reveal * globalExit;
     ctx.fillStyle = TEXT_WHITE;
-    ctx.font = `italic 400 ${titleIdeal}px ${SERIF_FONT}`;
+    ctx.font = `italic 400 ${titleSz}px ${SERIF_FONT}`;
     ctx.fillText("Your", marginX, titleY);
-    ctx.fillText("InstaWrapped", marginX, titleY + titleIdeal * 1.12);
+    ctx.fillText("InstaWrapped", marginX, titleY + titleSz * 1.12);
 
-    // Subtle warm gold hairline
     ctx.fillStyle = GOLD_ACCENT;
     ctx.fillRect(
       marginX,
-      titleY + titleIdeal * 1.4,
-      Math.round(width * 0.065 * titleReveal),
+      titleY + titleSz * 1.38,
+      Math.round(width * 0.075 * reveal),
       2
     );
     ctx.restore();
 
-    // Dynamic @username
-    const handleSize = Math.round(height * (isPortrait ? 0.032 : 0.038));
-    const handleY = Math.round(titleY + titleIdeal * 1.85);
+    // Dynamic username + intro subtitle
+    const handleSz = Math.round(height * (isPortrait ? 0.032 : 0.038));
+    const handleY = Math.round(titleY + titleSz * 1.85);
+    const subSz = Math.round(height * (isPortrait ? 0.021 : 0.026));
     ctx.save();
-    ctx.globalAlpha = enter(0.12, 0.3) * globalExit;
-    ctx.fillStyle = TEXT_MUTED;
-    ctx.font = `500 ${handleSize}px ${SANS_FONT}`;
+    ctx.globalAlpha = enter(0.1, 0.28) * globalExit;
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `600 ${handleSz}px ${SANS_FONT}`;
     ctx.fillText(slide.title, marginX, handleY);
+
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `400 ${subSz}px ${SANS_FONT}`;
+    const subLines = wrapText(ctx, slide.subtitle, isPortrait ? fullW : width * 0.52);
+    subLines.slice(0, 2).forEach((ln, i) => {
+      ctx.fillText(ln, marginX, handleY + subSz * (1.45 + i * 1.3));
+    });
     ctx.restore();
 
-    // Primary hero stat (9-12% of height)
+    // Oversized champagne-gold hero stat
     const { lead: rawLead, rest: statLabel } = splitLeadNumber(slide.stat);
-    const statReveal = enter(0.18, 0.48);
-    const animatedLead = isAnimated
-      ? animateNumericText(rawLead, statReveal)
+    const animLead = isAnimated
+      ? animateNumericText(rawLead, enter(0.16, 0.48))
       : rawLead;
-    const heroIdeal = Math.round(height * (isPortrait ? 0.082 : 0.105));
     const heroSz = fitFontSize(
       ctx,
-      animatedLead,
+      animLead,
       leftZoneW,
-      heroIdeal,
+      Math.round(height * (isPortrait ? 0.082 : 0.102)),
       Math.round(height * 0.055),
       (s) => `600 ${s}px ${SERIF_FONT}`
     );
-    const heroY = Math.round(handleY + heroSz * 1.28);
+    const heroY = Math.round(height * (isPortrait ? 0.46 : 0.56));
 
     ctx.save();
-    ctx.globalAlpha = enter(0.16, 0.36) * globalExit;
+    ctx.globalAlpha = enter(0.16, 0.34) * globalExit;
     ctx.fillStyle = GOLD_HERO;
     ctx.font = `600 ${heroSz}px ${SERIF_FONT}`;
-    ctx.fillText(animatedLead, marginX, heroY);
-
+    ctx.fillText(animLead, marginX, heroY);
     if (statLabel) {
-      const lblSize = Math.round(height * (isPortrait ? 0.022 : 0.028));
+      const lblSz = Math.round(height * (isPortrait ? 0.022 : 0.027));
       ctx.fillStyle = TEXT_MUTED;
-      ctx.font = `400 ${lblSize}px ${SANS_FONT}`;
-      ctx.fillText(statLabel, marginX, heroY + lblSize * 1.35);
+      ctx.font = `400 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText(statLabel, marginX, heroY + lblSz * 1.45);
     }
     ctx.restore();
 
-    // Supporting 4 stats cleanly spaced above horizon
+    // Full-width 4-stat bar above Earth horizon
     if (slide.stats?.length) {
-      const cells = slide.stats.slice(0, 4);
-      const rowY = Math.round(height * (isPortrait ? 0.56 : 0.72));
-      const colW = isPortrait ? leftZoneW / 2 : (width * 0.52) / cells.length;
-      const valSz = Math.round(height * (isPortrait ? 0.032 : 0.038));
-      const lblSz = Math.round(height * (isPortrait ? 0.017 : 0.021));
-
-      cells.forEach((cell, idx) => {
-        const cellAlpha = enter(0.28 + idx * 0.06, 0.48 + idx * 0.06) * globalExit;
-        const cx = isPortrait
-          ? marginX + (idx % 2) * colW
-          : marginX + idx * colW;
-        const cy = isPortrait
-          ? rowY + Math.floor(idx / 2) * (valSz * 2.3)
-          : rowY;
-        const valText = isAnimated
-          ? animateNumericText(cell.value, enter(0.28 + idx * 0.06, 0.6))
-          : cell.value;
-
-        ctx.save();
-        ctx.globalAlpha = cellAlpha;
-        ctx.fillStyle = TEXT_WHITE;
-        ctx.font = `600 ${valSz}px ${SANS_FONT}`;
-        ctx.fillText(valText, cx, cy);
-        ctx.fillStyle = TEXT_SUBTLE;
-        ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
-        ctx.fillText(cell.label.toUpperCase(), cx, cy + lblSz * 1.35);
-        ctx.restore();
-      });
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 4),
+        marginX,
+        Math.round(height * (isPortrait ? 0.59 : 0.74)),
+        isPortrait ? fullW : width * 0.68,
+        isPortrait ? 2 : 4,
+        Math.round(height * 0.095),
+        Math.round(height * (isPortrait ? 0.032 : 0.04)),
+        Math.round(height * (isPortrait ? 0.017 : 0.021)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated
+      );
     }
   }
 
-  // --- CHAPTER 1: 02 · YOUR CIRCLE ---
+  // =========================================================================
+  // 02 · YOUR CIRCLE — Balanced Followers + Following + Relationship Metrics
+  // =========================================================================
   else if (chapter === 1) {
-    const headingSz = Math.round(height * (isPortrait ? 0.052 : 0.065));
-    const headingY = Math.round(height * (isPortrait ? 0.15 : 0.21));
+    const headingSz = Math.round(height * (isPortrait ? 0.05 : 0.064));
+    const headingY = Math.round(height * (isPortrait ? 0.145 : 0.19));
+    const subSz = Math.round(height * (isPortrait ? 0.02 : 0.025));
 
     ctx.save();
-    ctx.globalAlpha = enter(0.04, 0.22) * globalExit;
+    ctx.globalAlpha = enter(0.04, 0.2) * globalExit;
     ctx.fillStyle = TEXT_WHITE;
     ctx.font = `italic 400 ${headingSz}px ${SERIF_FONT}`;
     ctx.fillText("Your Circle", marginX, headingY);
 
-    ctx.fillStyle = GOLD_ACCENT;
-    ctx.fillRect(marginX, headingY + headingSz * 0.34, Math.round(width * 0.055), 2);
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `400 ${subSz}px ${SANS_FONT}`;
+    ctx.fillText(slide.subtitle, marginX, headingY + subSz * 1.7);
     ctx.restore();
 
-    // Primary hero stat: Followers count (9-12% of height)
-    const { lead: rawFollowers, rest: followersLbl } = splitLeadNumber(slide.title);
-    const numProgress = enter(0.1, 0.45);
-    const heroNum = isAnimated
-      ? animateNumericText(rawFollowers, numProgress)
-      : rawFollowers;
-    const heroIdeal = Math.round(height * (isPortrait ? 0.095 : 0.118));
-    const heroSz = fitFontSize(
+    // Primary pair: Followers (Gold Hero) + Following (Ivory Hero)
+    const { lead: followersVal, rest: followersLbl } = splitLeadNumber(slide.title);
+    const followingCell = slide.stats?.[0] ?? { value: "0", label: "Following" };
+    const restCells = slide.stats?.slice(1, 4) ?? [];
+
+    const pairY = Math.round(height * (isPortrait ? 0.31 : 0.42));
+    const heroIdeal = Math.round(height * (isPortrait ? 0.088 : 0.106));
+    const colW = Math.round(leftZoneW * 0.52);
+
+    const animFollowers = isAnimated
+      ? animateNumericText(followersVal, enter(0.1, 0.44))
+      : followersVal;
+    const animFollowing = isAnimated
+      ? animateNumericText(followingCell.value, enter(0.14, 0.48))
+      : followingCell.value;
+
+    const fSz1 = fitFontSize(
       ctx,
-      heroNum,
-      leftZoneW,
+      animFollowers,
+      colW * 0.9,
       heroIdeal,
-      Math.round(height * 0.06),
+      Math.round(height * 0.05),
       (s) => `600 ${s}px ${SERIF_FONT}`
     );
-    const heroY = Math.round(headingY + headingSz * 0.9 + heroSz * 0.95);
+    const fSz2 = fitFontSize(
+      ctx,
+      animFollowing,
+      colW * 0.9,
+      Math.round(heroIdeal * 0.88),
+      Math.round(height * 0.045),
+      (s) => `600 ${s}px ${SERIF_FONT}`
+    );
+
+    const lblSz = Math.round(height * (isPortrait ? 0.022 : 0.027));
+    ctx.save();
+    ctx.globalAlpha = enter(0.08, 0.28) * globalExit;
+    ctx.fillStyle = GOLD_HERO;
+    ctx.font = `600 ${fSz1}px ${SERIF_FONT}`;
+    ctx.fillText(animFollowers, marginX, pairY);
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+    ctx.fillText(followersLbl || "Followers", marginX, pairY + lblSz * 1.55);
+
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `600 ${fSz2}px ${SERIF_FONT}`;
+    ctx.fillText(animFollowing, marginX + colW, pairY);
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+    ctx.fillText(followingCell.label, marginX + colW, pairY + lblSz * 1.55);
+
+    // Subtle hairline separator
+    ctx.fillStyle = HAIRLINE;
+    ctx.fillRect(marginX, pairY + lblSz * 2.8, leftZoneW * 0.92, 1);
+    ctx.restore();
+
+    // Supporting relationship metrics (Mutuals, Non-Mutuals, Fans)
+    if (restCells.length) {
+      drawStatGrid(
+        ctx,
+        restCells,
+        marginX,
+        Math.round(height * (isPortrait ? 0.51 : 0.68)),
+        leftZoneW * 0.96,
+        restCells.length,
+        Math.round(height * 0.09),
+        Math.round(height * (isPortrait ? 0.036 : 0.046)),
+        Math.round(height * (isPortrait ? 0.017 : 0.022)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated
+      );
+    }
+  }
+
+  // =========================================================================
+  // 03 · LIKES & SAVES — Separate numerical heroes + clean engagement grid
+  // =========================================================================
+  else if (chapter === 2) {
+    const headingSz = Math.round(height * (isPortrait ? 0.052 : 0.066));
+    const headingY = Math.round(height * (isPortrait ? 0.145 : 0.19));
+    const subSz = Math.round(height * (isPortrait ? 0.021 : 0.026));
+
+    ctx.save();
+    ctx.globalAlpha = enter(0.04, 0.2) * globalExit;
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `italic 400 ${headingSz}px ${SERIF_FONT}`;
+    ctx.fillText("Likes & Saves", marginX, headingY);
+
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `400 ${subSz}px ${SANS_FONT}`;
+    ctx.fillText(slide.subtitle, marginX, headingY + subSz * 1.65);
+    ctx.restore();
+
+    // Separate numerical statistics (Likes vs Saved)
+    const { lead: likesVal } = splitLeadNumber(slide.title);
+    const { lead: savedVal } = splitLeadNumber(slide.stat);
+
+    const animLikes = isAnimated
+      ? animateNumericText(likesVal, enter(0.1, 0.45))
+      : likesVal;
+    const animSaved = isAnimated
+      ? animateNumericText(savedVal, enter(0.16, 0.5))
+      : savedVal;
+
+    const heroSz = Math.round(height * (isPortrait ? 0.095 : 0.125));
+    const lblSz = Math.round(height * (isPortrait ? 0.024 : 0.03));
+
+    if (isPortrait) {
+      const y1 = Math.round(height * 0.34);
+      const y2 = Math.round(height * 0.53);
+      ctx.save();
+      ctx.globalAlpha = enter(0.08, 0.28) * globalExit;
+      ctx.fillStyle = GOLD_HERO;
+      ctx.font = `600 ${heroSz}px ${SERIF_FONT}`;
+      ctx.fillText(animLikes, marginX, y1);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText("Posts liked", marginX, y1 + lblSz * 1.5);
+
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(marginX, y1 + lblSz * 2.6, fullW, 1);
+
+      ctx.fillStyle = TEXT_WHITE;
+      ctx.font = `600 ${Math.round(heroSz * 0.9)}px ${SERIF_FONT}`;
+      ctx.fillText(animSaved, marginX, y2);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText("Posts saved", marginX, y2 + lblSz * 1.5);
+      ctx.restore();
+    } else {
+      const rowY = Math.round(height * 0.44);
+      const col2X = marginX + Math.round(fullW * 0.5);
+      ctx.save();
+      ctx.globalAlpha = enter(0.08, 0.28) * globalExit;
+      ctx.fillStyle = GOLD_HERO;
+      ctx.font = `600 ${heroSz}px ${SERIF_FONT}`;
+      ctx.fillText(animLikes, marginX, rowY);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText("Posts liked", marginX, rowY + lblSz * 1.55);
+
+      // Subtle vertical divider
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(col2X - Math.round(width * 0.04), rowY - heroSz * 0.82, 1, heroSz * 1.25);
+
+      ctx.fillStyle = TEXT_WHITE;
+      ctx.font = `600 ${Math.round(heroSz * 0.94)}px ${SERIF_FONT}`;
+      ctx.fillText(animSaved, col2X, rowY);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText("Posts saved", col2X, rowY + lblSz * 1.55);
+
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(marginX, Math.round(height * 0.61), fullW, 1);
+      ctx.restore();
+    }
+
+    if (slide.stats?.length) {
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 4),
+        marginX,
+        Math.round(height * (isPortrait ? 0.69 : 0.74)),
+        fullW,
+        isPortrait ? 2 : 4,
+        Math.round(height * 0.105),
+        Math.round(height * (isPortrait ? 0.036 : 0.045)),
+        Math.round(height * (isPortrait ? 0.018 : 0.022)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated
+      );
+    }
+  }
+
+  // =========================================================================
+  // 04 · IN THE DMs — Central hero messages + top conversation + 4-stat bar
+  // =========================================================================
+  else if (chapter === 3) {
+    const headingSz = Math.round(height * (isPortrait ? 0.05 : 0.064));
+    const headingY = Math.round(height * (isPortrait ? 0.145 : 0.19));
+
+    ctx.save();
+    ctx.globalAlpha = enter(0.04, 0.2) * globalExit;
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `italic 400 ${headingSz}px ${SERIF_FONT}`;
+    ctx.fillText("In the DMs", marginX, headingY);
+    ctx.restore();
+
+    const { lead: msgVal, rest: msgLbl } = splitLeadNumber(slide.title);
+    const animMsgs = isAnimated
+      ? animateNumericText(msgVal, enter(0.1, 0.45))
+      : msgVal;
+    const heroSz = Math.round(height * (isPortrait ? 0.095 : 0.125));
+    const heroY = Math.round(height * (isPortrait ? 0.34 : 0.42));
+    const lblSz = Math.round(height * (isPortrait ? 0.023 : 0.028));
 
     ctx.save();
     ctx.globalAlpha = enter(0.08, 0.28) * globalExit;
     ctx.fillStyle = GOLD_HERO;
     ctx.font = `600 ${heroSz}px ${SERIF_FONT}`;
-    ctx.fillText(heroNum, marginX, heroY);
-
-    const lblSz = Math.round(height * (isPortrait ? 0.025 : 0.032));
+    ctx.fillText(animMsgs, marginX, heroY);
     ctx.fillStyle = TEXT_MUTED;
-    ctx.font = `400 ${lblSz}px ${SANS_FONT}`;
-    ctx.fillText(followersLbl || "Followers", marginX, heroY + lblSz * 1.45);
+    ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+    ctx.fillText(msgLbl || "Messages", marginX, heroY + lblSz * 1.5);
+
+    // Top Conversation callout (right side on wide, below hero on portrait)
+    const topChatText = slide.stat.replace(/^Top Chat:\s*/i, "");
+    const chatLabel = /^Top Chat:/i.test(slide.stat)
+      ? "TOP CONVERSATION"
+      : "ACTIVE INBOX";
+    const chatX = isPortrait ? marginX : marginX + Math.round(fullW * 0.5);
+    const chatY = isPortrait ? Math.round(height * 0.49) : heroY - heroSz * 0.32;
+    const chatSz = fitFontSize(
+      ctx,
+      topChatText,
+      isPortrait ? fullW : fullW * 0.46,
+      Math.round(height * (isPortrait ? 0.042 : 0.052)),
+      Math.round(height * 0.028),
+      (s) => `600 ${s}px ${SANS_FONT}`
+    );
+
+    ctx.fillStyle = GOLD_ACCENT;
+    ctx.font = `600 ${Math.round(lblSz * 0.85)}px ${SANS_FONT}`;
+    ctx.fillText(chatLabel, chatX, chatY - chatSz * 1.05);
+
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `600 ${chatSz}px ${SANS_FONT}`;
+    ctx.fillText(topChatText, chatX, chatY);
+
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `400 ${Math.round(lblSz * 0.92)}px ${SANS_FONT}`;
+    ctx.fillText(slide.subtitle, chatX, chatY + lblSz * 1.55);
+
+    ctx.fillStyle = HAIRLINE;
+    ctx.fillRect(marginX, Math.round(height * 0.61), fullW, 1);
     ctx.restore();
 
-    // Supporting 2x2 stats grid on left side (Following, Mutuals, Non-Mutuals, Fans)
     if (slide.stats?.length) {
-      const cells = slide.stats.slice(0, 4);
-      const gridTop = Math.round(heroY + lblSz * 3.1);
-      const colW = Math.round(leftZoneW * 0.5);
-      const valSz = Math.round(height * (isPortrait ? 0.036 : 0.044));
-      const subSz = Math.round(height * (isPortrait ? 0.018 : 0.022));
-
-      cells.forEach((cell, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const cx = marginX + col * colW;
-        const cy = gridTop + row * Math.round(valSz * 2.4);
-        const cReveal = enter(0.22 + idx * 0.06, 0.52 + idx * 0.06);
-        const valText = isAnimated
-          ? animateNumericText(cell.value, cReveal)
-          : cell.value;
-
-        ctx.save();
-        ctx.globalAlpha = enter(0.2 + idx * 0.05, 0.38 + idx * 0.05) * globalExit;
-        ctx.fillStyle = TEXT_WHITE;
-        ctx.font = `600 ${valSz}px ${SANS_FONT}`;
-        ctx.fillText(valText, cx, cy);
-        ctx.fillStyle = TEXT_SUBTLE;
-        ctx.font = `500 ${subSz}px ${SANS_FONT}`;
-        ctx.fillText(cell.label.toUpperCase(), cx, cy + subSz * 1.4);
-        ctx.restore();
-      });
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 4),
+        marginX,
+        Math.round(height * (isPortrait ? 0.68 : 0.74)),
+        fullW,
+        isPortrait ? 2 : 4,
+        Math.round(height * 0.105),
+        Math.round(height * (isPortrait ? 0.036 : 0.045)),
+        Math.round(height * (isPortrait ? 0.018 : 0.022)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated
+      );
     }
   }
 
-  // --- CHAPTER 4: 05 · TOP LIKED CREATORS ---
+  // =========================================================================
+  // 05 · TOP LIKED CREATORS — #1 2x prominence + ranks #2–#5 with separators
+  // =========================================================================
   else if (chapter === 4) {
     const headingSz = Math.round(height * (isPortrait ? 0.048 : 0.062));
-    const headingY = Math.round(height * (isPortrait ? 0.14 : 0.195));
+    const headingY = Math.round(height * (isPortrait ? 0.14 : 0.185));
 
     ctx.save();
     ctx.globalAlpha = enter(0.04, 0.2) * globalExit;
     ctx.fillStyle = TEXT_WHITE;
     ctx.font = `italic 400 ${headingSz}px ${SERIF_FONT}`;
     ctx.fillText("Top Liked Creators", marginX, headingY);
-
-    ctx.fillStyle = GOLD_ACCENT;
-    ctx.fillRect(marginX, headingY + headingSz * 0.34, Math.round(width * 0.055), 2);
     ctx.restore();
 
-    // Dominant #1 Creator handle + oversized likes stat
+    // #1 Dominant Creator (~2x visual prominence)
+    const creatorY = Math.round(height * (isPortrait ? 0.235 : 0.285));
     const topCreatorSz = fitFontSize(
       ctx,
-      slide.title,
-      leftZoneW,
-      Math.round(height * (isPortrait ? 0.036 : 0.046)),
-      Math.round(height * 0.024),
-      (s) => `600 ${s}px ${SANS_FONT}`
+      `#1  ${slide.title}`,
+      leftZoneW * 0.92,
+      Math.round(height * (isPortrait ? 0.042 : 0.052)),
+      Math.round(height * 0.028),
+      (s) => `700 ${s}px ${SANS_FONT}`
     );
-    const creatorY = Math.round(headingY + headingSz * 1.25);
 
     const { lead: rawLikes, rest: likesWord } = splitLeadNumber(slide.stat);
-    const likesProgress = enter(0.14, 0.48);
     const likesNum = isAnimated
-      ? animateNumericText(rawLikes, likesProgress)
+      ? animateNumericText(rawLikes, enter(0.14, 0.48))
       : rawLikes;
     const heroSz = fitFontSize(
       ctx,
       likesNum,
-      leftZoneW,
-      Math.round(height * (isPortrait ? 0.088 : 0.11)),
+      leftZoneW * 0.72,
+      Math.round(height * (isPortrait ? 0.088 : 0.112)),
       Math.round(height * 0.055),
       (s) => `600 ${s}px ${SERIF_FONT}`
     );
-    const heroY = Math.round(creatorY + heroSz * 1.1);
+    const heroY = Math.round(creatorY + heroSz * 1.08);
+    const lblSz = Math.round(height * (isPortrait ? 0.024 : 0.03));
 
     ctx.save();
-    ctx.globalAlpha = enter(0.1, 0.3) * globalExit;
+    ctx.globalAlpha = enter(0.08, 0.28) * globalExit;
+    ctx.fillStyle = GOLD_ACCENT;
+    ctx.font = `700 ${Math.round(topCreatorSz * 0.78)}px ${SANS_FONT}`;
+    ctx.fillText("#1", marginX, creatorY);
+    const rankW = ctx.measureText("#1  ").width;
+
     ctx.fillStyle = TEXT_WHITE;
     ctx.font = `600 ${topCreatorSz}px ${SANS_FONT}`;
-    ctx.fillText(slide.title, marginX, creatorY);
+    ctx.fillText(slide.title, marginX + rankW, creatorY);
 
     ctx.fillStyle = GOLD_HERO;
     ctx.font = `600 ${heroSz}px ${SERIF_FONT}`;
     ctx.fillText(likesNum, marginX, heroY);
 
-    const lblSz = Math.round(height * (isPortrait ? 0.024 : 0.03));
     const numW = ctx.measureText(likesNum).width;
     ctx.fillStyle = TEXT_MUTED;
     ctx.font = `400 ${lblSz}px ${SANS_FONT}`;
     ctx.fillText(likesWord || "likes", marginX + numW + 14, heroY);
+
+    ctx.fillStyle = HAIRLINE;
+    ctx.fillRect(marginX, heroY + height * 0.035, leftZoneW * 0.86, 1);
     ctx.restore();
 
-    // Secondary rankings (#2-#5) or hideNames stats
     if (slide.list?.length && slide.list.length > 1) {
-      const secondary = slide.list.slice(1, 5);
-      const listTop = Math.round(heroY + height * 0.075);
-      const rowStep = Math.round(height * (isPortrait ? 0.042 : 0.058));
-      const rowSz = Math.round(height * (isPortrait ? 0.023 : 0.029));
-
-      secondary.forEach((item, idx) => {
-        const y = listTop + idx * rowStep;
-        const m = item.match(/^(\d+\.)\s*(.+?)\s*\(([^)]+)\)$/);
-        const rank = m ? m[1] : `${idx + 2}.`;
-        const name = m ? m[2] : item;
-        const count = m ? m[3] : "";
-
-        ctx.save();
-        ctx.globalAlpha = enter(0.24 + idx * 0.06, 0.44 + idx * 0.06) * globalExit;
-        ctx.fillStyle = GOLD_ACCENT;
-        ctx.font = `600 ${rowSz}px ${SANS_FONT}`;
-        ctx.fillText(rank, marginX, y);
-
-        ctx.fillStyle = TEXT_WHITE;
-        ctx.font = `500 ${rowSz}px ${SANS_FONT}`;
-        ctx.fillText(name, marginX + rowSz * 1.6, y);
-
-        if (count) {
-          ctx.fillStyle = TEXT_MUTED;
-          ctx.textAlign = "right";
-          ctx.fillText(count, marginX + leftZoneW * 0.92, y);
-        }
-        ctx.restore();
-      });
+      drawRankedRows(
+        ctx,
+        slide.list.slice(1, 5),
+        marginX,
+        Math.round(heroY + height * 0.09),
+        leftZoneW * 0.86,
+        Math.round(height * (isPortrait ? 0.052 : 0.068)),
+        Math.round(height * (isPortrait ? 0.024 : 0.03)),
+        enter,
+        globalExit
+      );
     } else if (slide.stats?.length) {
-      const cells = slide.stats.slice(0, 4);
-      const gridTop = Math.round(heroY + height * 0.08);
-      const colW = Math.round(leftZoneW * 0.5);
-      const valSz = Math.round(height * (isPortrait ? 0.032 : 0.04));
-      const subSz = Math.round(height * (isPortrait ? 0.017 : 0.021));
-
-      cells.forEach((cell, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const cx = marginX + col * colW;
-        const cy = gridTop + row * Math.round(valSz * 2.3);
-        ctx.save();
-        ctx.globalAlpha = enter(0.24 + idx * 0.05, 0.42 + idx * 0.05) * globalExit;
-        ctx.fillStyle = TEXT_WHITE;
-        ctx.font = `600 ${valSz}px ${SANS_FONT}`;
-        ctx.fillText(cell.value, cx, cy);
-        ctx.fillStyle = TEXT_SUBTLE;
-        ctx.font = `500 ${subSz}px ${SANS_FONT}`;
-        ctx.fillText(cell.label.toUpperCase(), cx, cy + subSz * 1.35);
-        ctx.restore();
-      });
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 4),
+        marginX,
+        Math.round(heroY + height * 0.095),
+        leftZoneW * 0.9,
+        2,
+        Math.round(height * 0.105),
+        Math.round(height * (isPortrait ? 0.034 : 0.044)),
+        Math.round(height * (isPortrait ? 0.018 : 0.022)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated
+      );
     }
   }
 
-  // --- REMAINING CHAPTERS (Clean editorial fallback until next phase) ---
-  else {
-    const headingSz = Math.round(height * (isPortrait ? 0.048 : 0.062));
-    const headingY = Math.round(height * 0.21);
-    const { lead, rest } = splitLeadNumber(slide.stat);
-    const heroSz = Math.round(height * (isPortrait ? 0.085 : 0.105));
-    const heroY = Math.round(headingY + heroSz * 1.25);
+  // =========================================================================
+  // 06 · TOP CHATS & SEARCHES — 2-column split (Hero Query + Ranked List)
+  // =========================================================================
+  else if (chapter === 5) {
+    const headingSz = Math.round(height * (isPortrait ? 0.05 : 0.064));
+    const headingY = Math.round(height * (isPortrait ? 0.145 : 0.19));
 
     ctx.save();
-    ctx.globalAlpha = enter(0.05, 0.22) * globalExit;
+    ctx.globalAlpha = enter(0.04, 0.2) * globalExit;
     ctx.fillStyle = TEXT_WHITE;
     ctx.font = `italic 400 ${headingSz}px ${SERIF_FONT}`;
-    const lines = wrapText(ctx, slide.title, leftZoneW);
-    lines.slice(0, 2).forEach((ln, i) => {
-      ctx.fillText(ln, marginX, headingY + i * headingSz * 1.12);
+    ctx.fillText("Top Searches", marginX, headingY);
+    ctx.restore();
+
+    const colW = isPortrait ? fullW : Math.round(fullW * 0.45);
+    const termSz = fitFontSize(
+      ctx,
+      slide.title,
+      colW,
+      Math.round(height * (isPortrait ? 0.044 : 0.054)),
+      Math.round(height * 0.03),
+      (s) => `600 ${s}px ${SANS_FONT}`
+    );
+    const termY = Math.round(height * (isPortrait ? 0.26 : 0.34));
+
+    const { lead: searchCount, rest: searchLbl } = splitLeadNumber(slide.stat);
+    const animSearchCount = isAnimated
+      ? animateNumericText(searchCount, enter(0.14, 0.48))
+      : searchCount;
+    const heroSz = Math.round(height * (isPortrait ? 0.082 : 0.102));
+    const heroY = Math.round(termY + heroSz * 1.45);
+    const lblSz = Math.round(height * (isPortrait ? 0.022 : 0.027));
+
+    ctx.save();
+    ctx.globalAlpha = enter(0.08, 0.28) * globalExit;
+    ctx.fillStyle = GOLD_ACCENT;
+    ctx.font = `600 ${Math.round(lblSz * 0.85)}px ${SANS_FONT}`;
+    ctx.fillText("MOST SEARCHED", marginX, termY - termSz * 0.95);
+
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `600 ${termSz}px ${SANS_FONT}`;
+    const termLines = wrapText(ctx, slide.title, colW);
+    termLines.slice(0, 2).forEach((ln, i) => {
+      ctx.fillText(ln, marginX, termY + i * termSz * 1.18);
     });
 
     ctx.fillStyle = GOLD_HERO;
     ctx.font = `600 ${heroSz}px ${SERIF_FONT}`;
-    ctx.fillText(
-      isAnimated ? animateNumericText(lead, enter(0.14, 0.48)) : lead,
-      marginX,
-      heroY
-    );
-    if (rest) {
-      const lblSz = Math.round(height * 0.028);
-      ctx.fillStyle = TEXT_MUTED;
-      ctx.font = `400 ${lblSz}px ${SANS_FONT}`;
-      ctx.fillText(rest, marginX, heroY + lblSz * 1.4);
-    }
+    ctx.fillText(animSearchCount, marginX, heroY);
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+    ctx.fillText(searchLbl || "Total Searches", marginX, heroY + lblSz * 1.5);
     ctx.restore();
+
+    const rightX = isPortrait ? marginX : marginX + Math.round(fullW * 0.52);
+    const rightY = isPortrait ? Math.round(height * 0.56) : Math.round(height * 0.34);
+    const rightW = isPortrait ? fullW : Math.round(fullW * 0.48);
+
+    if (!isPortrait) {
+      ctx.save();
+      ctx.globalAlpha = enter(0.12, 0.3) * globalExit;
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(rightX - Math.round(width * 0.035), Math.round(height * 0.27), 1, Math.round(height * 0.52));
+      ctx.restore();
+    }
+
+    if (slide.list?.length) {
+      drawRankedRows(
+        ctx,
+        slide.list.slice(0, 5),
+        rightX,
+        rightY + Math.round(height * 0.04),
+        rightW,
+        Math.round(height * (isPortrait ? 0.052 : 0.072)),
+        Math.round(height * (isPortrait ? 0.025 : 0.031)),
+        enter,
+        globalExit
+      );
+    } else if (slide.stats?.length) {
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 4),
+        rightX,
+        rightY + Math.round(height * 0.05),
+        rightW,
+        2,
+        Math.round(height * 0.125),
+        Math.round(height * (isPortrait ? 0.036 : 0.048)),
+        Math.round(height * (isPortrait ? 0.018 : 0.022)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated
+      );
+    }
+  }
+
+  // =========================================================================
+  // 07 · YOUR IG CHARACTER — Actual personality name as hero + description
+  // =========================================================================
+  else if (chapter === 6) {
+    const heroSz = Math.round(height * (isPortrait ? 0.068 : 0.09));
+    const heroY = Math.round(height * (isPortrait ? 0.24 : 0.3));
+    const reveal = enter(0.06, 0.26);
+
+    ctx.save();
+    ctx.globalAlpha = reveal * globalExit;
+    ctx.fillStyle = GOLD_HERO;
+    ctx.font = `italic 400 ${heroSz}px ${SERIF_FONT}`;
+    const titleLines = wrapText(ctx, slide.title, fullW * 0.88);
+    titleLines.slice(0, 3).forEach((ln, i) => {
+      ctx.fillText(ln, marginX, heroY + i * heroSz * 1.15);
+    });
+
+    const afterTitleY = heroY + Math.min(3, titleLines.length) * heroSz * 1.15;
+    ctx.fillStyle = GOLD_ACCENT;
+    ctx.fillRect(marginX, afterTitleY + height * 0.015, Math.round(width * 0.08 * reveal), 2);
+    ctx.restore();
+
+    // Meaningful personality description
+    const descSz = Math.round(height * (isPortrait ? 0.026 : 0.034));
+    const descY = Math.round(height * (isPortrait ? 0.46 : 0.54));
+    ctx.save();
+    ctx.globalAlpha = enter(0.16, 0.36) * globalExit;
+    ctx.fillStyle = TEXT_BODY;
+    ctx.font = `400 ${descSz}px ${SANS_FONT}`;
+    const descLines = wrapText(ctx, slide.subtitle, fullW * 0.85);
+    descLines.slice(0, 3).forEach((ln, i) => {
+      ctx.fillText(ln, marginX, descY + i * descSz * 1.48);
+    });
+
+    ctx.fillStyle = HAIRLINE;
+    ctx.fillRect(marginX, Math.round(height * 0.7), fullW, 1);
+    ctx.restore();
+
+    if (slide.stats?.length) {
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 2),
+        marginX,
+        Math.round(height * (isPortrait ? 0.75 : 0.79)),
+        fullW * 0.8,
+        2,
+        Math.round(height * 0.09),
+        Math.round(height * (isPortrait ? 0.036 : 0.044)),
+        Math.round(height * (isPortrait ? 0.018 : 0.022)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated
+      );
+    }
+  }
+
+  // =========================================================================
+  // 08 · THAT'S A WRAP — Centered cinematic composition above Earth horizon
+  // =========================================================================
+  else if (chapter === 7) {
+    const cx = width * 0.5;
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.globalAlpha = enter(0.0, 0.16) * globalExit;
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `600 ${eyebrowSize}px ${SANS_FONT}`;
+    ctx.fillText(eyebrowText, cx, eyebrowY);
+
+    const titleSz = Math.round(height * (isPortrait ? 0.068 : 0.095));
+    const titleY = Math.round(height * (isPortrait ? 0.25 : 0.3));
+    ctx.globalAlpha = enter(0.06, 0.24) * globalExit;
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `italic 400 ${titleSz}px ${SERIF_FONT}`;
+    ctx.fillText(slide.title, cx, titleY);
+
+    const nameSz = Math.round(height * (isPortrait ? 0.038 : 0.048));
+    const nameY = Math.round(titleY + titleSz * 0.78);
+    ctx.globalAlpha = enter(0.14, 0.34) * globalExit;
+    ctx.fillStyle = GOLD_HERO;
+    ctx.font = `600 ${nameSz}px ${SANS_FONT}`;
+    ctx.fillText(slide.stat, cx, nameY);
+
+    const subSz = Math.round(height * (isPortrait ? 0.022 : 0.028));
+    ctx.fillStyle = TEXT_MUTED;
+    ctx.font = `400 ${subSz}px ${SANS_FONT}`;
+    ctx.fillText(slide.subtitle, cx, nameY + subSz * 1.65);
+    ctx.restore();
+
+    if (slide.stats?.length) {
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 4),
+        marginX,
+        Math.round(height * (isPortrait ? 0.56 : 0.64)),
+        fullW,
+        isPortrait ? 2 : 4,
+        Math.round(height * 0.1),
+        Math.round(height * (isPortrait ? 0.036 : 0.044)),
+        Math.round(height * (isPortrait ? 0.018 : 0.022)),
+        TEXT_WHITE,
+        enter,
+        globalExit,
+        isAnimated,
+        "center"
+      );
+    }
+  }
+
+  // =========================================================================
+  // 09 · EXPORT SUMMARY — Full 3×2 statistical recap + persona highlight
+  // =========================================================================
+  else {
+    const headingSz = Math.round(height * (isPortrait ? 0.05 : 0.064));
+    const headingY = Math.round(height * (isPortrait ? 0.145 : 0.19));
+
+    ctx.save();
+    ctx.globalAlpha = enter(0.04, 0.2) * globalExit;
+    ctx.fillStyle = TEXT_WHITE;
+    ctx.font = `italic 400 ${headingSz}px ${SERIF_FONT}`;
+    ctx.fillText(slide.title, marginX, headingY);
+
+    // Personality & scan info as supporting header element
+    const personaSz = Math.round(height * (isPortrait ? 0.026 : 0.032));
+    const subSz = Math.round(height * (isPortrait ? 0.019 : 0.023));
+    if (isPortrait) {
+      ctx.fillStyle = GOLD_HERO;
+      ctx.font = `600 ${personaSz}px ${SERIF_FONT}`;
+      ctx.fillText(slide.stat, marginX, headingY + personaSz * 1.45);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `400 ${subSz}px ${SANS_FONT}`;
+      ctx.fillText(slide.subtitle, marginX, headingY + personaSz * 1.45 + subSz * 1.45);
+    } else {
+      ctx.textAlign = "right";
+      ctx.fillStyle = GOLD_HERO;
+      ctx.font = `italic 600 ${personaSz}px ${SERIF_FONT}`;
+      ctx.fillText(slide.stat, marginX + fullW, headingY - subSz * 0.4);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `400 ${subSz}px ${SANS_FONT}`;
+      ctx.fillText(slide.subtitle, marginX + fullW, headingY + subSz * 1.05);
+    }
+
+    ctx.fillStyle = HAIRLINE;
+    ctx.fillRect(marginX, Math.round(height * (isPortrait ? 0.29 : 0.28)), fullW, 1);
+    ctx.restore();
+
+    if (slide.stats?.length) {
+      drawStatGrid(
+        ctx,
+        slide.stats.slice(0, 6),
+        marginX,
+        Math.round(height * (isPortrait ? 0.39 : 0.44)),
+        fullW,
+        isPortrait ? 2 : 3,
+        Math.round(height * (isPortrait ? 0.165 : 0.23)),
+        Math.round(height * (isPortrait ? 0.056 : 0.072)),
+        Math.round(height * (isPortrait ? 0.02 : 0.025)),
+        GOLD_HERO,
+        enter,
+        globalExit,
+        isAnimated
+      );
+    }
   }
 
   // Persistent subtle watermark footer
   ctx.save();
-  ctx.globalAlpha = 0.42;
+  ctx.globalAlpha = 0.45;
   ctx.fillStyle = TEXT_SUBTLE;
   ctx.font = `500 ${Math.round(Math.max(12, baseScale * 0.014))}px ${SANS_FONT}`;
   ctx.textAlign = "center";

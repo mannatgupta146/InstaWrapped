@@ -173,16 +173,37 @@ export function drawCelestialStory(
       );
     }
 
-    // Meteor sweeping along an orbital arc toward the lower-right limb
-    const arcT = easeInOutCubic(p);
-    const mx = width * (isPortrait ? 0.18 + arcT * 0.62 : 0.34 + arcT * 0.46);
-    const my =
-      height *
-      (isPortrait
-        ? 0.58 + Math.sin(arcT * Math.PI) * 0.08
-        : 0.68 - arcT * 0.14 + Math.sin(arcT * Math.PI) * 0.06);
-    const meteorLen = baseScale * 0.36 * (0.9 + Math.sin(arcT * Math.PI) * 0.18);
-    drawMeteorPlate(ctx, mx, my, -0.22 + arcT * 0.18, meteorLen, 0.88);
+    // Meteor sweeping along a smooth curved orbital slingshot around the planet
+    const evalOrbit = (u: number) => {
+      const t = easeInOutCubic(Math.max(0, Math.min(1, u)));
+      if (isPortrait) {
+        return {
+          x: width * (0.14 + t * 0.76),
+          y: height * (0.50 + Math.sin(t * Math.PI) * 0.11 - t * 0.04),
+        };
+      }
+      // Quadratic Bezier curving from upper-mid (0.44, 0.14) around the planet's lower-left limb to (0.88, 0.84)
+      const p0x = 0.44;
+      const p0y = 0.14;
+      const p1x = 0.47;
+      const p1y = 0.68;
+      const p2x = 0.88;
+      const p2y = 0.84;
+      const omt = 1 - t;
+      return {
+        x: width * (omt * omt * p0x + 2 * omt * t * p1x + t * t * p2x),
+        y: height * (omt * omt * p0y + 2 * omt * t * p1y + t * t * p2y),
+      };
+    };
+
+    const pos = evalOrbit(p);
+    const nextPos = evalOrbit(Math.min(1, p + 0.015));
+    const prevPos = evalOrbit(Math.max(0, p - 0.015));
+    const angle = Math.atan2(nextPos.y - prevPos.y, nextPos.x - prevPos.x);
+    const meteorLen =
+      baseScale * 0.35 * (0.82 + Math.sin(easeInOutCubic(p) * Math.PI) * 0.26);
+    const fade = p < 0.08 ? p / 0.08 : p > 0.9 ? (1 - p) / 0.1 : 1;
+    drawMeteorPlate(ctx, pos.x, pos.y, angle, meteorLen, 0.9 * fade);
     return;
   }
 
