@@ -530,6 +530,169 @@ function drawMeteor(
   ctx.restore();
 }
 
+function drawEarthHorizon(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  baseScale: number,
+  sunXRatio: number,
+  withCityLights = true
+): void {
+  const r = Math.max(width, height) * 0.92;
+  const cx = width * 0.5;
+  const cy = height + r * 0.84;
+
+  // Blue Rayleigh-scattering atmospheric limb + warm golden sun-glint
+  const limbGrad = ctx.createRadialGradient(cx, cy, r * 0.95, cx, cy, r * 1.07);
+  limbGrad.addColorStop(0, "rgba(0, 0, 0, 0.98)");
+  limbGrad.addColorStop(0.32, "rgba(56, 189, 248, 0.28)");
+  limbGrad.addColorStop(0.65, "rgba(29, 78, 216, 0.12)");
+  limbGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = limbGrad;
+  ctx.fillRect(0, height * 0.45, width, height * 0.55);
+
+  // Crisp bright rim line
+  ctx.save();
+  ctx.strokeStyle = "rgba(186, 230, 253, 0.42)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI * 1.25, Math.PI * 1.75);
+  ctx.stroke();
+
+  // Golden optical sun-glint flare on the horizon
+  const sunX = width * sunXRatio;
+  const dx = sunX - cx;
+  const sunY = cy - Math.sqrt(Math.max(0, r * r - dx * dx));
+  const sunGlow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, baseScale * 0.22);
+  sunGlow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+  sunGlow.addColorStop(0.18, "rgba(253, 224, 71, 0.65)");
+  sunGlow.addColorStop(0.45, "rgba(249, 115, 22, 0.22)");
+  sunGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = sunGlow;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, baseScale * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle horizontal anamorphic sun streak
+  const streakW = baseScale * 0.34;
+  const hGrad = ctx.createLinearGradient(sunX - streakW, sunY, sunX + streakW, sunY);
+  hGrad.addColorStop(0, "rgba(255,255,255,0)");
+  hGrad.addColorStop(0.5, "rgba(255, 237, 213, 0.68)");
+  hGrad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.strokeStyle = hGrad;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sunX - streakW, sunY);
+  ctx.lineTo(sunX + streakW, sunY);
+  ctx.stroke();
+
+  // Tiny golden city-lights clusters on the dark planet surface
+  if (withCityLights) {
+    for (let i = 0; i < 42; i++) {
+      const lx = width * (0.14 + ((i * 0.071 + Math.sin(i * 4.3) * 0.04) % 0.74));
+      const ldx = lx - cx;
+      const surfaceY = cy - Math.sqrt(Math.max(0, r * r - ldx * ldx));
+      const ly = surfaceY + 10 + ((i * 19) % Math.max(12, Math.round(height - surfaceY - 12)));
+      if (ly >= height - 4 || ly <= surfaceY + 6) continue;
+      const la = 0.28 + (i % 4) * 0.14;
+      ctx.fillStyle = `rgba(253, 186, 116, ${la.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(lx, ly, (i % 3 === 0 ? 1.8 : 1.1) * (baseScale / 1080), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawCrescentPlanet(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  r: number
+): void {
+  ctx.save();
+  // Dark planet sphere
+  ctx.fillStyle = "#06080f";
+  ctx.beginPath();
+  ctx.arc(px, py, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crescent sunlight shading on left/top-left limb
+  const litGrad = ctx.createRadialGradient(
+    px - r * 0.72,
+    py - r * 0.38,
+    r * 0.15,
+    px - r * 0.18,
+    py,
+    r * 1.1
+  );
+  litGrad.addColorStop(0, "rgba(254, 240, 210, 0.78)");
+  litGrad.addColorStop(0.4, "rgba(148, 163, 184, 0.28)");
+  litGrad.addColorStop(0.72, "rgba(15, 23, 42, 0.08)");
+  litGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+  ctx.beginPath();
+  ctx.arc(px, py, r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = litGrad;
+  ctx.fillRect(px - r, py - r, r * 2, r * 2);
+  ctx.restore();
+
+  // Crisp illuminated crescent rim
+  ctx.save();
+  ctx.strokeStyle = "rgba(253, 230, 195, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px, py, r, Math.PI * 0.72, Math.PI * 1.48);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpiralGalaxy(
+  ctx: CanvasRenderingContext2D,
+  gx: number,
+  gy: number,
+  radius: number,
+  rot: number
+): void {
+  ctx.save();
+  ctx.translate(gx, gy);
+  ctx.rotate(-0.48 + rot);
+  ctx.scale(1, 0.44);
+
+  // Warm galactic core
+  const core = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 0.42);
+  core.addColorStop(0, "rgba(255, 247, 237, 0.85)");
+  core.addColorStop(0.35, "rgba(253, 186, 116, 0.36)");
+  core.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Logarithmic spiral arms of stars & dust
+  for (let arm = 0; arm < 2; arm++) {
+    const armOffset = arm * Math.PI;
+    for (let i = 0; i < 65; i++) {
+      const t = i / 65;
+      const theta = armOffset + t * Math.PI * 2.6;
+      const dist = radius * (0.08 + t * 0.92);
+      const jitter = Math.sin(i * 9.7 + arm) * radius * 0.06 * t;
+      const sx = Math.cos(theta) * dist + jitter;
+      const sy = Math.sin(theta) * dist + jitter * 0.5;
+      const alpha = (1 - t * 0.75) * 0.65;
+      ctx.fillStyle =
+        i % 4 === 0
+          ? `rgba(186, 230, 253, ${alpha.toFixed(3)})`
+          : `rgba(253, 224, 170, ${(alpha * 0.85).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.2 + (1 - t) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawCosmicEvent(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -548,114 +711,77 @@ function drawCosmicEvent(
   let shakeY = 0;
 
   if (chapter === 0) {
-    // 01 | INTRO — Diagonal Meteor Arrival + subtle Milky Way stardust band
-    ctx.save();
-    ctx.translate(width * 0.5, height * 0.45);
-    ctx.rotate(-0.42);
-    const bandGrad = ctx.createLinearGradient(0, -height * 0.14, 0, height * 0.14);
-    bandGrad.addColorStop(0, "rgba(0,0,0,0)");
-    bandGrad.addColorStop(0.5, "rgba(148,163,184,0.08)");
-    bandGrad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = bandGrad;
-    ctx.fillRect(-width, -height * 0.14, width * 2, height * 0.28);
-    ctx.restore();
-
+    // 01 | INTRO — Earth Horizon with City Lights + Blazing Diagonal Meteor Arrival
+    drawEarthHorizon(ctx, width, height, baseScale, 0.68, true);
     const t = easeOutCubic(Math.min(1, p / 0.88));
-    const mx = width * (-0.06 + t * 1.12);
-    const my = height * (0.14 + t * 0.38);
-    drawMeteor(ctx, mx, my, width * 1.12, height * 0.38, meteorSize * 1.2, Math.sin(Math.min(1, p) * Math.PI), globalTime);
+    const mx = width * (-0.06 + t * 1.08);
+    const my = height * (0.1 + t * 0.36);
+    drawMeteor(ctx, mx, my, width * 1.08, height * 0.36, meteorSize * 1.15, Math.sin(Math.min(1, p) * Math.PI), globalTime);
   } else if (chapter === 1) {
-    // 02 | YOUR CIRCLE — Black-hole sphere + glowing golden accretion halo + multi-ring orbital slingshot
-    const ringX = width * 0.5;
-    const ringY = height * 0.44;
-    const ringR = baseScale * 0.26;
-    const holeR = baseScale * 0.1;
+    // 02 | YOUR CIRCLE — Crescent Planet + Thin Glowing Elliptical Orbit + Slingshot Meteor
+    const ringX = width * 0.52;
+    const ringY = height * 0.45;
+    const ringR = baseScale * 0.3;
+    const planetR = baseScale * 0.13;
 
+    // Back half of elliptical orbit
     ctx.save();
-    // Swirling golden accretion rings
-    for (let r = 0; r < 3; r++) {
-      const rx = ringR * (0.85 + r * 0.22);
-      const ry = rx * 0.32;
-      ctx.strokeStyle = `rgba(253, 210, 140, ${(0.28 - r * 0.07).toFixed(3)})`;
-      ctx.lineWidth = r === 0 ? 2 : 1.2;
-      ctx.beginPath();
-      ctx.ellipse(ringX, ringY, rx, ry, -0.24, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    // Dark eclipsed sphere with luminous golden rim
-    const holeGlow = ctx.createRadialGradient(ringX, ringY, holeR * 0.85, ringX, ringY, holeR * 1.35);
-    holeGlow.addColorStop(0, "rgba(3, 4, 10, 0.96)");
-    holeGlow.addColorStop(0.55, "rgba(253, 186, 116, 0.45)");
-    holeGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = holeGlow;
+    ctx.strokeStyle = "rgba(253, 186, 116, 0.38)";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(ringX, ringY, holeR * 1.35, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.ellipse(ringX, ringY, ringR, ringR * 0.34, -0.22, Math.PI, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
 
-    const angle = -Math.PI * 0.95 + p * Math.PI * 1.5;
-    const mx = ringX + Math.cos(angle) * ringR * 1.05;
-    const my = ringY + Math.sin(angle) * ringR * 0.38;
-    const vx = -Math.sin(angle) * ringR * 1.05;
-    const vy = Math.cos(angle) * ringR * 0.38;
-    drawMeteor(ctx, mx, my, vx, vy, meteorSize, 0.95, globalTime);
-  } else if (chapter === 2) {
-    // 03 | LIKES & SAVES — Fiery Solar Flare Limb + curved magnetic plasma loops + 22 rising embers
-    const sunR = Math.max(width, height) * 0.72;
-    const sunX = width * 0.5;
-    const sunY = height + sunR * 0.84;
+    drawCrescentPlanet(ctx, ringX, ringY, planetR);
 
-    const sunGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.88, sunX, sunY, sunR * 1.15);
-    sunGrad.addColorStop(0, "rgba(254, 240, 138, 0.55)");
-    sunGrad.addColorStop(0.35, "rgba(249, 115, 22, 0.38)");
-    sunGrad.addColorStop(0.7, "rgba(220, 38, 38, 0.14)");
-    sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Curved solar flare plasma loops erupting from bottom limb
+    // Front half of elliptical orbit
     ctx.save();
-    for (let l = 0; l < 3; l++) {
-      const lx = width * (0.28 + l * 0.22);
-      const ly = height * 0.96;
-      const archH = baseScale * (0.14 + Math.sin(p * Math.PI + l) * 0.05);
-      ctx.strokeStyle = `rgba(253, 186, 116, ${(0.35 + Math.sin(p * Math.PI) * 0.2).toFixed(3)})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(lx - baseScale * 0.06, ly);
-      ctx.quadraticCurveTo(lx, ly - archH, lx + baseScale * 0.06, ly);
-      ctx.stroke();
-    }
+    ctx.strokeStyle = "rgba(253, 210, 150, 0.55)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(ringX, ringY, ringR, ringR * 0.34, -0.22, 0, Math.PI);
+    ctx.stroke();
     ctx.restore();
 
-    for (let i = 0; i < 22; i++) {
-      const ex = width * (0.08 + ((i * 0.043 + Math.sin(i * 3.1) * 0.03) % 0.85));
-      const ey = height * ((1.05 - ((p * 0.85 + i * 0.07) % 1.05)));
-      const er = (1.8 + (i % 4) * 1.1) * (baseScale / 1080);
-      const alpha = Math.sin(((height - ey) / height) * Math.PI) * 0.78;
-      ctx.fillStyle = i % 2 === 0 ? `rgba(253, 224, 71, ${alpha.toFixed(3)})` : `rgba(249, 115, 22, ${alpha.toFixed(3)})`;
+    const angle = -Math.PI * 0.92 + p * Math.PI * 1.45;
+    const rot = -0.22;
+    const ex = Math.cos(angle) * ringR;
+    const ey = Math.sin(angle) * ringR * 0.34;
+    const mx = ringX + ex * Math.cos(rot) - ey * Math.sin(rot);
+    const my = ringY + ex * Math.sin(rot) + ey * Math.cos(rot);
+    const evx = -Math.sin(angle) * ringR;
+    const evy = Math.cos(angle) * ringR * 0.34;
+    const vx = evx * Math.cos(rot) - evy * Math.sin(rot);
+    const vy = evx * Math.sin(rot) + evy * Math.cos(rot);
+    drawMeteor(ctx, mx, my, vx, vy, meteorSize * 0.95, 0.95, globalTime);
+  } else if (chapter === 2) {
+    // 03 | LIKES & SAVES — Sunrise Flare over Earth Horizon + Rising Embers
+    drawEarthHorizon(ctx, width, height, baseScale, 0.62 + p * 0.06, true);
+    for (let i = 0; i < 18; i++) {
+      const ex = width * (0.12 + ((i * 0.048) % 0.78));
+      const ey = height * (0.95 - ((p * 0.7 + i * 0.08) % 0.75));
+      const er = (1.4 + (i % 3) * 0.9) * (baseScale / 1080);
+      const alpha = Math.sin(((height - ey) / height) * Math.PI) * 0.65;
+      ctx.fillStyle = `rgba(253, 224, 71, ${alpha.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(ex + Math.sin(p * 6 + i) * 10, ey, er, 0, Math.PI * 2);
+      ctx.arc(ex + Math.sin(p * 5 + i) * 8, ey, er, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    const mx = width * (0.1 + p * 0.85);
-    const my = height * (0.76 - p * 0.45);
-    drawMeteor(ctx, mx, my, width * 0.85, -height * 0.45, meteorSize * 1.1, 0.95, globalTime);
   } else if (chapter === 3) {
-    // 04 | IN THE DMs — Hyperdrive Speed Streaks (dense radial blue-white warp field + diagonal meteor)
+    // 04 | IN THE DMs — Hyperdrive Speed Streaks + Diagonal Meteor
     const cx = width * 0.5;
     const cy = height * 0.46;
     const warpAlpha = 0.25 + Math.sin(p * Math.PI) * 0.4;
     ctx.save();
-    for (let i = 0; i < 76; i++) {
-      const theta = (i / 76) * Math.PI * 2 + (i % 3) * 0.04;
+    for (let i = 0; i < 82; i++) {
+      const theta = (i / 82) * Math.PI * 2 + (i % 3) * 0.04;
       const r0 = baseScale * (0.1 + ((p * 1.8 + i * 0.09) % 0.65));
       const r1 = r0 + baseScale * (0.1 + (i % 4) * 0.04);
       ctx.strokeStyle =
         i % 3 === 0
           ? `rgba(224, 242, 254, ${(warpAlpha * 0.9).toFixed(3)})`
-          : `rgba(147, 197, 253, ${(warpAlpha * 0.65).toFixed(3)})`;
+          : `rgba(147, 197, 253, ${(warpAlpha * 0.6).toFixed(3)})`;
       ctx.lineWidth = i % 4 === 0 ? 1.8 : 1.1;
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(theta) * r0, cy + Math.sin(theta) * r0);
@@ -665,37 +791,48 @@ function drawCosmicEvent(
     ctx.restore();
     drawMeteor(ctx, width * (0.86 - p * 0.72), height * (0.2 + p * 0.54), -width * 0.72, height * 0.54, meteorSize, 0.9, globalTime);
   } else if (chapter === 4) {
-    // 05 | TOP LIKED CREATORS — Two-Asteroid Collision + Tilted Concentric Shockwave Rings + 26 Sparks
+    // 05 | TOP LIKED CREATORS — Shaded Asteroid Field + Collision Shockwave
     const impactX = width * 0.5;
     const impactY = height * 0.46;
     const impactP = 0.22;
 
-    const drawRock = (rx: number, ry: number, rad: number, rot: number) => {
+    const drawShadedAsteroid = (rx: number, ry: number, rad: number, rot: number) => {
       ctx.save();
-      ctx.fillStyle = "rgba(30, 34, 42, 0.85)";
-      ctx.strokeStyle = "rgba(253, 186, 116, 0.45)";
-      ctx.lineWidth = 1.5;
+      ctx.translate(rx, ry);
+      ctx.rotate(rot);
       ctx.beginPath();
-      for (let a = 0; a < 8; a++) {
-        const ang = (a / 8) * Math.PI * 2 + rot;
-        const rr = rad * (0.76 + (a % 3) * 0.22);
-        const ax = rx + Math.cos(ang) * rr;
-        const ay = ry + Math.sin(ang) * rr;
+      for (let a = 0; a < 10; a++) {
+        const ang = (a / 10) * Math.PI * 2;
+        const rr = rad * (0.72 + ((a * 7) % 5) * 0.08);
+        const ax = Math.cos(ang) * rr;
+        const ay = Math.sin(ang) * rr * 0.78;
         if (a === 0) ctx.moveTo(ax, ay);
         else ctx.lineTo(ax, ay);
       }
       ctx.closePath();
+      const rockGrad = ctx.createLinearGradient(-rad, -rad, rad, rad);
+      rockGrad.addColorStop(0, "#57534e");
+      rockGrad.addColorStop(0.45, "#292524");
+      rockGrad.addColorStop(1, "#09090b");
+      ctx.fillStyle = rockGrad;
       ctx.fill();
+      ctx.strokeStyle = "rgba(253, 210, 150, 0.32)";
+      ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.restore();
     };
+
+    // Ambient floating companion rocks
+    drawShadedAsteroid(width * 0.22, height * 0.32, baseScale * 0.022, p * 0.8);
+    drawShadedAsteroid(width * 0.78, height * 0.28, baseScale * 0.026, -p * 0.7);
+    drawShadedAsteroid(width * 0.72, height * 0.68, baseScale * 0.018, p * 1.1);
 
     if (p < impactP) {
       const t = p / impactP;
       const mx = width * (0.08 + t * 0.42);
       const my = height * (0.2 + t * 0.26);
-      drawMeteor(ctx, mx, my, 1, 0.62, meteorSize * 1.25, 1, globalTime);
-      drawRock(impactX + (1 - t) * width * 0.14, impactY, baseScale * 0.045, p * 2);
+      drawMeteor(ctx, mx, my, 1, 0.62, meteorSize * 1.2, 1, globalTime);
+      drawShadedAsteroid(impactX + (1 - t) * width * 0.12, impactY, baseScale * 0.065, p * 1.2);
     } else {
       const since = (p - impactP) / (1 - impactP);
       if (since < 0.28) {
@@ -704,11 +841,9 @@ function drawCosmicEvent(
         shakeY = Math.cos(since * 110) * mag;
       }
 
-      // Separating fractured rock halves
-      drawRock(impactX - since * width * 0.18, impactY - since * 24, baseScale * 0.04, -since * 2);
-      drawRock(impactX + since * width * 0.2, impactY + since * 20, baseScale * 0.036, since * 2.4);
+      drawShadedAsteroid(impactX - since * width * 0.16, impactY - since * 20, baseScale * 0.055, -since * 1.8);
+      drawShadedAsteroid(impactX + since * width * 0.18, impactY + since * 18, baseScale * 0.042, since * 2.1);
 
-      // Fiery core flash
       if (since < 0.35) {
         const fAlpha = (1 - since / 0.35) * 0.85;
         const fGrad = ctx.createRadialGradient(impactX, impactY, 2, impactX, impactY, baseScale * 0.16);
@@ -721,101 +856,59 @@ function drawCosmicEvent(
         ctx.fill();
       }
 
-      // Tilted concentric shockwave rings (matches panel 05!)
       const ringT = easeOutCubic(Math.min(1, since * 1.3));
-      const ringAlpha = Math.max(0, 1 - ringT) * 0.8;
+      const ringAlpha = Math.max(0, 1 - ringT) * 0.75;
       ctx.save();
       for (let r = 0; r < 2; r++) {
-        const rr = baseScale * (0.04 + ringT * (0.52 - r * 0.15));
+        const rr = baseScale * (0.04 + ringT * (0.5 - r * 0.14));
         ctx.strokeStyle = `rgba(253, 210, 150, ${(ringAlpha * (1 - r * 0.3)).toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.5, (4.5 - r * 1.5) * (1 - ringT));
+        ctx.lineWidth = Math.max(1.2, (4 - r * 1.4) * (1 - ringT));
         ctx.beginPath();
         ctx.ellipse(impactX, impactY, rr * 0.65, rr, -0.25, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      for (let s = 0; s < 26; s++) {
-        const ang = (s / 26) * Math.PI * 2 + 0.31;
-        const dist = baseScale * (0.03 + easeOutCubic(since) * (0.38 + (s % 4) * 0.12));
+      for (let s = 0; s < 22; s++) {
+        const ang = (s / 22) * Math.PI * 2 + 0.31;
+        const dist = baseScale * (0.03 + easeOutCubic(since) * (0.36 + (s % 4) * 0.1));
         const sx = impactX + Math.cos(ang) * dist;
-        const sy = impactY + Math.sin(ang) * dist + since * since * 28;
-        const sa = Math.max(0, 1 - since * 1.15) * 0.9;
+        const sy = impactY + Math.sin(ang) * dist + since * since * 24;
+        const sa = Math.max(0, 1 - since * 1.15) * 0.88;
         ctx.fillStyle = s % 2 === 0 ? `rgba(253, 224, 71, ${sa.toFixed(3)})` : `rgba(249, 115, 22, ${sa.toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(1, 3.2 * (1 - since)), 0, Math.PI * 2);
+        ctx.arc(sx, sy, Math.max(1, 2.8 * (1 - since)), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
   } else if (chapter === 5) {
-    // 06 | TOP SEARCHES — Meteor Sweep & Glittering Stardust Fan
-    const mx = width * (0.86 - p * 0.74);
-    const my = height * (0.22 + p * 0.56);
-    // Broad glittering stardust fan left in the wake
-    for (let d = 0; d < 48; d++) {
-      const t = (d + 1) / 48;
-      const spread = (Math.sin(d * 5.7) * 0.5 + 0.5) * baseScale * 0.12 * t;
-      const dx = mx + width * 0.55 * t + Math.cos(d * 2.3) * spread;
-      const dy = my - height * 0.42 * t + Math.sin(d * 3.1) * spread;
-      if (dx < 0 || dx > width || dy < 0 || dy > height) continue;
-      const da = Math.max(0, (1 - t * 0.7) * 0.75);
-      ctx.fillStyle = d % 3 === 0 ? `rgba(254, 240, 138, ${da.toFixed(3)})` : `rgba(253, 186, 116, ${(da * 0.8).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(dx, dy, (1 + (d % 3) * 0.8) * (baseScale / 1080), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    drawMeteor(ctx, mx, my, -0.74, 0.56, meteorSize * 1.05, 0.92, globalTime);
+    // 06 | TOP SEARCHES — Photorealistic Tilted Spiral Galaxy in Black Space
+    drawSpiralGalaxy(ctx, width * 0.54, height * 0.48, baseScale * 0.36, p * 0.18);
   } else if (chapter === 6) {
-    // 07 | IG CHARACTER — Supernova Core (radiant star + anamorphic flare spikes + fiery expanding ring)
-    const cx = width * 0.5;
-    const cy = height * 0.45;
-    const bloom = easeOutCubic(Math.min(1, p * 1.35));
-    const coreR = baseScale * (0.06 + bloom * 0.44);
-    const fade = 1 - bloom * 0.45;
-
-    const supGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, coreR);
-    supGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.55 * fade).toFixed(3)})`);
-    supGrad.addColorStop(0.25, `rgba(253, 224, 71, ${(0.35 * fade).toFixed(3)})`);
-    supGrad.addColorStop(0.6, `rgba(249, 115, 22, ${(0.18 * fade).toFixed(3)})`);
-    supGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = supGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Anamorphic horizontal & vertical flare spikes + radial rays
-    ctx.save();
-    const spikeLen = baseScale * (0.28 + bloom * 0.2);
-    const hSpike = ctx.createLinearGradient(cx - spikeLen, cy, cx + spikeLen, cy);
-    hSpike.addColorStop(0, "rgba(255,255,255,0)");
-    hSpike.addColorStop(0.5, `rgba(255, 237, 213, ${(0.5 * fade).toFixed(3)})`);
-    hSpike.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.strokeStyle = hSpike;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - spikeLen, cy);
-    ctx.lineTo(cx + spikeLen, cy);
-    ctx.stroke();
-
-    // Expanding fiery plasma ring
-    ctx.strokeStyle = `rgba(253, 186, 116, ${(0.48 * (1 - bloom * 0.7)).toFixed(3)})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseScale * (0.05 + bloom * 0.32), 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    // 07 | IG CHARACTER — Deep Cosmic Dust Pillars & Telescope Nebula
+    const clouds = [
+      { x: 0.36, y: 0.58, r: 0.34, c: "rgba(224, 122, 79, 0.18)" },
+      { x: 0.48, y: 0.46, r: 0.28, c: "rgba(244, 114, 182, 0.14)" },
+      { x: 0.6, y: 0.36, r: 0.32, c: "rgba(56, 189, 248, 0.14)" },
+      { x: 0.44, y: 0.5, r: 0.18, c: "rgba(253, 224, 170, 0.2)" },
+    ];
+    clouds.forEach((cl, idx) => {
+      const cx = width * (cl.x + Math.sin(p * 2 + idx) * 0.02);
+      const cy = height * (cl.y + Math.cos(p * 2 + idx) * 0.02);
+      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, baseScale * cl.r);
+      grad.addColorStop(0, cl.c);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+    });
+  } else if (chapter === 7) {
+    // 08 | THAT'S A WRAP — Atmospheric Earth Horizon + City Lights + Sunrise Glint
+    drawEarthHorizon(ctx, width, height, baseScale, 0.55, true);
   } else {
-    // 08 | THAT'S A WRAP & SUMMARY — Distant Comet Skimming Golden Horizon + Rising Embers
-    const mx = width * (0.85 - p * 0.75);
-    const my = height * (0.26 + Math.sin(p * Math.PI) * 0.08);
-    drawMeteor(ctx, mx, my, -0.75, 0.15, meteorSize * 0.95, 0.88, globalTime);
-    for (let i = 0; i < 18; i++) {
-      const ex = width * (0.1 + ((i * 0.052) % 0.82));
-      const ey = height * (0.98 - ((p * 0.65 + i * 0.08) % 0.85));
-      const ea = Math.sin(((height - ey) / height) * Math.PI) * 0.65;
-      ctx.fillStyle = `rgba(253, 224, 71, ${ea.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 2.2 * (baseScale / 1080), 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // 09 | EXPORT SUMMARY — Solitary Ice-White Comet Gliding Across Black Space
+    const mx = width * (0.78 - p * 0.55);
+    const my = height * (0.38 + p * 0.18);
+    drawMeteor(ctx, mx, my, -0.55, 0.18, meteorSize * 0.85, 0.9, globalTime);
   }
 
   return { shakeX, shakeY };
