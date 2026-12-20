@@ -25,6 +25,9 @@ import {
   buildWrappedSlides,
   downloadWrappedVideo,
   drawSlideToCanvas,
+  getChapterAtMs,
+  getTotalVideoMs,
+  preloadCosmicAssets,
   startWrappedSynthTrack,
   type CardRatio,
   type MusicTrackId,
@@ -64,7 +67,6 @@ const RATIO_OPTIONS: Array<{
     },
   ];
 
-const MS_PER_CHAPTER = 3000;
 
 function formatVideoTime(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -109,7 +111,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
     () => buildWrappedSlides(effectiveData, { hideNames }),
     [effectiveData, hideNames]
   );
-  const totalMs = slides.length * MS_PER_CHAPTER;
+  const totalMs = getTotalVideoMs(slides.length);
 
   useEffect(() => {
     if (!trackMenuOpen && !designMenuOpen) return;
@@ -213,11 +215,22 @@ export function StoryDeck({ data }: StoryDeckProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ms = elapsedMs;
-    const idx = Math.min(slides.length - 1, Math.floor(ms / MS_PER_CHAPTER));
+    const { slideIndex: idx, slideProgress: rawProgress } = getChapterAtMs(
+      ms,
+      slides.length
+    );
     // Show a crisp settled preview frame at 0ms when paused
-    const rawProgress = (ms % MS_PER_CHAPTER) / MS_PER_CHAPTER;
     const progress = !isPlaying && ms === 0 ? 0.58 : rawProgress;
     drawSlideToCanvas(canvas, slides, idx, ratio, progress, designId);
+    let cancelled = false;
+    void preloadCosmicAssets().then(() => {
+      if (!cancelled && canvasRef.current) {
+        drawSlideToCanvas(canvasRef.current, slides, idx, ratio, progress, designId);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [elapsedMs, slides, ratio, isPlaying, designId]);
 
   // 60fps Video Playback Loop
@@ -241,11 +254,10 @@ export function StoryDeck({ data }: StoryDeckProps) {
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const idx = Math.min(
-          slides.length - 1,
-          Math.floor(nextMs / MS_PER_CHAPTER)
+        const { slideIndex: idx, slideProgress: progress } = getChapterAtMs(
+          nextMs,
+          slides.length
         );
-        const progress = (nextMs % MS_PER_CHAPTER) / MS_PER_CHAPTER;
         drawSlideToCanvas(canvas, slides, idx, ratio, progress, designId);
       }
       rafId = requestAnimationFrame(tick);

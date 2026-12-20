@@ -1,6 +1,16 @@
 import JSZip from "jszip";
 import type { WrappedReportData } from "@/types";
 import { formatCompactCount, formatCount } from "@/lib/formatters";
+import {
+  getChapterAtMs,
+  getTotalVideoMs,
+} from "./cosmic/types";
+import { drawParallaxStarfield } from "./cosmic/starfield";
+import { drawCelestialStory } from "./cosmic/celestial";
+import { drawInterstellarChapterLayout } from "./cosmic/chapterLayout";
+import { preloadCosmicAssets } from "./cosmic/assets";
+
+export { getChapterAtMs, getTotalVideoMs, preloadCosmicAssets };
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
@@ -950,6 +960,45 @@ export function drawSlideToCanvas(
   const cx = width * 0.5;
   const cy = height * 0.47;
 
+  // Interstellar-style layered cosmic pipeline for the default "editorial" design
+  if ((designId as VideoDesignId) === "editorial") {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, width, height);
+
+    drawParallaxStarfield(
+      ctx,
+      width,
+      height,
+      cam,
+      slideIndex % 9,
+      p,
+      globalTime
+    );
+
+    drawCelestialStory(
+      ctx,
+      width,
+      height,
+      baseScale,
+      cam,
+      slideIndex % 9,
+      p,
+      globalTime
+    );
+
+    drawInterstellarChapterLayout(
+      ctx,
+      slide,
+      slideIndex % 9,
+      width,
+      height,
+      baseScale,
+      p,
+      isAnimated
+    );
+    return;
+  }
+
   // 1. Pure Pitch-Black Universe Void Base
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, width, height);
@@ -1046,7 +1095,7 @@ export function drawSlideToCanvas(
   const isCompactHeight = height <= width;
 
   // Eyebrow (Editorial renders its own top header bar)
-  if (designId !== "editorial") {
+  if ((designId as VideoDesignId) !== "editorial") {
     const eyebrowAlpha = isAnimated ? easeOutCubic(segmentProgress(p, 0.0, 0.16)) : 1;
     const eyebrowExit = isAnimated && p > 0.86 ? 1 - (p - 0.86) / 0.14 : 1;
     const eyebrowY = Math.round(height * (isCompactHeight ? 0.075 : 0.082));
@@ -1213,7 +1262,7 @@ export function drawSlideToCanvas(
     });
   };
 
-  if (designId === "editorial") {
+  if ((designId as VideoDesignId) === "editorial") {
     // 1. EDITORIAL CLASSIC: Centered Hero Stat + Bottom Divider Row (or 2-Col Serif Split for Leaderboards)
     const cream = "#f5efe6";
     const accent = "#e07a4f";
@@ -2971,11 +3020,12 @@ export async function downloadWrappedVideo(
     throw new Error("Video recording is not supported in this browser.");
   }
 
+  await preloadCosmicAssets();
+
   const canvas = document.createElement("canvas");
   drawSlideToCanvas(canvas, slides, 0, ratio, 0, designId);
 
-  const msPerSlide = 3000;
-  const totalMs = slides.length * msPerSlide;
+  const totalMs = getTotalVideoMs(slides.length);
 
   const videoStream = canvas.captureStream(60);
   const audio = withMusic ? startWrappedSynthTrack(totalMs, { trackId }) : null;
@@ -3016,11 +3066,10 @@ export async function downloadWrappedVideo(
         resolve();
         return;
       }
-      const slideIdx = Math.min(
-        slides.length - 1,
-        Math.floor(elapsed / msPerSlide)
+      const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
+        elapsed,
+        slides.length
       );
-      const slideProgress = (elapsed % msPerSlide) / msPerSlide;
       drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
       onProgress?.(Math.round((elapsed / totalMs) * 100));
       requestAnimationFrame(tick);
