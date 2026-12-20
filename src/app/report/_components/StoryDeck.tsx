@@ -20,13 +20,16 @@ import {
 import { Button } from "@/components";
 import { anonymizeReportData } from "@/lib/analytics/anonymize";
 import {
+  CAPTURED_TOTAL_MS,
   MUSIC_TRACKS,
   VIDEO_DESIGNS,
   buildWrappedSlides,
   downloadWrappedVideo,
   drawSlideToCanvas,
+  getCapturedAtMs,
   getChapterAtMs,
   getTotalVideoMs,
+  preloadCapturedAssets,
   preloadCosmicAssets,
   startWrappedSynthTrack,
   type CardRatio,
@@ -111,7 +114,10 @@ export function StoryDeck({ data }: StoryDeckProps) {
     () => buildWrappedSlides(effectiveData, { hideNames }),
     [effectiveData, hideNames]
   );
-  const totalMs = getTotalVideoMs(slides.length);
+  const totalMs =
+    designId === "captured"
+      ? CAPTURED_TOTAL_MS
+      : getTotalVideoMs(slides.length);
   const isCosmicLocked = designId === "editorial";
   const effectiveTrackId: MusicTrackId = isCosmicLocked ? "memories" : trackId;
 
@@ -217,15 +223,23 @@ export function StoryDeck({ data }: StoryDeckProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ms = elapsedMs;
-    const { slideIndex: idx, slideProgress: rawProgress } = getChapterAtMs(
-      ms,
-      slides.length
-    );
+    const { idx, rawProgress } =
+      designId === "captured"
+        ? (() => {
+            const c = getCapturedAtMs(ms);
+            return { idx: c.sceneIndex, rawProgress: c.sceneProgress };
+          })()
+        : (() => {
+            const ch = getChapterAtMs(ms, slides.length);
+            return { idx: ch.slideIndex, rawProgress: ch.slideProgress };
+          })();
     // Show a crisp settled preview frame at 0ms when paused
     const progress = !isPlaying && ms === 0 ? 0.58 : rawProgress;
     drawSlideToCanvas(canvas, slides, idx, ratio, progress, designId);
     let cancelled = false;
-    void preloadCosmicAssets().then(() => {
+    const loader =
+      designId === "captured" ? preloadCapturedAssets() : preloadCosmicAssets();
+    void loader.then(() => {
       if (!cancelled && canvasRef.current) {
         drawSlideToCanvas(canvasRef.current, slides, idx, ratio, progress, designId);
       }
@@ -256,11 +270,16 @@ export function StoryDeck({ data }: StoryDeckProps) {
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const { slideIndex: idx, slideProgress: progress } = getChapterAtMs(
-          nextMs,
-          slides.length
-        );
-        drawSlideToCanvas(canvas, slides, idx, ratio, progress, designId);
+        if (designId === "captured") {
+          const { sceneIndex, sceneProgress } = getCapturedAtMs(nextMs);
+          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+        } else {
+          const { slideIndex: idx, slideProgress: progress } = getChapterAtMs(
+            nextMs,
+            slides.length
+          );
+          drawSlideToCanvas(canvas, slides, idx, ratio, progress, designId);
+        }
       }
       rafId = requestAnimationFrame(tick);
     };

@@ -9,20 +9,32 @@ import { drawParallaxStarfield } from "./cosmic/starfield";
 import { drawCelestialStory } from "./cosmic/celestial";
 import { drawInterstellarChapterLayout } from "./cosmic/chapterLayout";
 import { preloadCosmicAssets } from "./cosmic/assets";
+import { preloadCapturedAssets } from "./captured/assets";
+import { CAPTURED_TOTAL_MS, getCapturedAtMs } from "./captured/timeline";
+import { drawCapturedScene } from "./captured/scenes";
 
-export { getChapterAtMs, getTotalVideoMs, preloadCosmicAssets };
+export {
+  CAPTURED_TOTAL_MS,
+  getCapturedAtMs,
+  getChapterAtMs,
+  getTotalVideoMs,
+  preloadCapturedAssets,
+  preloadCosmicAssets,
+};
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
 export type VideoDesignId =
   | "spotlight"
   | "editorial"
+  | "captured"
   | "bento"
   | "timeline"
   | "kinetic";
 
 export const VIDEO_DESIGNS: Array<{ id: VideoDesignId; label: string }> = [
   { id: "editorial", label: "Editorial Classic" },
+  { id: "captured", label: "Captured · Journey" },
   { id: "spotlight", label: "Hero Spotlight" },
   { id: "bento", label: "Bento Showcase" },
   { id: "timeline", label: "HUD Telemetry" },
@@ -959,6 +971,12 @@ export function drawSlideToCanvas(
   };
   const cx = width * 0.5;
   const cy = height * 0.47;
+
+  // "Captured — Your Instagram Journey" theme
+  if ((designId as VideoDesignId) === "captured") {
+    drawCapturedScene(ctx, slides, slideIndex, p, width, height, isAnimated);
+    return;
+  }
 
   // Interstellar-style layered cosmic pipeline for the default "editorial" design
   if ((designId as VideoDesignId) === "editorial") {
@@ -3020,12 +3038,19 @@ export async function downloadWrappedVideo(
     throw new Error("Video recording is not supported in this browser.");
   }
 
-  await preloadCosmicAssets();
+  if (designId === "captured") {
+    await preloadCapturedAssets();
+  } else {
+    await preloadCosmicAssets();
+  }
 
   const canvas = document.createElement("canvas");
   drawSlideToCanvas(canvas, slides, 0, ratio, 0, designId);
 
-  const totalMs = getTotalVideoMs(slides.length);
+  const totalMs =
+    designId === "captured"
+      ? CAPTURED_TOTAL_MS
+      : getTotalVideoMs(slides.length);
 
   const videoStream = canvas.captureStream(60);
   const audio = withMusic ? startWrappedSynthTrack(totalMs, { trackId }) : null;
@@ -3061,16 +3086,25 @@ export async function downloadWrappedVideo(
     const tick = () => {
       const elapsed = performance.now() - start;
       if (elapsed >= totalMs) {
-        drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1, designId);
+        if (designId === "captured") {
+          drawSlideToCanvas(canvas, slides, 8, ratio, 1, designId);
+        } else {
+          drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1, designId);
+        }
         onProgress?.(100);
         resolve();
         return;
       }
-      const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
-        elapsed,
-        slides.length
-      );
-      drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
+      if (designId === "captured") {
+        const { sceneIndex, sceneProgress } = getCapturedAtMs(elapsed);
+        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+      } else {
+        const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
+          elapsed,
+          slides.length
+        );
+        drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
+      }
       onProgress?.(Math.round((elapsed / totalMs) * 100));
       requestAnimationFrame(tick);
     };
