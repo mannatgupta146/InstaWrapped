@@ -106,15 +106,15 @@ function drawRightFeatureAsset(
     return;
   }
 
-  // Portrait framing: anchor toward lower-right so upper/left text stays unobstructed
-  const fitScale = Math.max((width * 1.15) / img.naturalWidth, (height * 0.58) / img.naturalHeight);
+  // Portrait framing: anchor toward lower-right so upper/mid text stays unobstructed
+  const fitScale = Math.max((width * 1.12) / img.naturalWidth, (height * 0.54) / img.naturalHeight);
   const drawW = img.naturalWidth * fitScale * scaleMult;
   const drawH = img.naturalHeight * fitScale * scaleMult;
 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
   ctx.globalCompositeOperation = "screen";
-  ctx.translate(width * 0.72 + offsetX, height * 0.72 + offsetY);
+  ctx.translate(width * 0.74 + offsetX, height * 0.79 + offsetY);
   if (rotation !== 0) ctx.rotate(rotation);
   ctx.drawImage(img, -drawW * 0.65, -drawH * 0.5, drawW, drawH);
   ctx.restore();
@@ -173,37 +173,18 @@ export function drawCelestialStory(
       );
     }
 
-    // Meteor sweeping along a smooth curved orbital slingshot around the planet
-    const evalOrbit = (u: number) => {
-      const t = easeInOutCubic(Math.max(0, Math.min(1, u)));
-      if (isPortrait) {
-        return {
-          x: width * (0.14 + t * 0.76),
-          y: height * (0.50 + Math.sin(t * Math.PI) * 0.11 - t * 0.04),
-        };
-      }
-      // Quadratic Bezier curving from upper-mid (0.44, 0.14) around the planet's lower-left limb to (0.88, 0.84)
-      const p0x = 0.44;
-      const p0y = 0.14;
-      const p1x = 0.47;
-      const p1y = 0.68;
-      const p2x = 0.88;
-      const p2y = 0.84;
-      const omt = 1 - t;
-      return {
-        x: width * (omt * omt * p0x + 2 * omt * t * p1x + t * t * p2x),
-        y: height * (omt * omt * p0y + 2 * omt * t * p1y + t * t * p2y),
-      };
-    };
-
-    const pos = evalOrbit(p);
-    const nextPos = evalOrbit(Math.min(1, p + 0.015));
-    const prevPos = evalOrbit(Math.max(0, p - 0.015));
-    const angle = Math.atan2(nextPos.y - prevPos.y, nextPos.x - prevPos.x);
-    const meteorLen =
-      baseScale * 0.35 * (0.82 + Math.sin(easeInOutCubic(p) * Math.PI) * 0.26);
+    // Straight diagonal hypersonic meteor streak past the planet (no circular curve)
+    const t = easeInOutCubic(Math.max(0, Math.min(1, p)));
+    const startX = width * (isPortrait ? 0.14 : 0.36);
+    const startY = height * (isPortrait ? 0.48 : 0.16);
+    const endX = width * (isPortrait ? 0.88 : 0.86);
+    const endY = height * (isPortrait ? 0.64 : 0.72);
+    const mx = startX + (endX - startX) * t;
+    const my = startY + (endY - startY) * t;
+    const angle = Math.atan2(endY - startY, endX - startX);
+    const meteorLen = baseScale * 0.36 * (0.85 + t * 0.25);
     const fade = p < 0.08 ? p / 0.08 : p > 0.9 ? (1 - p) / 0.1 : 1;
-    drawMeteorPlate(ctx, pos.x, pos.y, angle, meteorLen, 0.9 * fade);
+    drawMeteorPlate(ctx, mx, my, angle, meteorLen, 0.9 * fade);
     return;
   }
 

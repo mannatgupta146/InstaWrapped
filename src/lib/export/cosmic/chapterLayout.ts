@@ -189,14 +189,12 @@ export function drawInterstellarChapterLayout(
   );
   const eyebrowY = Math.round(height * (isPortrait ? 0.068 : 0.085));
 
-  if (chapter !== 7) {
-    ctx.save();
-    ctx.globalAlpha = enter(0.0, 0.14) * globalExit;
-    ctx.fillStyle = TEXT_MUTED;
-    ctx.font = `600 ${eyebrowSize}px ${SANS_FONT}`;
-    ctx.fillText(eyebrowText, marginX, eyebrowY);
-    ctx.restore();
-  }
+  ctx.save();
+  ctx.globalAlpha = enter(0.0, 0.14) * globalExit;
+  ctx.fillStyle = TEXT_MUTED;
+  ctx.font = `600 ${eyebrowSize}px ${SANS_FONT}`;
+  ctx.fillText(eyebrowText, marginX, eyebrowY);
+  ctx.restore();
 
   // =========================================================================
   // 01 · INTRO — Strong opening editorial composition above Earth horizon
@@ -224,7 +222,7 @@ export function drawInterstellarChapterLayout(
 
     // Dynamic username + intro subtitle
     const handleSz = Math.round(height * (isPortrait ? 0.032 : 0.038));
-    const handleY = Math.round(titleY + titleSz * 1.85);
+    const handleY = Math.round(titleY + titleSz * 2.08);
     const subSz = Math.round(height * (isPortrait ? 0.021 : 0.026));
     ctx.save();
     ctx.globalAlpha = enter(0.1, 0.28) * globalExit;
@@ -314,7 +312,7 @@ export function drawInterstellarChapterLayout(
 
     const pairY = Math.round(height * (isPortrait ? 0.31 : 0.42));
     const heroIdeal = Math.round(height * (isPortrait ? 0.088 : 0.106));
-    const colW = Math.round(leftZoneW * 0.52);
+    const colW = Math.round(leftZoneW * 0.62);
 
     const animFollowers = isAnimated
       ? animateNumericText(followersVal, enter(0.1, 0.44))
@@ -323,10 +321,11 @@ export function drawInterstellarChapterLayout(
       ? animateNumericText(followingCell.value, enter(0.14, 0.48))
       : followingCell.value;
 
+    const maxHeroW = isPortrait ? fullW * 0.9 : colW * 0.9;
     const fSz1 = fitFontSize(
       ctx,
       animFollowers,
-      colW * 0.9,
+      maxHeroW,
       heroIdeal,
       Math.round(height * 0.05),
       (s) => `600 ${s}px ${SERIF_FONT}`
@@ -334,7 +333,7 @@ export function drawInterstellarChapterLayout(
     const fSz2 = fitFontSize(
       ctx,
       animFollowing,
-      colW * 0.9,
+      maxHeroW,
       Math.round(heroIdeal * 0.88),
       Math.round(height * 0.045),
       (s) => `600 ${s}px ${SERIF_FONT}`
@@ -343,23 +342,46 @@ export function drawInterstellarChapterLayout(
     const lblSz = Math.round(height * (isPortrait ? 0.022 : 0.027));
     ctx.save();
     ctx.globalAlpha = enter(0.08, 0.28) * globalExit;
-    ctx.fillStyle = GOLD_HERO;
-    ctx.font = `600 ${fSz1}px ${SERIF_FONT}`;
-    ctx.fillText(animFollowers, marginX, pairY);
-    ctx.fillStyle = TEXT_MUTED;
-    ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
-    ctx.fillText(followersLbl || "Followers", marginX, pairY + lblSz * 1.55);
 
-    ctx.fillStyle = TEXT_WHITE;
-    ctx.font = `600 ${fSz2}px ${SERIF_FONT}`;
-    ctx.fillText(animFollowing, marginX + colW, pairY);
-    ctx.fillStyle = TEXT_MUTED;
-    ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
-    ctx.fillText(followingCell.label, marginX + colW, pairY + lblSz * 1.55);
+    if (isPortrait) {
+      const y1 = Math.round(height * 0.31);
+      const y2 = Math.round(height * 0.465);
 
-    // Subtle hairline separator
-    ctx.fillStyle = HAIRLINE;
-    ctx.fillRect(marginX, pairY + lblSz * 2.8, leftZoneW * 0.92, 1);
+      ctx.fillStyle = GOLD_HERO;
+      ctx.font = `600 ${fSz1}px ${SERIF_FONT}`;
+      ctx.fillText(animFollowers, marginX, y1);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText(followersLbl || "Followers", marginX, y1 + lblSz * 1.55);
+
+      ctx.fillStyle = TEXT_WHITE;
+      ctx.font = `600 ${fSz2}px ${SERIF_FONT}`;
+      ctx.fillText(animFollowing, marginX, y2);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText(followingCell.label, marginX, y2 + lblSz * 1.55);
+
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(marginX, y2 + lblSz * 2.75, fullW * 0.92, 1);
+    } else {
+      ctx.fillStyle = GOLD_HERO;
+      ctx.font = `600 ${fSz1}px ${SERIF_FONT}`;
+      ctx.fillText(animFollowers, marginX, pairY);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText(followersLbl || "Followers", marginX, pairY + lblSz * 1.55);
+
+      ctx.fillStyle = TEXT_WHITE;
+      ctx.font = `600 ${fSz2}px ${SERIF_FONT}`;
+      ctx.fillText(animFollowing, marginX + colW, pairY);
+      ctx.fillStyle = TEXT_MUTED;
+      ctx.font = `500 ${lblSz}px ${SANS_FONT}`;
+      ctx.fillText(followingCell.label, marginX + colW, pairY + lblSz * 1.55);
+
+      // Subtle hairline separator
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(marginX, pairY + lblSz * 2.8, leftZoneW * 0.98, 1);
+    }
     ctx.restore();
 
     // Supporting relationship metrics (Mutuals, Non-Mutuals, Fans)
@@ -368,7 +390,7 @@ export function drawInterstellarChapterLayout(
         ctx,
         restCells,
         marginX,
-        Math.round(height * (isPortrait ? 0.51 : 0.68)),
+        Math.round(height * (isPortrait ? 0.595 : 0.68)),
         leftZoneW * 0.96,
         restCells.length,
         Math.round(height * 0.09),
@@ -581,7 +603,7 @@ export function drawInterstellarChapterLayout(
     ctx.restore();
 
     // #1 Dominant Creator (~2x visual prominence)
-    const creatorY = Math.round(height * (isPortrait ? 0.235 : 0.285));
+    const creatorY = Math.round(height * (isPortrait ? 0.255 : 0.285));
     const topCreatorSz = fitFontSize(
       ctx,
       `#1  ${slide.title}`,
@@ -603,7 +625,7 @@ export function drawInterstellarChapterLayout(
       Math.round(height * 0.055),
       (s) => `600 ${s}px ${SERIF_FONT}`
     );
-    const heroY = Math.round(creatorY + heroSz * 1.08);
+    const heroY = Math.round(creatorY + heroSz * (isPortrait ? 1.22 : 1.08));
     const lblSz = Math.round(height * (isPortrait ? 0.024 : 0.03));
 
     ctx.save();
@@ -627,7 +649,12 @@ export function drawInterstellarChapterLayout(
     ctx.fillText(likesWord || "likes", marginX + numW + 14, heroY);
 
     ctx.fillStyle = HAIRLINE;
-    ctx.fillRect(marginX, heroY + height * 0.035, leftZoneW * 0.86, 1);
+    ctx.fillRect(
+      marginX,
+      heroY + height * (isPortrait ? 0.045 : 0.035),
+      leftZoneW * (isPortrait ? 0.84 : 0.86),
+      1
+    );
     ctx.restore();
 
     if (slide.list?.length && slide.list.length > 1) {
@@ -635,10 +662,10 @@ export function drawInterstellarChapterLayout(
         ctx,
         slide.list.slice(1, 5),
         marginX,
-        Math.round(heroY + height * 0.09),
-        leftZoneW * 0.86,
-        Math.round(height * (isPortrait ? 0.052 : 0.068)),
-        Math.round(height * (isPortrait ? 0.024 : 0.03)),
+        Math.round(heroY + height * (isPortrait ? 0.115 : 0.09)),
+        leftZoneW * (isPortrait ? 0.84 : 0.86),
+        Math.round(height * 0.068),
+        Math.round(height * (isPortrait ? 0.025 : 0.03)),
         enter,
         globalExit
       );
@@ -716,10 +743,16 @@ export function drawInterstellarChapterLayout(
     ctx.restore();
 
     const rightX = isPortrait ? marginX : marginX + Math.round(fullW * 0.52);
-    const rightY = isPortrait ? Math.round(height * 0.56) : Math.round(height * 0.34);
+    const rightY = isPortrait ? Math.round(height * 0.485) : Math.round(height * 0.34);
     const rightW = isPortrait ? fullW : Math.round(fullW * 0.48);
 
-    if (!isPortrait) {
+    if (isPortrait) {
+      ctx.save();
+      ctx.globalAlpha = enter(0.12, 0.3) * globalExit;
+      ctx.fillStyle = HAIRLINE;
+      ctx.fillRect(marginX, heroY + lblSz * 2.75, fullW, 1);
+      ctx.restore();
+    } else {
       ctx.save();
       ctx.globalAlpha = enter(0.12, 0.3) * globalExit;
       ctx.fillStyle = HAIRLINE;
@@ -732,9 +765,9 @@ export function drawInterstellarChapterLayout(
         ctx,
         slide.list.slice(0, 5),
         rightX,
-        rightY + Math.round(height * 0.04),
+        rightY + Math.round(height * (isPortrait ? 0.03 : 0.04)),
         rightW,
-        Math.round(height * (isPortrait ? 0.052 : 0.072)),
+        Math.round(height * (isPortrait ? 0.064 : 0.072)),
         Math.round(height * (isPortrait ? 0.025 : 0.031)),
         enter,
         globalExit
@@ -782,18 +815,20 @@ export function drawInterstellarChapterLayout(
 
     // Meaningful personality description
     const descSz = Math.round(height * (isPortrait ? 0.026 : 0.034));
-    const descY = Math.round(height * (isPortrait ? 0.46 : 0.54));
+    const descY = Math.round(afterTitleY + height * (isPortrait ? 0.068 : 0.085));
     ctx.save();
     ctx.globalAlpha = enter(0.16, 0.36) * globalExit;
     ctx.fillStyle = TEXT_BODY;
     ctx.font = `400 ${descSz}px ${SANS_FONT}`;
-    const descLines = wrapText(ctx, slide.subtitle, fullW * 0.85);
+    const descLines = wrapText(ctx, slide.subtitle, fullW * 0.88);
     descLines.slice(0, 3).forEach((ln, i) => {
       ctx.fillText(ln, marginX, descY + i * descSz * 1.48);
     });
 
+    const afterDescY = descY + Math.min(3, descLines.length) * descSz * 1.48;
+    const hairlineY = Math.round(afterDescY + height * (isPortrait ? 0.035 : 0.055));
     ctx.fillStyle = HAIRLINE;
-    ctx.fillRect(marginX, Math.round(height * 0.7), fullW, 1);
+    ctx.fillRect(marginX, hairlineY, fullW, 1);
     ctx.restore();
 
     if (slide.stats?.length) {
@@ -801,8 +836,8 @@ export function drawInterstellarChapterLayout(
         ctx,
         slide.stats.slice(0, 2),
         marginX,
-        Math.round(height * (isPortrait ? 0.75 : 0.79)),
-        fullW * 0.8,
+        Math.round(hairlineY + height * (isPortrait ? 0.062 : 0.085)),
+        fullW * (isPortrait ? 0.92 : 0.8),
         2,
         Math.round(height * 0.09),
         Math.round(height * (isPortrait ? 0.036 : 0.044)),
@@ -820,32 +855,38 @@ export function drawInterstellarChapterLayout(
   // =========================================================================
   else if (chapter === 7) {
     const cx = width * 0.5;
+    const isReel = isPortrait && height / width < 1.4;
 
     ctx.save();
     ctx.textAlign = "center";
-    ctx.globalAlpha = enter(0.0, 0.16) * globalExit;
-    ctx.fillStyle = TEXT_MUTED;
-    ctx.font = `600 ${eyebrowSize}px ${SANS_FONT}`;
-    ctx.fillText(eyebrowText, cx, eyebrowY);
 
-    const titleSz = Math.round(height * (isPortrait ? 0.068 : 0.095));
-    const titleY = Math.round(height * (isPortrait ? 0.25 : 0.3));
+    const titleSz = Math.round(
+      height * (isReel ? 0.08 : isPortrait ? 0.072 : 0.095)
+    );
+    const titleY = Math.round(
+      height * (isReel ? 0.235 : isPortrait ? 0.265 : 0.3)
+    );
     ctx.globalAlpha = enter(0.06, 0.24) * globalExit;
     ctx.fillStyle = TEXT_WHITE;
     ctx.font = `italic 400 ${titleSz}px ${SERIF_FONT}`;
     ctx.fillText(slide.title, cx, titleY);
 
-    const nameSz = Math.round(height * (isPortrait ? 0.038 : 0.048));
-    const nameY = Math.round(titleY + titleSz * 0.78);
+    const nameSz = Math.round(
+      height * (isReel ? 0.044 : isPortrait ? 0.04 : 0.048)
+    );
+    const nameY = Math.round(titleY + titleSz * 0.85);
     ctx.globalAlpha = enter(0.14, 0.34) * globalExit;
     ctx.fillStyle = GOLD_HERO;
     ctx.font = `600 ${nameSz}px ${SANS_FONT}`;
     ctx.fillText(slide.stat, cx, nameY);
 
-    const subSz = Math.round(height * (isPortrait ? 0.022 : 0.028));
+    const subSz = Math.round(
+      height * (isReel ? 0.026 : isPortrait ? 0.023 : 0.028)
+    );
+    const subY = Math.round(nameY + subSz * 1.75);
     ctx.fillStyle = TEXT_MUTED;
     ctx.font = `400 ${subSz}px ${SANS_FONT}`;
-    ctx.fillText(slide.subtitle, cx, nameY + subSz * 1.65);
+    ctx.fillText(slide.subtitle, cx, subY);
     ctx.restore();
 
     if (slide.stats?.length) {
@@ -853,12 +894,18 @@ export function drawInterstellarChapterLayout(
         ctx,
         slide.stats.slice(0, 4),
         marginX,
-        Math.round(height * (isPortrait ? 0.56 : 0.64)),
+        Math.round(
+          isReel
+            ? subY + height * 0.115
+            : isPortrait
+              ? height * 0.535
+              : height * 0.64
+        ),
         fullW,
         isPortrait ? 2 : 4,
-        Math.round(height * 0.1),
-        Math.round(height * (isPortrait ? 0.036 : 0.044)),
-        Math.round(height * (isPortrait ? 0.018 : 0.022)),
+        Math.round(height * (isReel ? 0.118 : isPortrait ? 0.132 : 0.1)),
+        Math.round(height * (isReel ? 0.046 : isPortrait ? 0.04 : 0.044)),
+        Math.round(height * (isReel ? 0.022 : isPortrait ? 0.02 : 0.022)),
         TEXT_WHITE,
         enter,
         globalExit,
@@ -872,8 +919,11 @@ export function drawInterstellarChapterLayout(
   // 09 · EXPORT SUMMARY — Full 3×2 statistical recap + persona highlight
   // =========================================================================
   else {
-    const headingSz = Math.round(height * (isPortrait ? 0.05 : 0.064));
-    const headingY = Math.round(height * (isPortrait ? 0.145 : 0.19));
+    const stackHeader = isPortrait || width <= height * 1.05;
+    const headingSz = Math.round(height * (isPortrait ? 0.056 : 0.062));
+    const headingY = Math.round(
+      height * (isPortrait ? 0.16 : stackHeader ? 0.185 : 0.19)
+    );
 
     ctx.save();
     ctx.globalAlpha = enter(0.04, 0.2) * globalExit;
@@ -882,15 +932,16 @@ export function drawInterstellarChapterLayout(
     ctx.fillText(slide.title, marginX, headingY);
 
     // Personality & scan info as supporting header element
-    const personaSz = Math.round(height * (isPortrait ? 0.026 : 0.032));
-    const subSz = Math.round(height * (isPortrait ? 0.019 : 0.023));
-    if (isPortrait) {
+    const personaSz = Math.round(height * 0.036);
+    const subSz = Math.round(height * (isPortrait ? 0.024 : 0.025));
+    if (stackHeader) {
+      const personaY = headingY + personaSz * 1.55;
       ctx.fillStyle = GOLD_HERO;
-      ctx.font = `600 ${personaSz}px ${SERIF_FONT}`;
-      ctx.fillText(slide.stat, marginX, headingY + personaSz * 1.45);
+      ctx.font = `italic 600 ${personaSz}px ${SERIF_FONT}`;
+      ctx.fillText(slide.stat, marginX, personaY);
       ctx.fillStyle = TEXT_MUTED;
       ctx.font = `400 ${subSz}px ${SANS_FONT}`;
-      ctx.fillText(slide.subtitle, marginX, headingY + personaSz * 1.45 + subSz * 1.45);
+      ctx.fillText(slide.subtitle, marginX, personaY + subSz * 1.5);
     } else {
       ctx.textAlign = "right";
       ctx.fillStyle = GOLD_HERO;
@@ -902,7 +953,12 @@ export function drawInterstellarChapterLayout(
     }
 
     ctx.fillStyle = HAIRLINE;
-    ctx.fillRect(marginX, Math.round(height * (isPortrait ? 0.29 : 0.28)), fullW, 1);
+    ctx.fillRect(
+      marginX,
+      Math.round(height * (isPortrait ? 0.33 : stackHeader ? 0.355 : 0.28)),
+      fullW,
+      1
+    );
     ctx.restore();
 
     if (slide.stats?.length) {
@@ -910,7 +966,7 @@ export function drawInterstellarChapterLayout(
         ctx,
         slide.stats.slice(0, 6),
         marginX,
-        Math.round(height * (isPortrait ? 0.39 : 0.44)),
+        Math.round(height * (isPortrait ? 0.42 : stackHeader ? 0.455 : 0.44)),
         fullW,
         isPortrait ? 2 : 3,
         Math.round(height * (isPortrait ? 0.165 : 0.23)),
