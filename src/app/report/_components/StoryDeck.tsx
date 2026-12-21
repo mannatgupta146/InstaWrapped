@@ -625,9 +625,9 @@ export function StoryDeck({ data }: StoryDeckProps) {
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
             >
               {isPlaying ? (
-                <Pause className="h-4 w-4" />
+                <Pause className="h-3.5 w-3.5 fill-white" />
               ) : (
-                <Play className="h-4 w-4 translate-x-0.5" />
+                <Play className="h-3.5 w-3.5 fill-white" />
               )}
             </button>
 

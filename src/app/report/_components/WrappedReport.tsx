@@ -96,24 +96,34 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
         </div>
       </div>
 
-      {/* Bottom Actions: Detailed Stats CTA + New Upload */}
-      <div className="flex flex-col sm:flex-row gap-3 pt-2">
-        <Link
-          href="/report/details"
-          className="flex-1 inline-flex h-12 items-center justify-center gap-2 rounded-2xl ig-gradient px-6 text-sm font-bold text-white shadow-md transition-opacity hover:opacity-95"
-        >
-          <BarChart2 className="h-4 w-4" />
-          <span>Detailed Stats &amp; Rankings</span>
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#121212] px-5 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#fafafa] dark:hover:bg-[#1a1a1a] transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <Plus className="h-4 w-4" />
-          <span>New Upload</span>
-        </button>
+      {/* Bottom Actions Card: Detailed Stats CTA + New Upload */}
+      <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="space-y-0.5">
+          <p className="text-sm font-semibold text-[#262626] dark:text-[#f5f5f5]">
+            Full Breakdown &amp; Rankings
+          </p>
+          <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+            Inspect every stat or start a new upload.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/report/details"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl ig-gradient px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 whitespace-nowrap"
+          >
+            <BarChart2 className="h-4 w-4" />
+            <span>Detailed Stats &amp; Rankings</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#1a1a1a] px-4 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#fafafa] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4" />
+            <span>New Upload</span>
+          </button>
+        </div>
       </div>
     </section>
   );

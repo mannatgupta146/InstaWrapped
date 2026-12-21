@@ -152,12 +152,43 @@ function drawRankedRows(
   enterFn: (start: number, end: number) => number,
   globalExit: number
 ): void {
-  items.forEach((item, idx) => {
-    const ry = y + idx * rowStep;
+  const parsed = items.map((item, idx) => {
     const m = item.match(/^(\d+\.)\s*(.+?)\s*\(([^)]+)\)$/);
-    const rank = m ? m[1] : `${idx + 1}.`;
-    const name = m ? m[2] : item;
-    const count = m ? m[3] : "";
+    return {
+      rank: m ? m[1] : `${idx + 1}.`,
+      name: m ? m[2] : item,
+      count: m ? m[3] : "",
+    };
+  });
+
+  ctx.save();
+  ctx.font = `500 ${rowSize}px ${SANS_FONT}`;
+  const maxCountW = parsed.reduce(
+    (mx, it) => (it.count ? Math.max(mx, ctx.measureText(it.count).width) : mx),
+    0
+  );
+  const nameX = x + rowSize * 1.65;
+  const maxNameW =
+    rowWidth - rowSize * 1.65 - (maxCountW > 0 ? maxCountW + rowSize * 0.9 : 0);
+  const uniformNameSz = parsed.reduce(
+    (sz, it) =>
+      Math.min(
+        sz,
+        fitFontSize(
+          ctx,
+          it.name,
+          maxNameW,
+          rowSize,
+          Math.round(rowSize * 0.72),
+          (s) => `500 ${s}px ${SANS_FONT}`
+        )
+      ),
+    rowSize
+  );
+  ctx.restore();
+
+  parsed.forEach(({ rank, name, count }, idx) => {
+    const ry = y + idx * rowStep;
 
     ctx.save();
     ctx.globalAlpha = enterFn(0.22 + idx * 0.05, 0.42 + idx * 0.05) * globalExit;
@@ -171,18 +202,8 @@ function drawRankedRows(
     ctx.font = `600 ${rowSize}px ${SANS_FONT}`;
     ctx.fillText(rank, x, ry);
 
-    const nameX = x + rowSize * 1.65;
-    const maxNameW = rowWidth - rowSize * 1.65 - (count ? rowSize * 4.2 : 0);
-    const fittedNameSz = fitFontSize(
-      ctx,
-      name,
-      maxNameW,
-      rowSize,
-      Math.round(rowSize * 0.72),
-      (s) => `500 ${s}px ${SANS_FONT}`
-    );
     ctx.fillStyle = TEXT_WHITE;
-    ctx.font = `500 ${fittedNameSz}px ${SANS_FONT}`;
+    ctx.font = `500 ${uniformNameSz}px ${SANS_FONT}`;
     ctx.fillText(name, nameX, ry);
 
     if (count) {

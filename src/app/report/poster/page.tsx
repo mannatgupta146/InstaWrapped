@@ -1,11 +1,10 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, Eye, EyeOff, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Download, Sparkles, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card } from "@/components";
-import { anonymizeReportData } from "@/lib/analytics/anonymize";
 import { useWrapped } from "@/hooks/useWrapped";
 import type { CardRatio } from "@/lib/export/mediaExport";
 import {
@@ -22,8 +21,86 @@ const RATIO_OPTIONS: Array<{ id: CardRatio; label: string; frameClass: string }>
   { id: "4:5", label: "Post 4:5", frameClass: "mx-auto w-full max-w-md aspect-4/5" },
   { id: "9:16", label: "Story 9:16", frameClass: "mx-auto w-full max-w-sm aspect-9/16" },
   { id: "1:1", label: "Square 1:1", frameClass: "mx-auto w-full max-w-lg aspect-square" },
-  { id: "wide", label: "Wide", frameClass: "w-full min-h-120" },
+  { id: "wide", label: "Wide", frameClass: "mx-auto w-full max-w-3xl min-h-112" },
 ];
+
+interface PosterDropdownOption {
+  value: string;
+  label: string;
+}
+
+function PosterDropdown({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: PosterDropdownOption[];
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  const activeLabel = options.find((o) => o.value === value)?.label ?? "";
+
+  return (
+    <div className="space-y-1.5 relative" ref={wrapRef}>
+      <span className="block text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
+        {label}
+      </span>
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex w-full h-10 items-center justify-between gap-2 rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-3 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#efefef] dark:hover:bg-[#222222] transition-colors cursor-pointer"
+      >
+        <span className="truncate">{activeLabel}</span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[#737373] transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-1 shadow-xl">
+          {options.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => {
+                onChange(opt.value);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                value === opt.value
+                  ? "bg-[#efefef] dark:bg-[#262626] font-semibold text-[#262626] dark:text-[#f5f5f5]"
+                  : "text-[#525252] dark:text-[#a8a8a8] hover:bg-[#fafafa] dark:hover:bg-[#222222]"
+              }`}
+            >
+              <span className="truncate">{opt.label}</span>
+              {value === opt.value && (
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#0095f6]" />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function PosterBuilderInner() {
   const searchParams = useSearchParams();
@@ -38,17 +115,29 @@ function PosterBuilderInner() {
   const [shapeId, setShapeId] = useState<PosterShapeId>("orbs");
   const [ratio, setRatio] = useState<CardRatio>("4:5");
   const [countLimit, setCountLimit] = useState<number>(initialLimit);
-  const [hideNames, setHideNames] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState(false);
+  const controlsCardRef = useRef<HTMLDivElement | null>(null);
+  const pendingAnchorTopRef = useRef<number | null>(null);
 
-  const effectiveReport = useMemo(
-    () => (wrappedReport && hideNames ? anonymizeReportData(wrappedReport) : wrappedReport),
-    [wrappedReport, hideNames]
-  );
+  const handleRatioChange = (nextRatio: CardRatio) => {
+    pendingAnchorTopRef.current =
+      controlsCardRef.current?.getBoundingClientRect().top ?? null;
+    setRatio(nextRatio);
+  };
+
+  useLayoutEffect(() => {
+    const prevTop = pendingAnchorTopRef.current;
+    if (prevTop === null) return;
+    pendingAnchorTopRef.current = null;
+    const nextTop = controlsCardRef.current?.getBoundingClientRect().top ?? null;
+    if (nextTop !== null) {
+      window.scrollBy({ top: nextTop - prevTop, behavior: "instant" });
+    }
+  }, [ratio]);
 
   const boards = useMemo(() => {
-    if (!effectiveReport) return [];
-    const sb = effectiveReport.storyBreakdown;
+    if (!wrappedReport) return [];
+    const sb = wrappedReport.storyBreakdown;
     const storyItems = sb
       ? [
           { label: "Story Likes", count: sb.likes },
@@ -61,21 +150,21 @@ function PosterBuilderInner() {
           .filter((s) => s.count > 0)
           .sort((a, b) => b.count - a.count)
       : [];
-    const reactionItems = (effectiveReport.topMessageReactions ?? []).map((r) => ({
+    const reactionItems = (wrappedReport.topMessageReactions ?? []).map((r) => ({
       label: r.emoji,
       count: r.count,
     }));
 
     return [
-      { key: "liked", title: "Top Liked Creators", items: effectiveReport.topLikedCreators, unit: "likes" },
-      { key: "dms", title: "Top Conversations (DMs)", items: effectiveReport.topConversations, unit: "msgs" },
-      { key: "commented", title: "Top Commented Creators", items: effectiveReport.topCommentedCreators, unit: "comments" },
-      { key: "saved", title: "Top Saved Creators", items: effectiveReport.topSavedCreators, unit: "saves" },
-      { key: "searches", title: "Top Searches", items: effectiveReport.topSearches, unit: "searches" },
+      { key: "liked", title: "Top Liked Creators", items: wrappedReport.topLikedCreators, unit: "likes" },
+      { key: "dms", title: "Top Conversations (DMs)", items: wrappedReport.topConversations, unit: "msgs" },
+      { key: "commented", title: "Top Commented Creators", items: wrappedReport.topCommentedCreators, unit: "comments" },
+      { key: "saved", title: "Top Saved Creators", items: wrappedReport.topSavedCreators, unit: "saves" },
+      { key: "searches", title: "Top Searches", items: wrappedReport.topSearches, unit: "searches" },
       { key: "reactions", title: "Top DM Reactions", items: reactionItems, unit: "reactions" },
       { key: "stories", title: "Story Interactions", items: storyItems, unit: "taps" },
     ].filter((b) => b.items.length > 0);
-  }, [effectiveReport]);
+  }, [wrappedReport]);
 
   if (!wrappedReport) {
     return (
@@ -123,7 +212,7 @@ function PosterBuilderInner() {
         styleId,
         shapeId,
         ratio,
-        username: effectiveReport?.username ?? "user",
+        username: wrappedReport?.username ?? "user",
       });
     } finally {
       setIsSaving(false);
@@ -149,11 +238,11 @@ function PosterBuilderInner() {
         </Link>
       </div>
 
-      {/* 2-Column Studio: Left = Live Preview, Right = All Controls + Download */}
+      {/* Poster Preview Above + Compact Controls Below */}
       {activeBoard && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left: Roomy Live Poster Preview */}
-          <div className="lg:col-span-7 flex justify-center">
+        <div className="space-y-6">
+          {/* Live Poster Preview */}
+          <div className="flex justify-center">
             <div
               className={`relative rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col justify-between overflow-hidden ${activeStyle.twBg} ${activeRatio.frameClass}`}
             >
@@ -225,7 +314,7 @@ function PosterBuilderInner() {
 
               <div className="relative z-10 space-y-1">
                 <p className="text-xs font-semibold tracking-wide opacity-80">
-                  @{effectiveReport?.username} &bull; Insta Wrapped
+                  @{wrappedReport.username} &bull; Insta Wrapped
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
                   {activeBoard.title}
@@ -256,19 +345,19 @@ function PosterBuilderInner() {
                   </span>
                 </div>
               ) : (
-                <div className="relative z-10 my-auto space-y-2.5 py-2">
+                <div className="relative z-10 my-auto space-y-3 py-2">
                   {/* #1 Hero Winner */}
                   {visibleItems[0] && (
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-current/25 bg-current/12 px-4 py-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="shrink-0 rounded-lg bg-current/15 px-2 py-0.5 text-[11px] font-black tracking-wide">
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-current/25 bg-current/12 px-4 py-3.5 sm:px-5 sm:py-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="shrink-0 rounded-lg bg-current/15 px-2.5 py-0.5 text-xs sm:text-sm font-black tracking-wide">
                           #1
                         </span>
-                        <span className="truncate text-sm font-black">
+                        <span className="truncate text-base sm:text-lg font-black">
                           {visibleItems[0].label}
                         </span>
                       </div>
-                      <span className="shrink-0 text-xs font-extrabold tabular-nums">
+                      <span className="shrink-0 text-sm sm:text-base font-extrabold tabular-nums">
                         {formatCount(visibleItems[0].count)}{" "}
                         {visibleItems[0].count === 1 && activeBoard.unit === "searches"
                           ? "search"
@@ -281,14 +370,14 @@ function PosterBuilderInner() {
 
                   {/* #2..N Clean Unified List */}
                   {visibleItems.length > 1 && (
-                    <ul className="rounded-2xl bg-current/5 px-4 py-1 divide-y divide-current/10">
+                    <ul className="rounded-2xl bg-current/5 px-4 sm:px-5 py-1.5 divide-y divide-current/10">
                       {visibleItems.slice(1).map((item, idx) => (
                         <li
                           key={`${item.label}-${idx + 1}`}
-                          className="flex items-center justify-between gap-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-3 py-2.5 sm:py-3 text-sm sm:text-base"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-4 shrink-0 text-[11px] font-bold opacity-60 tabular-nums">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-5 shrink-0 text-xs sm:text-sm font-bold opacity-60 tabular-nums">
                               {idx + 2}
                             </span>
                             <span className="truncate font-semibold">
@@ -312,167 +401,104 @@ function PosterBuilderInner() {
             </div>
           </div>
 
-          {/* Right: Sticky Controls + Download at Far Right */}
-          <Card className="lg:col-span-5 lg:sticky lg:top-6 space-y-5">
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
-                Ranking Category
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {boards.map((b) => (
-                  <Button
-                    key={b.key}
-                    type="button"
-                    variant={activeBoard.key === b.key ? "primary" : "secondary"}
-                    size="sm"
-                    onClick={() => setBoardKey(b.key)}
-                  >
-                    {b.title}
-                  </Button>
-                ))}
-              </div>
+          {/* Below Poster: Dropdowns + Size/Count + Download */}
+          <div ref={controlsCardRef} className="mx-auto max-w-3xl">
+          <Card className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <PosterDropdown
+                label="Ranking Category"
+                value={activeBoard.key}
+                options={boards.map((b) => ({ value: b.key, label: b.title }))}
+                onChange={setBoardKey}
+              />
+              <PosterDropdown
+                label="Poster Style"
+                value={styleId}
+                options={POSTER_STYLES.map((s) => ({ value: s.id, label: s.label }))}
+                onChange={(val) => setStyleId(val as PosterStyleId)}
+              />
+              <PosterDropdown
+                label="3D Background Shapes"
+                value={shapeId}
+                options={POSTER_SHAPES.map((sh) => ({ value: sh.id, label: sh.label }))}
+                onChange={(val) => setShapeId(val as PosterShapeId)}
+              />
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
-                Poster Style
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {POSTER_STYLES.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setStyleId(s.id)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                      styleId === s.id
-                        ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
-                        : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1 border-t border-[#efefef] dark:border-[#262626]">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
+                    Instagram Size
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {RATIO_OPTIONS.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => handleRatioChange(r.id)}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                          ratio === r.id
+                            ? "bg-[#0095f6] text-white"
+                            : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
-                3D Background Shapes
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {POSTER_SHAPES.map((sh) => (
-                  <button
-                    key={sh.id}
-                    type="button"
-                    onClick={() => setShapeId(sh.id)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                      shapeId === sh.id
-                        ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
-                        : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
-                    }`}
-                  >
-                    {sh.label}
-                  </button>
-                ))}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
+                    Items Shown ({totalAvailable} available)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([1, 4, 8, 10] as const)
+                      .filter((n) => n <= totalAvailable)
+                      .map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setCountLimit(n)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            effectiveLimit === n
+                              ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
+                              : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
+                          }`}
+                        >
+                          Top {n}
+                        </button>
+                      ))}
+                    {totalAvailable > 0 && ![1, 4, 8, 10].includes(totalAvailable) && totalAvailable < 10 && (
+                      <button
+                        type="button"
+                        onClick={() => setCountLimit(totalAvailable)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                          effectiveLimit === totalAvailable
+                            ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
+                            : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
+                        }`}
+                      >
+                        All ({totalAvailable})
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
-                Instagram Size
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {RATIO_OPTIONS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setRatio(r.id)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                      ratio === r.id
-                        ? "bg-[#0095f6] text-white"
-                        : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
-                Items Shown ({totalAvailable} available)
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {([1, 4, 8, 10] as const)
-                  .filter((n) => n <= totalAvailable)
-                  .map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setCountLimit(n)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        effectiveLimit === n
-                          ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
-                          : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
-                      }`}
-                    >
-                      Top {n}
-                    </button>
-                  ))}
-                {totalAvailable > 0 && ![1, 4, 8, 10].includes(totalAvailable) && totalAvailable < 10 && (
-                  <button
-                    type="button"
-                    onClick={() => setCountLimit(totalAvailable)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                      effectiveLimit === totalAvailable
-                        ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
-                        : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"
-                    }`}
-                  >
-                    All ({totalAvailable})
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
-                Privacy
-              </p>
-              <button
-                type="button"
-                onClick={() => setHideNames((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  hideNames
-                    ? "bg-[#0095f6] text-white"
-                    : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636]"
-                }`}
+              <Button
+                onClick={handleDownload}
+                disabled={isSaving}
+                size="md"
+                className="w-full sm:w-56 justify-center shrink-0 whitespace-nowrap"
               >
-                {hideNames ? (
-                  <>
-                    <EyeOff className="h-3.5 w-3.5" />
-                    Names Hidden
-                  </>
-                ) : (
-                  <>
-                    <Eye className="h-3.5 w-3.5" />
-                    Hide Names (Numbers Only)
-                  </>
-                )}
-              </button>
+                <Download className="h-4 w-4 shrink-0" />
+                {isSaving ? "Exporting PNG..." : `Download PNG (${activeRatio.label})`}
+              </Button>
             </div>
-
-            <Button
-              onClick={handleDownload}
-              disabled={isSaving}
-              size="md"
-              className="w-full whitespace-nowrap"
-            >
-              <Download className="h-4 w-4 shrink-0" />
-              {isSaving ? "Exporting PNG..." : `Download PNG (${activeRatio.label})`}
-            </Button>
           </Card>
+          </div>
         </div>
       )}
     </div>

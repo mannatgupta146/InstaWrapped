@@ -147,9 +147,9 @@ export function drawCelestialStory(
       );
     }
 
-    // Hero meteor streaking diagonally across upper-right sky above Earth's limb
-    const mx = width * (isPortrait ? 0.25 + p * 0.55 : 0.44 + p * 0.34);
-    const my = height * (isPortrait ? 0.52 + p * 0.08 : 0.22 + p * 0.14);
+    // Hero meteor streaking diagonally across upper-right sky and exiting off-screen
+    const mx = width * (isPortrait ? 0.25 + p * 0.93 : 0.44 + p * 0.72);
+    const my = height * (isPortrait ? 0.52 + p * 0.22 : 0.22 + p * 0.32);
     const meteorLen = baseScale * (isPortrait ? 0.42 : 0.48) * (0.85 + p * 0.25);
     const angle = isPortrait ? 0.26 : 0.38;
     drawMeteorPlate(ctx, mx, my, angle, meteorLen, 0.96);
@@ -173,23 +173,42 @@ export function drawCelestialStory(
       );
     }
 
-    // Straight diagonal hypersonic meteor streak past the planet (no circular curve)
+    // Straight diagonal hypersonic meteor streak past the planet and out of screen
     const t = easeInOutCubic(Math.max(0, Math.min(1, p)));
     const startX = width * (isPortrait ? 0.14 : 0.36);
     const startY = height * (isPortrait ? 0.48 : 0.16);
-    const endX = width * (isPortrait ? 0.88 : 0.86);
-    const endY = height * (isPortrait ? 0.64 : 0.72);
+    const endX = width * 1.18;
+    const endY = height * (isPortrait ? 0.72 : 0.84);
     const mx = startX + (endX - startX) * t;
     const my = startY + (endY - startY) * t;
     const angle = Math.atan2(endY - startY, endX - startX);
     const meteorLen = baseScale * 0.36 * (0.85 + t * 0.25);
-    const fade = p < 0.08 ? p / 0.08 : p > 0.9 ? (1 - p) / 0.1 : 1;
+    const fade = p < 0.08 ? p / 0.08 : 1;
     drawMeteorPlate(ctx, mx, my, angle, meteorLen, 0.9 * fade);
     return;
   }
 
-  // --- CHAPTER 4: 05 · TOP LIKED CREATORS — Jagged Asteroid + Meteor Grazing Ridge ---
+  // --- CHAPTER 4: 05 · TOP LIKED CREATORS — Jagged Asteroid + Real Meteor Impact & Vibration ---
   if (chapter === 4) {
+    const tImpact = 0.42;
+    const startX = width * (isPortrait ? 0.1 : 0.28);
+    const startY = height * (isPortrait ? 0.36 : 0.08);
+    const impactX = width * (isPortrait ? 0.62 : 0.625);
+    const impactY = height * (isPortrait ? 0.72 : 0.365);
+    const angle = Math.atan2(impactY - startY, impactX - startX);
+
+    // Damped asteroid recoil + high-frequency shudder after impact
+    let vibX = 0;
+    let vibY = 0;
+    let vibRot = 0;
+    if (p >= tImpact) {
+      const dt = p - tImpact;
+      const decay = Math.exp(-dt * 12.5);
+      vibX = (Math.sin(dt * 96) * 0.011 + 0.013) * decay * width;
+      vibY = (Math.cos(dt * 84) * 0.009 + 0.008) * decay * height;
+      vibRot = Math.sin(dt * 72) * decay * 0.016;
+    }
+
     const asteroidImg = getCosmicAsset("asteroid");
     if (asteroidImg) {
       drawRightFeatureAsset(
@@ -198,20 +217,95 @@ export function drawCelestialStory(
         width,
         height,
         1.02 + p * 0.09,
-        -0.03 + p * 0.055,
-        (1 - p) * width * 0.02,
-        Math.sin(p * Math.PI) * -height * 0.01,
+        -0.03 + p * 0.055 + vibRot,
+        (1 - p) * width * 0.02 + vibX,
+        Math.sin(p * Math.PI) * -height * 0.01 + vibY,
         0.98
       );
     }
 
-    // Meteor skimming past the sunlit upper-left ridge of the asteroid
-    const t = easeOutCubic(Math.min(1, p * 1.15));
-    const mx = width * (isPortrait ? 0.15 + t * 0.52 : 0.34 + t * 0.34);
-    const my = height * (isPortrait ? 0.48 + t * 0.12 : 0.24 + t * 0.18);
-    const meteorLen = baseScale * 0.34 * (0.8 + t * 0.25);
-    const fadeOut = p > 0.78 ? 1 - (p - 0.78) / 0.22 : 1;
-    drawMeteorPlate(ctx, mx, my, 0.42, meteorLen, 0.85 * fadeOut);
+    // Phase 1: Meteor streaking toward the sunlit ridge and vaporizing on impact
+    if (p <= tImpact) {
+      const rawU = p / tImpact;
+      const u = rawU * (0.65 + 0.35 * rawU);
+      const mx = startX + (impactX - startX) * u;
+      const my = startY + (impactY - startY) * u;
+      const meteorLen = baseScale * 0.32 * (0.8 + u * 0.25);
+      const fadeIn = p < 0.06 ? p / 0.06 : 1;
+      drawMeteorPlate(ctx, mx, my, angle, meteorLen, 0.96 * fadeIn);
+    } else if (p < tImpact + 0.1) {
+      const tailFade = 1 - (p - tImpact) / 0.1;
+      drawMeteorPlate(
+        ctx,
+        impactX + vibX * 0.5,
+        impactY + vibY * 0.5,
+        angle,
+        baseScale * 0.24 * tailFade,
+        0.85 * tailFade
+      );
+    }
+
+    // Phase 2: Impact flash, expanding shockwave, and ejected debris sparks
+    if (p >= tImpact) {
+      const dt = p - tImpact;
+      const ix = impactX + vibX * 0.65;
+      const iy = impactY + vibY * 0.65;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+
+      // Hot white-gold flash -> cooling crater ember
+      if (dt < 0.48) {
+        const flashU = dt / 0.48;
+        const flashAlpha = dt < 0.035 ? dt / 0.035 : Math.pow(1 - flashU, 1.6);
+        const flashR = baseScale * (0.04 + easeOutCubic(Math.min(1, dt * 6)) * 0.11);
+        const grad = ctx.createRadialGradient(ix, iy, 0, ix, iy, flashR);
+        grad.addColorStop(0, `rgba(255, 252, 235, ${0.95 * flashAlpha})`);
+        grad.addColorStop(0.28, `rgba(255, 195, 105, ${0.78 * flashAlpha})`);
+        grad.addColorStop(0.65, `rgba(235, 110, 35, ${0.34 * flashAlpha})`);
+        grad.addColorStop(1, "rgba(235, 110, 35, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ix, iy, flashR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Expanding impact shockwave ring
+      if (dt < 0.3) {
+        const ringU = easeOutCubic(dt / 0.3);
+        const ringR = baseScale * (0.015 + ringU * 0.16);
+        const ringAlpha = (1 - ringU) * 0.55;
+        ctx.strokeStyle = `rgba(255, 215, 155, ${ringAlpha})`;
+        ctx.lineWidth = Math.max(1.5, baseScale * 0.004 * (1 - ringU));
+        ctx.beginPath();
+        ctx.arc(ix, iy, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Ejected sparks & rock fragments spraying away from impact
+      if (dt < 0.42) {
+        const sparkU = easeOutCubic(dt / 0.42);
+        const sparkAlpha = Math.pow(1 - dt / 0.42, 1.4);
+        const sparkCount = 10;
+        for (let i = 0; i < sparkCount; i++) {
+          const spread = ((i / (sparkCount - 1)) - 0.5) * 2.1;
+          const sAngle = angle + Math.PI + spread;
+          const speed = baseScale * (0.08 + ((i * 37) % 10) * 0.014);
+          const dist = speed * sparkU;
+          const sx = ix + Math.cos(sAngle) * dist;
+          const sy = iy + Math.sin(sAngle) * dist;
+          const tail = baseScale * 0.022 * (1 - sparkU);
+          ctx.strokeStyle = `rgba(255, 210, 130, ${0.85 * sparkAlpha})`;
+          ctx.lineWidth = Math.max(1.2, baseScale * 0.0028);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx - Math.cos(sAngle) * tail, sy - Math.sin(sAngle) * tail);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
     return;
   }
 

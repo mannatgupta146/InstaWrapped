@@ -391,10 +391,10 @@ export async function downloadPosterPng(options: {
           : unit;
 
     const heroGap = Math.round(availableH * 0.035);
-    const heroH = Math.min(Math.round(base * 0.115), Math.round(availableH * 0.2));
+    const heroH = Math.min(Math.round(base * 0.125), Math.round(availableH * 0.22));
     const restCount = items.length - 1;
     const listAreaH = availableH - heroH - heroGap;
-    const rowH = restCount > 0 ? Math.min(Math.round(base * 0.078), Math.floor(listAreaH / restCount)) : 0;
+    const rowH = restCount > 0 ? Math.min(Math.round(base * 0.088), Math.floor(listAreaH / restCount)) : 0;
     const totalBlockH = heroH + (restCount > 0 ? heroGap + rowH * restCount : 0);
     const startY = y + Math.max(0, Math.round((availableH - totalBlockH) / 2));
 
@@ -408,7 +408,7 @@ export async function downloadPosterPng(options: {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const heroFontSize = Math.round(heroH * 0.34);
+    const heroFontSize = Math.round(heroH * 0.4);
     const heroMidY = startY + Math.round(heroH * 0.58);
     ctx.fillStyle = style.textColor;
     ctx.font = `900 ${heroFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
@@ -429,7 +429,7 @@ export async function downloadPosterPng(options: {
       ctx.roundRect(pad, listY, contentW, listH, 20);
       ctx.fill();
 
-      const rowFontSize = Math.round(rowH * 0.34);
+      const rowFontSize = Math.round(rowH * 0.4);
       items.slice(1).forEach((item, idx) => {
         const ry = listY + idx * rowH;
         if (idx > 0) {
