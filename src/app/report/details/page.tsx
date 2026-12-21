@@ -24,7 +24,7 @@ export default function ReportDetailsPage() {
               <h1 className="text-xl font-bold text-[#262626] dark:text-[#f5f5f5]">
                 @{wrappedReport.username}, Detailed Stats
               </h1>
-              <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+              <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">
                 Full creator rankings, conversations, non-mutuals and export summary.
               </p>
             </div>

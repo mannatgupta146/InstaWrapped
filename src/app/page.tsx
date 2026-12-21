@@ -18,7 +18,13 @@ import { ExportUploadZone } from "./create/_components/ExportUploadZone";
 
 export default function HomePage() {
   const router = useRouter();
-  const { wrappedReport, setWrappedReport, setPublicProfile } = useWrapped();
+  const {
+    wrappedReport,
+    setWrappedReport,
+    setPublicProfile,
+    selectedYear,
+    setSelectedYear,
+  } = useWrapped();
 
   const handleStorySelect = () => {
     if (!wrappedReport) {
@@ -33,8 +39,14 @@ export default function HomePage() {
       <StoryHighlights onSelect={handleStorySelect} />
       <HeroSection />
 
+      <PostFrame username="wrapped.guide" initials="IG">
+        <DownloadGuide />
+      </PostFrame>
+
       <PostFrame username="wrapped" initials="WR">
         <ExportUploadZone
+          yearFilter={selectedYear}
+          onYearChange={setSelectedYear}
           onReportReady={(report) => {
             setPublicProfile(null);
             setWrappedReport(report);
@@ -45,10 +57,6 @@ export default function HomePage() {
 
       <FeaturesSection />
       <PrivacyNotice />
-
-      <PostFrame username="wrapped.guide" initials="IG">
-        <DownloadGuide />
-      </PostFrame>
 
       <PostFrame username="wrapped.faq" initials="IG">
         <FaqSection />

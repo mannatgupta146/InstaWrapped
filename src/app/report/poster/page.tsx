@@ -18,10 +18,10 @@ import { formatCount } from "@/lib/formatters";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
 
 const RATIO_OPTIONS: Array<{ id: CardRatio; label: string; frameClass: string }> = [
-  { id: "4:5", label: "Post 4:5", frameClass: "mx-auto w-full max-w-md aspect-4/5" },
-  { id: "9:16", label: "Story 9:16", frameClass: "mx-auto w-full max-w-sm aspect-9/16" },
-  { id: "1:1", label: "Square 1:1", frameClass: "mx-auto w-full max-w-lg aspect-square" },
   { id: "wide", label: "Wide", frameClass: "mx-auto w-full max-w-3xl min-h-112" },
+  { id: "9:16", label: "Story 9:16", frameClass: "mx-auto w-full max-w-sm aspect-9/16" },
+  { id: "4:5", label: "Post 4:5", frameClass: "mx-auto w-full max-w-md aspect-4/5" },
+  { id: "1:1", label: "Square 1:1", frameClass: "mx-auto w-full max-w-lg aspect-square" },
 ];
 
 interface PosterDropdownOption {
@@ -226,7 +226,7 @@ function PosterBuilderInner() {
           <h1 className="text-xl font-bold text-[#262626] dark:text-[#f5f5f5]">
             Create Top {visibleItems.length} Poster
           </h1>
-          <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+          <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">
             Pick a ranking, style and Instagram size to download and post.
           </p>
         </div>

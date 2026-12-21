@@ -10,33 +10,100 @@ import {
 } from "@/lib/parsers/zipParser";
 import type { WrappedReportData, ZipParseProgress } from "@/types";
 import { ProcessingProgress } from "./ProcessingProgress";
+import { YearSelector } from "./YearSelector";
 
 interface ExportUploadZoneProps {
   onReportReady: (report: WrappedReportData) => void;
+  yearFilter?: string;
+  onYearChange?: (year: string) => void;
 }
 
-export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
+export function ExportUploadZone({
+  onReportReady,
+  yearFilter = "2026",
+  onYearChange,
+}: ExportUploadZoneProps) {
   const zipInputRef = useRef<HTMLInputElement>(null);
   const filesInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const lastUploadRef = useRef<
+    { type: "zip"; file: File } | { type: "files"; files: File[] } | null
+  >(null);
 
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [progress, setProgress] = useState<ZipParseProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [yearMismatch, setYearMismatch] = useState<{
+    report: WrappedReportData;
+    selected: string;
+    detectedLatest?: number;
+    detectedEarliest?: number;
+  } | null>(null);
+
+  const finalizeReport = (report: WrappedReportData, activeYear: string) => {
+    const totalActivity =
+      report.likesCount +
+      report.savedCount +
+      report.commentsCount +
+      report.messagesCount +
+      report.searchesCount;
+
+    if (
+      activeYear !== "all" &&
+      totalActivity === 0 &&
+      report.latestYear &&
+      String(report.latestYear) !== activeYear
+    ) {
+      setYearMismatch({
+        report,
+        selected: activeYear,
+        detectedLatest: report.latestYear,
+        detectedEarliest: report.earliestYear,
+      });
+      return;
+    }
+    setYearMismatch(null);
+    onReportReady(report);
+  };
+
+  const reparseWithYear = async (nextYear: string) => {
+    const source = lastUploadRef.current;
+    onYearChange?.(nextYear);
+    if (!source) return;
+    setYearMismatch(null);
+    setError(null);
+    setIsParsing(true);
+    setProgress({ percent: 5, stage: `Checking ${nextYear === "all" ? "All Time" : nextYear} data...` });
+    try {
+      const report =
+        source.type === "zip"
+          ? await parseInstagramZip(source.file, setProgress, nextYear)
+          : await parseInstagramFileList(source.files, setProgress, nextYear);
+      finalizeReport(report, nextYear);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not re-parse that export."
+      );
+    } finally {
+      setIsParsing(false);
+    }
+  };
 
   const handleZipFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith(".zip")) {
       setError("Please upload the .zip file you downloaded from Instagram.");
       return;
     }
+    lastUploadRef.current = { type: "zip", file };
+    setYearMismatch(null);
     setError(null);
     setIsParsing(true);
     setProgress({ percent: 2, stage: "Starting..." });
 
     try {
-      const report = await parseInstagramZip(file, setProgress);
-      onReportReady(report);
+      const report = await parseInstagramZip(file, setProgress, yearFilter);
+      finalizeReport(report, yearFilter);
     } catch (err) {
       setError(
         err instanceof Error
@@ -50,13 +117,16 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
 
   const handleMultipleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    const fileArr = Array.from(files);
+    lastUploadRef.current = { type: "files", files: fileArr };
+    setYearMismatch(null);
     setError(null);
     setIsParsing(true);
     setProgress({ percent: 5, stage: "Reading selected files..." });
 
     try {
-      const report = await parseInstagramFileList(files, setProgress);
-      onReportReady(report);
+      const report = await parseInstagramFileList(fileArr, setProgress, yearFilter);
+      finalizeReport(report, yearFilter);
     } catch (err) {
       setError(
         err instanceof Error
@@ -99,6 +169,61 @@ export function ExportUploadZone({ onReportReady }: ExportUploadZoneProps) {
           Try Demo Wrapped
         </Button>
       </div>
+
+      {onYearChange && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-3.5 py-2.5">
+          <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
+            Wrapped Period
+          </span>
+          <YearSelector value={yearFilter} onChange={onYearChange} />
+        </div>
+      )}
+
+      {yearMismatch && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2.5">
+          <p className="text-xs font-medium text-[#262626] dark:text-[#f5f5f5]">
+            No activity found for <strong>{yearMismatch.selected}</strong>. Your export contains activity from{" "}
+            <strong>
+              {yearMismatch.detectedEarliest &&
+              yearMismatch.detectedEarliest !== yearMismatch.detectedLatest
+                ? `${yearMismatch.detectedEarliest}-${yearMismatch.detectedLatest}`
+                : yearMismatch.detectedLatest}
+            </strong>
+            .
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {yearMismatch.detectedLatest && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void reparseWithYear(String(yearMismatch.detectedLatest))}
+              >
+                Use {yearMismatch.detectedLatest}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void reparseWithYear("all")}
+            >
+              Use All Time
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const r = yearMismatch.report;
+                setYearMismatch(null);
+                onReportReady(r);
+              }}
+            >
+              Continue anyway
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div
         onDragOver={(e) => {

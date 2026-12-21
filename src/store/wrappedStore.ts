@@ -19,7 +19,7 @@ export const WrappedStoreContext = createContext<WrappedStoreValue>({
   setWrappedReport: () => {},
   publicProfile: null,
   setPublicProfile: () => {},
-  selectedYear: "all",
+  selectedYear: "2026",
   setSelectedYear: () => {},
   characterRevealed: false,
   setCharacterRevealed: () => {},
@@ -28,7 +28,7 @@ export const WrappedStoreContext = createContext<WrappedStoreValue>({
 export function useWrappedStoreProvider(): WrappedStoreValue {
   const [wrappedReport, setWrappedReportState] = useState<WrappedReportData | null>(null);
   const [publicProfile, setPublicProfile] = useState<PublicProfileData | null>(null);
-  const [selectedYear, setSelectedYear] = useState<string>("all");
+  const [selectedYear, setSelectedYear] = useState<string>("2026");
   const [characterRevealed, setCharacterRevealed] = useState<boolean>(false);
 
   const setWrappedReport = (report: WrappedReportData | null) => {

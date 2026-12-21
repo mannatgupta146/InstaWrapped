@@ -3,13 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart2, Home, Moon, Plus, Search, Sun } from "lucide-react";
+import { BarChart2, Home, Moon, Search, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/search", label: "Search username", icon: Search },
-  { href: "/create", label: "Create Wrapped", icon: Plus },
   { href: "/report", label: "My report", icon: BarChart2 },
 ];
 

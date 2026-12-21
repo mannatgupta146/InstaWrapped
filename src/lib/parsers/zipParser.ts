@@ -67,9 +67,27 @@ async function processDataEntries(
   allCount: number,
   dataEntries: RawDataEntry[],
   onProgress?: (progress: ZipParseProgress) => void,
-  avatarUrl?: string
+  avatarUrl?: string,
+  yearFilter?: string
 ): Promise<WrappedReportData> {
   const mediaSkipped = allCount - dataEntries.length;
+  const targetYear =
+    yearFilter && /^\d{4}$/.test(yearFilter) ? Number(yearFilter) : null;
+  const trackArchiveYear = (ts?: number) => {
+    if (!ts || !Number.isFinite(ts)) return;
+    const ms = ts > 1e12 ? ts : ts * 1000;
+    const year = new Date(ms).getFullYear();
+    if (year < 2010 || year > new Date().getFullYear() + 1) return;
+    earliestYear = earliestYear ? Math.min(earliestYear, year) : year;
+    latestYear = latestYear ? Math.max(latestYear, year) : year;
+  };
+
+  const matchesYear = (ts?: number): boolean => {
+    trackArchiveYear(ts);
+    if (!targetYear || !ts || !Number.isFinite(ts)) return true;
+    const ms = ts > 1e12 ? ts : ts * 1000;
+    return new Date(ms).getFullYear() === targetYear;
+  };
 
   let username = "your_account";
   let fullName = "";
@@ -276,19 +294,21 @@ async function processDataEntries(
     // Likes (posts + comments)
     if (lower.includes("likes/liked_posts")) {
       const entries = extractEntries(json, "likes_media_likes");
-      postLikesCount += entries.length;
       for (const item of entries) {
-        const creator = extractHandle(item);
         const ts = item.string_list_data?.[0]?.timestamp;
+        if (!matchesYear(ts)) continue;
+        postLikesCount += 1;
+        const creator = extractHandle(item);
         if (creator) bump(likedCreators, `@${creator}`, 1, likedCreatorsTs, ts);
         trackTimestamp(ts, "activity");
       }
     } else if (lower.includes("likes/liked_comments")) {
       const entries = extractEntries(json, "likes_comment_likes");
-      commentLikesCount += entries.length;
       for (const item of entries) {
-        const creator = extractHandle(item);
         const ts = item.string_list_data?.[0]?.timestamp;
+        if (!matchesYear(ts)) continue;
+        commentLikesCount += 1;
+        const creator = extractHandle(item);
         if (creator) bump(likedCreators, `@${creator}`, 1, likedCreatorsTs, ts);
         trackTimestamp(ts, "activity");
       }
@@ -297,18 +317,19 @@ async function processDataEntries(
     // Saved
     if (lower.includes("saved/saved_posts") || lower.includes("saved_collections")) {
       const entries = extractEntries(json, "saved_saved_media", "saved_saved_collections");
-      savedCount += entries.length;
       for (const item of entries) {
         const mapData = (item as unknown as {
           string_map_data?: Record<string, { value?: string; timestamp?: number }>;
         }).string_map_data;
+        const ts =
+          item.string_list_data?.[0]?.timestamp ?? mapData?.["Saved on"]?.timestamp;
+        if (!matchesYear(ts)) continue;
+        savedCount += 1;
         const creator =
           extractHandle(item) ||
           normalizeUsername(
             mapData?.["Media Owner"]?.value ?? mapData?.["Shared by"]?.value ?? ""
           );
-        const ts =
-          item.string_list_data?.[0]?.timestamp ?? mapData?.["Saved on"]?.timestamp;
         if (creator) bump(savedCreators, `@${creator}`, 1, savedCreatorsTs, ts);
         trackTimestamp(ts, "saved");
       }
@@ -317,18 +338,19 @@ async function processDataEntries(
     // Comments
     if (lower.includes("comments/") && lower.endsWith(".json")) {
       const entries = extractEntries(json, "comments_media_comments", "comments_reels_comments");
-      commentsCount += entries.length;
       for (const item of entries) {
         const rawItem = item as unknown as {
           value?: string;
           string_map_data?: Record<string, { value?: string; timestamp?: number }>;
         };
         const mapData = rawItem.string_map_data;
+        const ts =
+          item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp;
+        if (!matchesYear(ts)) continue;
+        commentsCount += 1;
         const creator =
           extractHandle(item) ||
           normalizeUsername(mapData?.["Media Owner"]?.value ?? "");
-        const ts =
-          item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp;
         const commentText =
           mapData?.Comment?.value ??
           mapData?.comment?.value ??
@@ -370,7 +392,12 @@ async function processDataEntries(
           reactions?: Array<{ reaction?: string }>;
         }>;
       };
-      const msgs = Array.isArray(thread.messages) ? thread.messages : [];
+      const msgs = (Array.isArray(thread.messages) ? thread.messages : []).filter(
+        (m) => {
+          trackArchiveYear(m.timestamp_ms);
+          return matchesYear(m.timestamp_ms);
+        }
+      );
       const threadFolder = entry.name.split("/").slice(-2, -1)[0] ?? "Conversation";
       if (msgs.length > 0) {
         conversationThreads.add(threadFolder);
@@ -413,14 +440,15 @@ async function processDataEntries(
         "searches_user",
         "searches_keyword"
       );
-      if (isProfileSearch) {
-        accountSearchesCount += entries.length;
-      } else {
-        keywordSearchesCount += entries.length;
-      }
       for (const item of entries) {
-        const q = item.string_list_data?.[0]?.value ?? item.title ?? "";
         const ts = item.string_list_data?.[0]?.timestamp;
+        if (!matchesYear(ts)) continue;
+        if (isProfileSearch) {
+          accountSearchesCount += 1;
+        } else {
+          keywordSearchesCount += 1;
+        }
+        const q = item.string_list_data?.[0]?.value ?? item.title ?? "";
         if (q) {
           const cleanQ = fixInstagramEncoding(q);
           bump(searches, cleanQ, 1, searchesTs, ts);
@@ -628,7 +656,7 @@ async function processDataEntries(
     filesParsed: dataEntries.length,
     mediaSkipped,
     earliestYear,
-    latestYear,
+    latestYear: targetYear ?? latestYear,
     newestFollower: newestFollower?.handle,
     newestFollowing: newestFollowing?.handle,
     postLikesCount,
@@ -665,7 +693,8 @@ async function processDataEntries(
 
 export async function parseInstagramZip(
   file: File,
-  onProgress?: (progress: ZipParseProgress) => void
+  onProgress?: (progress: ZipParseProgress) => void,
+  yearFilter?: string
 ): Promise<WrappedReportData> {
   onProgress?.({ percent: 5, stage: "Opening ZIP archive..." });
   const zip = await JSZip.loadAsync(file);
@@ -698,12 +727,13 @@ export async function parseInstagramZip(
     }
   }
 
-  return processDataEntries(allEntries.length, dataEntries, onProgress, avatarUrl);
+  return processDataEntries(allEntries.length, dataEntries, onProgress, avatarUrl, yearFilter);
 }
 
 export async function parseInstagramFileList(
   files: FileList | File[],
-  onProgress?: (progress: ZipParseProgress) => void
+  onProgress?: (progress: ZipParseProgress) => void,
+  yearFilter?: string
 ): Promise<WrappedReportData> {
   const list = Array.from(files);
   const dataEntries: RawDataEntry[] = list
@@ -730,7 +760,7 @@ export async function parseInstagramFileList(
     }
   }
 
-  return processDataEntries(list.length, dataEntries, onProgress, avatarUrl);
+  return processDataEntries(list.length, dataEntries, onProgress, avatarUrl, yearFilter);
 }
 
 export function createDemoWrappedData(): WrappedReportData {
