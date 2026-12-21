@@ -167,7 +167,9 @@ function drawChapterContent(
     const followingVal = circleSlide.stats?.[0]?.value ?? "0";
     const animFollowing = animateNumericText(followingVal, numT);
 
-    const y1 = Math.round(hY + height * (isPortrait ? 0.1 : 0.15));
+    const y1 = Math.round(
+      hY + (isPortrait ? Math.max(height * 0.125, s * 0.15) : height * 0.15)
+    );
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
     ctx.font = `700 ${Math.round(s * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
@@ -177,7 +179,7 @@ function drawChapterContent(
     ctx.fillText("Followers", marginX, y1 + s * 0.052);
 
     const y2 = isPortrait
-      ? Math.round(y1 + height * 0.125)
+      ? Math.round(y1 + Math.max(height * 0.145, s * 0.185))
       : Math.round(y1 + height * 0.215);
     ctx.fillStyle = WHITE;
     ctx.font = `700 ${Math.round(s * (isPortrait ? 0.1 : 0.096))}px ${SANS}`;
@@ -209,11 +211,11 @@ function drawChapterContent(
       const textX = isMid
         ? slotLeft + slotW * 0.5
         : isLast
-          ? slotLeft + slotW
+          ? slotLeft + slotW * 0.68
           : slotLeft;
       ctx.save();
       ctx.globalAlpha = alpha * stagger(120 + idx * 70);
-      ctx.textAlign = isMid ? "center" : isLast ? "right" : "left";
+      ctx.textAlign = isMid || isLast ? "center" : "left";
       ctx.fillStyle = WHITE;
       ctx.font = `700 ${Math.round(s * 0.06)}px ${SANS}`;
       ctx.fillText(c.value, textX, rowY);
@@ -233,14 +235,14 @@ function drawChapterContent(
   }
 
   // =========================================================================
-  // SCENE 2: YOUR LIKES
+  // SCENE 2: LIKES & SAVES (Combined — Heart & Bookmark split & merge)
   // =========================================================================
   else if (chapterIdx === 2) {
     const engSlide = slides[2] ?? slides[0];
     const hY = drawChapterHeader(
       ctx,
       "02 · Engagement",
-      "Your Likes",
+      "Likes & Saves",
       marginX,
       height,
       s,
@@ -248,95 +250,72 @@ function drawChapterContent(
     );
 
     const { lead: likesVal } = splitLead(engSlide.title);
+    const { lead: savedVal } = splitLead(engSlide.stat);
     const animLikes = animateNumericText(likesVal, numT);
+    // Saved count & row reveal smoothly as Heart morphs into Bookmark (~2.1s into chapter)
+    const savedReveal = stagger(2100, 480);
+    const savedNumT = isAnimated
+      ? easeOutCubic(clamp01((contentMs - 2100) / 520))
+      : 1;
+    const animSaved = animateNumericText(savedVal, savedNumT);
 
-    const heroY = Math.round(
-      isPortrait ? hY + height * 0.14 : hY + height * 0.195
+    const y1 = Math.round(
+      hY + (isPortrait ? Math.max(height * 0.125, s * 0.15) : height * 0.145)
     );
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.148 : 0.145))}px ${SANS}`;
-    ctx.fillText(animLikes, marginX, heroY);
+    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
+    ctx.fillText(animLikes, marginX, y1);
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
-    ctx.fillText("Likes given", marginX, heroY + s * 0.056);
+    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
+    ctx.fillText("Likes given", marginX, y1 + s * 0.05);
 
-    const commentCell = engSlide.stats?.[2];
-    if (commentCell) {
-      const subY = Math.round(
-        isPortrait ? heroY + height * 0.14 : heroY + height * 0.26
-      );
+    const y2 = isPortrait
+      ? Math.round(y1 + Math.max(height * 0.145, s * 0.185))
+      : Math.round(y1 + height * 0.215);
+    ctx.save();
+    ctx.globalAlpha = alpha * savedReveal;
+    ctx.fillStyle = WHITE;
+    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.105 : 0.1))}px ${SANS}`;
+    ctx.fillText(animSaved, marginX, y2);
+    ctx.fillStyle = PLATINUM;
+    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
+    ctx.fillText("Posts saved", marginX, y2 + s * 0.048);
+    ctx.restore();
+
+    // Supporting breakdown: Comments & Stories
+    const extra = engSlide.stats?.slice(2, 4) ?? [];
+    if (extra.length) {
+      const rowY = isPortrait
+        ? Math.round(y2 + height * 0.13)
+        : Math.round(y2 + height * 0.21);
       ctx.save();
-      ctx.globalAlpha = alpha * stagger(140);
+      ctx.globalAlpha = alpha * stagger(2350, 480);
       ctx.fillStyle = HAIRLINE;
-      ctx.fillRect(marginX, subY - height * 0.068, colW, 1);
-      ctx.fillStyle = WHITE;
-      ctx.font = `700 ${Math.round(s * 0.066)}px ${SANS}`;
-      ctx.fillText(commentCell.value, marginX, subY);
-      ctx.fillStyle = SILVER;
-      ctx.font = `600 ${Math.round(s * 0.026)}px ${SANS}`;
-      ctx.fillText(commentCell.label.toUpperCase(), marginX, subY + s * 0.044);
+      ctx.fillRect(marginX, rowY - height * 0.06, colW, 1);
+
+      const cellW = colW / extra.length;
+      extra.forEach((c, idx) => {
+        const cx = marginX + idx * cellW;
+        ctx.fillStyle = WHITE;
+        ctx.font = `700 ${Math.round(s * 0.064)}px ${SANS}`;
+        ctx.fillText(c.value, cx, rowY);
+        ctx.fillStyle = SILVER;
+        ctx.font = `600 ${Math.round(s * 0.026)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, rowY + s * 0.042);
+      });
       ctx.restore();
     }
   }
 
   // =========================================================================
-  // SCENE 3: SAVED POSTS (consistent left content, right sculpture)
+  // SCENE 3: TOP CREATORS
   // =========================================================================
   else if (chapterIdx === 3) {
-    const engSlide = slides[2] ?? slides[0];
-    const hY = drawChapterHeader(
-      ctx,
-      "03 · Collection",
-      "Saved Posts",
-      marginX,
-      height,
-      s,
-      alpha
-    );
-
-    const { lead: savedVal } = splitLead(engSlide.stat);
-    const animSaved = animateNumericText(savedVal, numT);
-
-    const heroY = Math.round(
-      isPortrait ? hY + height * 0.14 : hY + height * 0.195
-    );
-    ctx.textAlign = "left";
-    ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.15 : 0.148))}px ${SANS}`;
-    ctx.fillText(animSaved, marginX, heroY);
-    ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * (isPortrait ? 0.042 : 0.038))}px ${SANS}`;
-    ctx.fillText("Posts saved", marginX, heroY + s * 0.058);
-
-    // Balance lower left area with Stories interaction stat
-    const storiesCell = engSlide.stats?.[3];
-    if (storiesCell) {
-      const subY = Math.round(
-        isPortrait ? heroY + height * 0.14 : heroY + height * 0.26
-      );
-      ctx.save();
-      ctx.globalAlpha = alpha * stagger(120);
-      ctx.fillStyle = HAIRLINE;
-      ctx.fillRect(marginX, subY - height * 0.068, colW, 1);
-      ctx.fillStyle = WHITE;
-      ctx.font = `700 ${Math.round(s * (isPortrait ? 0.068 : 0.066))}px ${SANS}`;
-      ctx.fillText(storiesCell.value, marginX, subY);
-      ctx.fillStyle = SILVER;
-      ctx.font = `600 ${Math.round(s * (isPortrait ? 0.028 : 0.026))}px ${SANS}`;
-      ctx.fillText(storiesCell.label.toUpperCase(), marginX, subY + s * 0.044);
-      ctx.restore();
-    }
-  }
-
-  // =========================================================================
-  // SCENE 4: TOP CREATORS
-  // =========================================================================
-  else if (chapterIdx === 4) {
     const crSlide = slides[4] ?? slides[0];
     const hY = drawChapterHeader(
       ctx,
-      "04 · Favorites",
+      "03 · Favorites",
       "Top Creators",
       marginX,
       height,
@@ -347,7 +326,7 @@ function drawChapterContent(
     const listY = Math.round(hY + height * (isPortrait ? 0.08 : 0.13));
     if (crSlide.list?.length) {
       const items = crSlide.list.slice(0, 5);
-      const stepY = Math.round(height * (isPortrait ? 0.072 : 0.128));
+      const stepY = Math.round(height * (isPortrait ? 0.082 : 0.128));
       const parsed = items.map((item, idx) => {
         const m = item.match(/^(\d+\.)\s*(.+?)\s*\(([^)]+)\)$/);
         return {
@@ -429,13 +408,13 @@ function drawChapterContent(
   }
 
   // =========================================================================
-  // SCENE 5: IN THE DMS
+  // SCENE 4: IN THE DMS
   // =========================================================================
-  else if (chapterIdx === 5) {
+  else if (chapterIdx === 4) {
     const dmSlide = slides[3] ?? slides[0];
     const hY = drawChapterHeader(
       ctx,
-      "05 · Messages",
+      "04 · Messages",
       "In the DMs",
       marginX,
       height,
@@ -446,7 +425,9 @@ function drawChapterContent(
     const { lead: totalMsgs } = splitLead(dmSlide.title);
     const animMsgs = animateNumericText(totalMsgs, numT);
 
-    const heroY = Math.round(hY + height * (isPortrait ? 0.1 : 0.14));
+    const heroY = Math.round(
+      hY + (isPortrait ? Math.max(height * 0.125, s * 0.15) : height * 0.14)
+    );
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
     ctx.font = `700 ${Math.round(s * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
@@ -460,7 +441,9 @@ function drawChapterContent(
     const convVal = dmSlide.stats?.[0]?.value ?? "0";
     const topChat = dmSlide.stat.replace(/^Top Chat:\s*/i, "");
 
-    const row1Y = Math.round(heroY + height * (isPortrait ? 0.115 : 0.18));
+    const row1Y = Math.round(
+      heroY + (isPortrait ? Math.max(height * 0.135, s * 0.165) : height * 0.18)
+    );
     const col2X = marginX + colW * 0.53;
     ctx.save();
     ctx.globalAlpha = alpha * stagger(110);
@@ -520,13 +503,13 @@ function drawChapterContent(
   }
 
   // =========================================================================
-  // SCENE 6: TOP SEARCHES
+  // SCENE 5: TOP SEARCHES
   // =========================================================================
-  else if (chapterIdx === 6) {
+  else if (chapterIdx === 5) {
     const srSlide = slides[5] ?? slides[0];
     const hY = drawChapterHeader(
       ctx,
-      "06 · Discovery",
+      "05 · Discovery",
       "Top Searches",
       marginX,
       height,
@@ -540,7 +523,7 @@ function drawChapterContent(
     const listY = Math.round(hY + height * (isPortrait ? 0.075 : 0.11));
     if (srSlide.list?.length) {
       const items = srSlide.list.slice(0, 4);
-      const stepY = Math.round(height * (isPortrait ? 0.07 : 0.115));
+      const stepY = Math.round(height * (isPortrait ? 0.08 : 0.115));
       const parsed = items.map((item) => {
         const m = item.match(/^(\d+\.)\s*(.+?)\s*\(([^)]+)\)$/);
         return {
@@ -629,13 +612,13 @@ function drawChapterContent(
   }
 
   // =========================================================================
-  // SCENE 7: IG CHARACTER (Left text, Right sculpture; uses actual persona title)
+  // SCENE 6: IG CHARACTER (Left text, Right sculpture; uses actual persona title)
   // =========================================================================
-  else if (chapterIdx === 7) {
+  else if (chapterIdx === 6) {
     const charSlide = slides[6] ?? slides[0];
     const hY = drawChapterHeader(
       ctx,
-      "07 · Identity",
+      "06 · Identity",
       "Your IG Character",
       marginX,
       height,
@@ -661,7 +644,7 @@ function drawChapterContent(
     const nameLines = wrapText(ctx, personaName, colW).slice(0, 3);
 
     const nameY = Math.round(
-      hY + Math.max(height * (isPortrait ? 0.095 : 0.135), nameSz * 1.35)
+      hY + Math.max(height * (isPortrait ? 0.08 : 0.135), nameSz * 1.25)
     );
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
@@ -671,45 +654,50 @@ function drawChapterContent(
     });
 
     const descY = Math.round(
-      nameY + nameLines.length * nameSz * 1.15 + s * (isPortrait ? 0.042 : 0.036)
+      nameY + nameLines.length * nameSz * 1.15 + s * (isPortrait ? 0.042 : 0.034)
     );
-    const descSz = Math.round(s * (isPortrait ? 0.042 : 0.034));
+    const descSz = Math.round(s * (isPortrait ? 0.04 : 0.031));
     ctx.font = `400 ${descSz}px ${SANS}`;
-    const descLines = wrapText(ctx, charSlide.subtitle, colW).slice(0, 3);
+    const descLines = wrapText(ctx, charSlide.subtitle, colW).slice(0, 4);
     ctx.fillStyle = PLATINUM;
     descLines.forEach((line, idx) => {
-      ctx.fillText(line, marginX, descY + idx * descSz * 1.38);
+      ctx.fillText(line, marginX, descY + idx * descSz * 1.36);
     });
 
     if (charSlide.stats?.length) {
-      const minTraitY = descY + descLines.length * descSz * 1.38 + s * (isPortrait ? 0.068 : 0.06);
       const traitY = Math.round(
-        isPortrait ? minTraitY : Math.max(minTraitY, height * 0.79)
+        descY + descLines.length * descSz * 1.36 + s * (isPortrait ? 0.05 : 0.058)
       );
+      const isTallStory = height > width * 1.4;
       const traits = charSlide.stats.slice(0, 2);
-      const cellW = colW / Math.max(1, traits.length);
+      const rowStep = Math.round(
+        s * (isTallStory ? 0.145 : isPortrait ? 0.115 : 0.132)
+      );
+      const valIdeal = Math.round(s * (isPortrait ? 0.05 : 0.044));
+
       ctx.save();
       ctx.globalAlpha = alpha * stagger(180);
       ctx.fillStyle = HAIRLINE;
       ctx.fillRect(marginX, traitY - s * 0.045, colW, 1);
 
       traits.forEach((t, idx) => {
-        const tx = marginX + idx * cellW;
+        const ry = traitY + s * 0.015 + idx * rowStep;
         const valSz = fitSize(
           ctx,
           t.value,
-          cellW * 0.92,
-          Math.round(s * (isPortrait ? 0.046 : 0.038)),
-          Math.round(s * 0.024),
+          colW * 0.96,
+          valIdeal,
+          Math.round(s * 0.026),
           (sz) => `700 ${sz}px ${SANS}`
         );
+        ctx.textAlign = "left";
         ctx.fillStyle = WHITE;
         ctx.font = `700 ${valSz}px ${SANS}`;
-        ctx.fillText(t.value, tx, traitY + s * 0.006);
+        ctx.fillText(t.value, marginX, ry);
 
         ctx.fillStyle = SILVER;
         ctx.font = `600 ${Math.round(s * (isPortrait ? 0.026 : 0.022))}px ${SANS}`;
-        ctx.fillText(t.label.toUpperCase(), tx, traitY + s * 0.044);
+        ctx.fillText(t.label.toUpperCase(), marginX, ry + s * 0.042);
       });
       ctx.restore();
     }
@@ -748,8 +736,8 @@ function drawChapterContent(
 
     const cols = isPortrait ? 2 : 3;
     const cellW = contentW / cols;
-    const startY = Math.round(height * (isPortrait ? 0.315 : 0.355));
-    const rowGap = Math.round(height * (isPortrait ? 0.12 : 0.19));
+    const startY = Math.round(height * (isPortrait ? 0.335 : 0.355));
+    const rowGap = Math.round(height * (isPortrait ? 0.145 : 0.19));
 
     recapCells.forEach((c, idx) => {
       const col = idx % cols;
@@ -800,7 +788,11 @@ export function drawMercuryScene(
   ctx.fillRect(0, 0, width, height);
 
   // 2) Render continuous Three.js liquid-chrome object
-  const morph = computeMercuryMorphState(tr, isPortrait, isAnimated);
+  const morph = computeMercuryMorphState(
+    tr,
+    width / Math.max(1, height),
+    isAnimated
+  );
   renderMercuryObjectToCanvas(ctx, width, height, morph, elapsedSec);
 
   // 3) Outgoing chapter text (fades out cleanly before morph completes)

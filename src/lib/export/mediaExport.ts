@@ -3101,8 +3101,10 @@ export async function downloadWrappedVideo(
     const tick = () => {
       const elapsed = performance.now() - start;
       if (elapsed >= totalMs) {
-        if (designId === "captured" || designId === "mercury") {
+        if (designId === "captured") {
           drawSlideToCanvas(canvas, slides, 8, ratio, 1, designId);
+        } else if (designId === "mercury") {
+          drawSlideToCanvas(canvas, slides, 7, ratio, 1, designId);
         } else {
           drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1, designId);
         }

@@ -1,8 +1,7 @@
 export type MercurySceneId =
   | "opening"
   | "circle"
-  | "likes"
-  | "saves"
+  | "likes-saves"
   | "creators"
   | "messages"
   | "searches"
@@ -17,15 +16,14 @@ export interface MercurySceneDef {
 }
 
 const RAW_SCENES: Array<{ id: MercurySceneId; durationMs: number }> = [
-  { id: "opening", durationMs: 4000 },   // 00–04s: Sphere -> Liquid Ribbon -> Title
-  { id: "circle", durationMs: 4000 },    // 04–08s: Ribbon -> Connected Silhouettes
-  { id: "likes", durationMs: 4000 },     // 08–12s: Silhouettes -> Heart
-  { id: "saves", durationMs: 3000 },     // 12–15s: Heart -> Bookmark
-  { id: "creators", durationMs: 5000 },  // 15–20s: Bookmark -> Crown
-  { id: "messages", durationMs: 5000 },  // 20–25s: Crown -> Paper Plane
-  { id: "searches", durationMs: 4000 },  // 25–29s: Paper Plane -> Magnifying Glass
-  { id: "character", durationMs: 5000 }, // 29–34s: Magnifier -> Abstract Sculpture
-  { id: "summary", durationMs: 4000 },   // 34–38s: Sculpture -> IG Camera -> Flowing Base
+  { id: "opening", durationMs: 4000 },     // 00–04s: Sphere -> Liquid Ribbon -> Title
+  { id: "circle", durationMs: 4000 },      // 04–08s: Ribbon -> Connected Silhouettes
+  { id: "likes-saves", durationMs: 6000 }, // 08–14s: Silhouettes -> Heart -> Bookmark
+  { id: "creators", durationMs: 5000 },    // 15–20s: Merged -> Crown
+  { id: "messages", durationMs: 5000 },    // 20–25s: Crown -> Paper Plane
+  { id: "searches", durationMs: 4000 },    // 25–29s: Paper Plane -> Magnifying Glass
+  { id: "character", durationMs: 5000 },   // 29–34s: Magnifier -> Abstract Sculpture
+  { id: "summary", durationMs: 4000 },     // 34–38s: Sculpture -> IG Camera -> Flowing Base
 ];
 
 export const MERCURY_SCENES: readonly MercurySceneDef[] = (() => {
@@ -49,7 +47,7 @@ export const TRANSITION_TOTAL_MS = TRANSITION_PRE_MS + TRANSITION_POST_MS;
 
 export interface MercuryTransitionState {
   elapsedMs: number;
-  /** Primary active chapter index (0..8) for display/UI */
+  /** Primary active chapter index (0..7) for display/UI */
   sceneIndex: number;
   /** Normalized progress within the primary chapter (0..1) */
   sceneProgress: number;
@@ -120,9 +118,7 @@ export function getMercuryTransitionState(
       const winEnd = boundary + TRANSITION_POST_MS;
       if (ms >= winStart && ms <= winEnd) {
         const u = clamp01((ms - winStart) / TRANSITION_TOTAL_MS);
-        // Outgoing fades 1->0 in first 36% (finishes before boundary)
         const outgoingAlpha = 1 - smoothstep(0.0, 0.36, u);
-        // Incoming fades 0->1 in last 38% (starts after shape morph reaches ~72%)
         const incomingAlpha = smoothstep(0.62, 1.0, u);
         const textStartMs = winStart + TRANSITION_TOTAL_MS * 0.62;
         return {
@@ -141,13 +137,7 @@ export function getMercuryTransitionState(
     }
   }
 
-  // Steady-state inside a chapter (not in a boundary transition)
   const sc = MERCURY_SCENES[sceneIndex];
-  const textStartMs =
-    sceneIndex === 0
-      ? 1550
-      : sc.startMs + TRANSITION_POST_MS * (0.62 * (TRANSITION_TOTAL_MS / TRANSITION_POST_MS) - 1);
-  // Simpler exact content start: winStart + 0.62 * 850 = boundary + 127ms
   const exactContentStart =
     sceneIndex === 0 ? 1550 : sc.startMs + (TRANSITION_TOTAL_MS * 0.62 - TRANSITION_PRE_MS);
 
@@ -163,7 +153,7 @@ export function getMercuryTransitionState(
     transitionProgress: 0,
     outgoingAlpha: 0,
     incomingAlpha,
-    chapterContentMs: Math.max(0, ms - Math.max(textStartMs, exactContentStart)),
+    chapterContentMs: Math.max(0, ms - exactContentStart),
     isTransitioning: false,
   };
 }

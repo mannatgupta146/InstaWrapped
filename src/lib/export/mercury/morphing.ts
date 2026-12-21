@@ -6,8 +6,8 @@ import { MERCURY_SCENES, type MercuryTransitionState } from "./timeline";
  * 0 = Sphere
  * 1 = Organic Liquid Ribbon
  * 2 = Group of 3 Connected Silhouettes
- * 3 = Symmetrical Hollow Tubular Heart
- * 4 = Bookmark
+ * 3 = Splitting/Merging Heart + Bookmark Pair
+ * 4 = (reserved)
  * 5 = Crown
  * 6 = Paper Plane
  * 7 = Magnifying Glass
@@ -26,7 +26,6 @@ export interface MercuryMorphState {
   offsetY: number;
   scale: number;
   floorAlpha: number;
-  heartFill: number;
 }
 
 interface ChapterTransform {
@@ -45,12 +44,13 @@ function lerp(a: number, b: number, t: number): number {
 
 function getChapterTransform(
   chapterIdx: number,
-  isPortrait: boolean
+  aspect: number
 ): ChapterTransform {
-  // vUv.x = 0.5 + offsetX * 0.5 -> offsetX = 0.52 centers object at 76% width (right 45% zone)
+  const isPortrait = aspect < 0.95;
+  const isTallStory = aspect < 0.7; // 9:16 vs 4:5
   const rightX = isPortrait ? 0 : 0.52;
-  const rightY = isPortrait ? -0.27 : 0.0;
-  const stdScale = isPortrait ? 0.7 : 0.82;
+  const rightY = isPortrait ? (isTallStory ? -0.5 : -0.52) : 0.0;
+  const stdScale = isPortrait ? (isTallStory ? 0.68 : 0.62) : 0.82;
 
   switch (chapterIdx) {
     case 0: // Opening (settled ribbon above title)
@@ -73,37 +73,27 @@ function getChapterTransform(
         rotYBias: 0.0,
         floorAlpha: 0.2,
       };
-    case 2: // Likes (Heart)
+    case 2: // Likes & Saves (starts as Heart 3, morphs mid-chapter into Bookmark 4)
       return {
         shape: 3,
         offsetX: rightX,
         offsetY: rightY,
-        scale: isPortrait ? 0.78 : 0.92,
-        rotX: 0.04,
+        scale: isPortrait ? 0.74 : 0.88,
+        rotX: 0.05,
         rotYBias: 0.0,
         floorAlpha: 0.18,
       };
-    case 3: // Saves (Bookmark)
-      return {
-        shape: 4,
-        offsetX: rightX,
-        offsetY: rightY,
-        scale: stdScale,
-        rotX: 0.08,
-        rotYBias: -0.15,
-        floorAlpha: 0.18,
-      };
-    case 4: // Top Creators (Crown)
+    case 3: // Top Creators (Crown)
       return {
         shape: 5,
         offsetX: rightX,
         offsetY: rightY,
-        scale: isPortrait ? 0.72 : 0.86,
-        rotX: 0.16,
+        scale: isPortrait ? 0.72 : 0.84,
+        rotX: 0.14,
         rotYBias: 0.0,
         floorAlpha: 0.16,
       };
-    case 5: // In the DMs (Paper Plane - 3/4 top-front angle showing V-fold & notched wings)
+    case 4: // In the DMs (Paper Plane)
       return {
         shape: 6,
         offsetX: rightX,
@@ -113,7 +103,7 @@ function getChapterTransform(
         rotYBias: -0.38,
         floorAlpha: 0.14,
       };
-    case 6: // Top Searches (Magnifying Glass)
+    case 5: // Top Searches (Magnifying Glass)
       return {
         shape: 7,
         offsetX: rightX,
@@ -123,12 +113,12 @@ function getChapterTransform(
         rotYBias: -0.12,
         floorAlpha: 0.14,
       };
-    case 7: // IG Character (Abstract Personality Sculpture)
+    case 6: // IG Character (Abstract Personality Sculpture)
       return {
         shape: 8,
-        offsetX: rightX,
-        offsetY: rightY,
-        scale: isPortrait ? 0.74 : 0.88,
+        offsetX: isPortrait ? (isTallStory ? 0 : 0.34) : rightX,
+        offsetY: isPortrait ? (isTallStory ? -0.55 : -0.52) : rightY,
+        scale: isPortrait ? (isTallStory ? 0.72 : 0.62) : 0.86,
         rotX: 0.14,
         rotYBias: 0.18,
         floorAlpha: 0.18,
@@ -148,23 +138,26 @@ function getChapterTransform(
 
 export function computeMercuryMorphState(
   tr: MercuryTransitionState,
-  isPortrait: boolean,
+  aspect: number,
   isAnimated: boolean
 ): MercuryMorphState {
+  const isPortrait = aspect < 0.95;
   const elapsedSec = tr.elapsedMs / 1000;
   const gentleYaw = isAnimated ? Math.sin(elapsedSec * 0.7) * 0.18 : 0.08;
 
   // 1) Inside an 850ms boundary transition window: interpolate smoothly A -> B
   if (tr.isTransitioning && tr.outgoingScene !== null) {
-    const from = getChapterTransform(tr.outgoingScene, isPortrait);
-    const to = getChapterTransform(tr.incomingScene, isPortrait);
+    const from = getChapterTransform(tr.outgoingScene, aspect);
+    const to = getChapterTransform(tr.incomingScene, aspect);
+    // Outgoing from Likes & Saves ends on Bookmark (shape 4)
+    const fromShape = tr.outgoingScene === 2 ? 4 : from.shape;
 
     const morphT = easeInOutCubic(segmentProgress(tr.transitionProgress, 0.05, 0.85));
     const moveT = easeInOutCubic(segmentProgress(tr.transitionProgress, 0.08, 0.92));
     const ripple = Math.sin(morphT * Math.PI) * 0.14;
 
     return {
-      shapeA: from.shape,
+      shapeA: fromShape,
       shapeB: to.shape,
       blend: morphT,
       ripple,
@@ -174,7 +167,6 @@ export function computeMercuryMorphState(
       offsetY: lerp(from.offsetY, to.offsetY, moveT),
       scale: lerp(from.scale, to.scale, moveT),
       floorAlpha: lerp(from.floorAlpha, to.floorAlpha, moveT),
-      heartFill: tr.outgoingScene === 2 ? 1 - morphT : tr.incomingScene === 2 ? 0 : 0,
     };
   }
 
@@ -183,7 +175,7 @@ export function computeMercuryMorphState(
     const sc = MERCURY_SCENES[0];
     const p = isAnimated ? tr.elapsedMs / sc.durationMs : 0.75;
     const m = easeInOutCubic(segmentProgress(p, 0.22, 0.72));
-    const target = getChapterTransform(0, isPortrait);
+    const target = getChapterTransform(0, aspect);
     return {
       shapeA: 0,
       shapeB: 1,
@@ -195,17 +187,16 @@ export function computeMercuryMorphState(
       offsetY: lerp(0.04, target.offsetY, m),
       scale: lerp(1.02, target.scale, m),
       floorAlpha: lerp(0.55, target.floorAlpha, m),
-      heartFill: 0,
     };
   }
 
-  // 3) Scene 8 (34–38s): IG Camera (9) settles into Flowing Chrome Base (10) at lower edge
-  if (tr.incomingScene === 8) {
-    const sc = MERCURY_SCENES[8];
+  // 3) Scene 7 (34–38s): IG Camera (9) settles into Flowing Chrome Base (10) at lower edge
+  if (tr.incomingScene === 7) {
+    const sc = MERCURY_SCENES[7];
     const localMs = Math.max(0, tr.elapsedMs - sc.startMs);
     const p = isAnimated ? localMs / sc.durationMs : 0.55;
     const settle = easeInOutCubic(segmentProgress(p, 0.38, 0.78));
-    const base = getChapterTransform(8, isPortrait);
+    const base = getChapterTransform(7, aspect);
     return {
       shapeA: 9,
       shapeB: 10,
@@ -217,41 +208,46 @@ export function computeMercuryMorphState(
       offsetY: lerp(base.offsetY, isPortrait ? -0.66 : -0.68, settle),
       scale: lerp(base.scale, isPortrait ? 0.88 : 0.94, settle),
       floorAlpha: lerp(base.floorAlpha, 0.44, settle),
-      heartFill: 0,
     };
   }
 
-  // 4) Steady-state for chapters 1–7 (with click/fill & pulse in Likes chapter)
-  const cur = getChapterTransform(tr.incomingScene, isPortrait);
+  // 4) Steady-state for chapters 1–6
+  const cur = getChapterTransform(tr.incomingScene, aspect);
+  let shapeA = cur.shape;
+  let shapeB = cur.shape;
+  let blend = 0;
+  let ripple = 0;
   let pulseScale = 0;
-  let heartFill = 0;
+
   if (tr.incomingScene === 2) {
     if (isAnimated) {
       const sc = MERCURY_SCENES[2];
       const p = (tr.elapsedMs - sc.startMs) / sc.durationMs;
-      // Like-click liquid fill flows smoothly inward over p=0.25..0.62
-      heartFill = easeInOutCubic(segmentProgress(p, 0.25, 0.62));
-      if (p >= 0.28 && p <= 0.5) {
-        pulseScale = Math.sin(((p - 0.28) / 0.22) * Math.PI) * 0.085;
-      } else if (p >= 0.58 && p <= 0.78) {
-        pulseScale = Math.sin(((p - 0.58) / 0.2) * Math.PI) * 0.05;
+      // Heart pulses smoothly at p=0.14..0.30, then morphs fluidly into Bookmark over p=0.32..0.58
+      if (p >= 0.14 && p <= 0.3) {
+        pulseScale = Math.sin(((p - 0.14) / 0.16) * Math.PI) * 0.08;
       }
+      shapeA = 3;
+      shapeB = 4;
+      blend = easeInOutCubic(segmentProgress(p, 0.32, 0.58));
+      ripple = Math.sin(blend * Math.PI) * 0.11;
     } else {
-      heartFill = 1;
+      shapeA = 3;
+      shapeB = 4;
+      blend = 0;
     }
   }
 
   return {
-    shapeA: cur.shape,
-    shapeB: cur.shape,
-    blend: 0,
-    ripple: 0,
+    shapeA,
+    shapeB,
+    blend,
+    ripple,
     rotY: gentleYaw + cur.rotYBias,
     rotX: cur.rotX,
     offsetX: cur.offsetX,
     offsetY: cur.offsetY,
     scale: cur.scale + pulseScale,
     floorAlpha: cur.floorAlpha,
-    heartFill,
   };
 }

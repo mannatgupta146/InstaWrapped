@@ -25,7 +25,6 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uOffset;
   uniform float uScale;
   uniform float uFloorAlpha;
-  uniform float uHeartFill;
 
   mat2 rot2(float a) {
     float c = cos(a);
@@ -126,18 +125,11 @@ const FRAGMENT_SHADER = /* glsl */ `
     return sqrt(min(dot(a, a), dot(b, b))) * sign(p.x - p.y);
   }
 
-  // 3: Symmetrical Hollow -> Smooth Inward-Flowing Liquid-Chrome Heart
+  // 3: Symmetrical Hollow Tubular Chrome Heart
   float shapeHeart(vec3 p) {
     vec2 q = p.xy * 0.96 + vec2(0.0, 0.52);
     float d2 = sdHeart2D(q) / 0.96;
-    float fill = clamp(uHeartFill, 0.0, 1.0);
-    // Inner liquid edge flows smoothly inward from the outline (0.0) to the center (-0.52)
-    float innerLimit = -0.52 * fill;
-    float radial = abs(d2 - clamp(d2, innerLimit, 0.0));
-    // Smooth C-infinity radial pillow dome (avoids medial-axis creases inside d2 < 0)
-    float r2 = dot(p.xy - vec2(0.0, 0.02), p.xy - vec2(0.0, 0.02));
-    float dome = 0.075 * max(0.0, 1.0 - r2 * 2.0) * fill;
-    return length(vec2(radial, max(abs(p.z) - dome, 0.0))) - 0.088;
+    return length(vec2(abs(d2), p.z)) - 0.088;
   }
 
   // 4: Soft-Beveled Metallic Bookmark with V-notch
@@ -264,11 +256,21 @@ const FRAGMENT_SHADER = /* glsl */ `
     return min(frame, min(lens, dotV));
   }
 
-  // 10: Flowing Chrome Base Wave
+  // 10: Flowing Liquid-Chrome Base Wave (S-curve matching Opening ribbon)
   float shapeWave(vec3 p) {
+    float aspect = uResolution.x / max(1.0, uResolution.y);
+    bool isPort = uResolution.y > uResolution.x;
+    float halfW = isPort
+      ? aspect * 1.24
+      : clamp(aspect * 1.24, 0.95, 1.6);
     vec3 q = p;
-    q.y -= sin(q.x * 2.2 + uTime * 1.4) * 0.12 + cos(q.z * 2.0) * 0.05;
-    return sdRoundBox(q + vec3(0.0, 0.08, 0.0), vec3(1.5, 0.11, 0.45), 0.08);
+    float nx = q.x / max(0.4, halfW);
+    float amp = isPort ? 0.16 : 0.22;
+    q.y -= sin(nx * 2.2 + 0.35 + sin(uTime * 0.8) * 0.25) * amp;
+    q.z -= cos(nx * 1.8) * 0.09;
+    float baseT = isPort ? 0.082 : 0.115;
+    float taper = baseT + 0.042 * cos(nx * 1.4);
+    return sdCapsule(q, vec3(-halfW, -0.02, 0.0), vec3(halfW, 0.02, 0.0), taper);
   }
 
   float evalShape(vec3 p, int id) {
@@ -482,7 +484,6 @@ function getMercuryWebGL(width: number, height: number): MercuryWebGLContext | n
           uOffset: { value: new THREE.Vector2(0, 0) },
           uScale: { value: 1 },
           uFloorAlpha: { value: 0.4 },
-          uHeartFill: { value: 0 },
         },
       });
 
@@ -525,7 +526,6 @@ export function renderMercuryObjectToCanvas(
   u.uOffset.value.set(morph.offsetX, morph.offsetY);
   u.uScale.value = morph.scale;
   u.uFloorAlpha.value = morph.floorAlpha;
-  u.uHeartFill.value = morph.heartFill;
 
   glCtx.renderer.render(glCtx.scene, glCtx.camera);
   targetCtx.drawImage(glCtx.canvas, 0, 0, width, height);
