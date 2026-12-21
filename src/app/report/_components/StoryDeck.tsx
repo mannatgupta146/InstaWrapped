@@ -498,112 +498,6 @@ export function StoryDeck({ data }: StoryDeckProps) {
             )}
           </div>
 
-          {isCosmicLocked ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="w-26 justify-center whitespace-nowrap"
-              onClick={() => setWithMusic((v) => !v)}
-            >
-              {withMusic ? (
-                <>
-                  <Volume2 className="h-3.5 w-3.5" />
-                  Music
-                </>
-              ) : (
-                <>
-                  <VolumeX className="h-3.5 w-3.5" />
-                  Muted
-                </>
-              )}
-            </Button>
-          ) : (
-            <div className="relative" ref={audioMenuRef}>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="w-26 justify-center whitespace-nowrap"
-                onClick={() => setAudioMenuOpen((prev) => !prev)}
-                title="Customize Journey music and sound effects"
-              >
-                {withMusic || withSfx ? (
-                  <>
-                    <Volume2 className="h-3.5 w-3.5" />
-                    Audio
-                  </>
-                ) : (
-                  <>
-                    <VolumeX className="h-3.5 w-3.5" />
-                    Muted
-                  </>
-                )}
-              </Button>
-
-              {audioMenuOpen && (
-                <div className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-3 shadow-xl space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#262626] dark:text-[#e0e0e0]">
-                        Background Music
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setWithMusic((v) => !v)}
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                          withMusic
-                            ? "bg-[#e1306c]/15 text-[#e1306c]"
-                            : "bg-[#efefef] dark:bg-[#262626] text-[#737373]"
-                        }`}
-                      >
-                        {withMusic ? "On" : "Off"}
-                      </button>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(musicVolume * 100)}
-                      disabled={!withMusic}
-                      onChange={(e) => setMusicVolume(Number(e.target.value) / 100)}
-                      className="w-full accent-[#e1306c] cursor-pointer disabled:opacity-40"
-                    />
-                  </div>
-
-                  <div className="h-px bg-[#efefef] dark:bg-[#262626]" />
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#262626] dark:text-[#e0e0e0]">
-                        Sound Effects
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setWithSfx((v) => !v)}
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                          withSfx
-                            ? "bg-[#e1306c]/15 text-[#e1306c]"
-                            : "bg-[#efefef] dark:bg-[#262626] text-[#737373]"
-                        }`}
-                      >
-                        {withSfx ? "On" : "Off"}
-                      </button>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(sfxVolume * 100)}
-                      disabled={!withSfx}
-                      onChange={(e) => setSfxVolume(Number(e.target.value) / 100)}
-                      className="w-full accent-[#e1306c] cursor-pointer disabled:opacity-40"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
           <Button
             type="button"
             variant={hideNames ? "primary" : "secondary"}
@@ -690,6 +584,37 @@ export function StoryDeck({ data }: StoryDeckProps) {
               </span>
             </button>
           )}
+
+          {/* Top-Right Quick Audio Mute/Unmute */}
+          <button
+            type="button"
+            onClick={() => {
+              if (isCosmicLocked) {
+                setWithMusic((v) => !v);
+              } else {
+                const anyOn = withMusic || withSfx;
+                setWithMusic(!anyOn);
+                setWithSfx(!anyOn);
+              }
+            }}
+            aria-label={
+              (isCosmicLocked ? withMusic : withMusic || withSfx)
+                ? "Mute audio"
+                : "Unmute audio"
+            }
+            title={
+              (isCosmicLocked ? withMusic : withMusic || withSfx)
+                ? "Mute audio"
+                : "Unmute audio"
+            }
+            className="absolute right-3.5 top-3.5 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+          >
+            {(isCosmicLocked ? withMusic : withMusic || withSfx) ? (
+              <Volume2 className="h-4 w-4" />
+            ) : (
+              <VolumeX className="h-4 w-4 text-white/65" />
+            )}
+          </button>
 
           {/* Bottom Video Scrubber Bar */}
           <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-3 bg-linear-to-t from-black/80 via-black/40 to-transparent px-4 pb-3.5 pt-8">
