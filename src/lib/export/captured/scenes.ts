@@ -389,16 +389,16 @@ export function drawCapturedScene(
     ctx.font = `800 ${heroSz}px ${SANS}`;
     ctx.fillText(animFollowers, marginX, statY);
     ctx.fillStyle = MUTED;
-    ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
-    ctx.fillText("Followers", marginX, statY + s * 0.052);
+    ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+    ctx.fillText("Followers", marginX, statY + s * 0.056);
 
     const col2X = marginX + contentW * 0.55;
     ctx.fillStyle = WHITE;
     ctx.font = `800 ${Math.round(heroSz * 0.88)}px ${SANS}`;
     ctx.fillText(animFollowing, col2X, statY);
     ctx.fillStyle = MUTED;
-    ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
-    ctx.fillText("Following", col2X, statY + s * 0.052);
+    ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+    ctx.fillText("Following", col2X, statY + s * 0.056);
 
     ctx.fillStyle = LINE;
     ctx.fillRect(marginX, statY + height * 0.09, contentW, 1);
@@ -416,9 +416,9 @@ export function drawCapturedScene(
       ctx.fillStyle = WHITE;
       ctx.font = `700 ${Math.round(s * 0.062)}px ${SANS}`;
       ctx.fillText(c.value, cx, rowY);
-      ctx.fillStyle = SUBTLE;
-      ctx.font = `600 ${Math.round(s * 0.022)}px ${SANS}`;
-      ctx.fillText(c.label.toUpperCase(), cx, rowY + s * 0.042);
+      ctx.fillStyle = MUTED;
+      ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+      ctx.fillText(c.label.toUpperCase(), cx, rowY + s * 0.046);
       ctx.restore();
     });
   }
@@ -473,8 +473,8 @@ export function drawCapturedScene(
       ctx.font = `800 ${Math.round(s * 0.125)}px ${SANS}`;
       ctx.fillText(animLikes, marginX + s * 0.18, y1);
       ctx.fillStyle = MUTED;
-      ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
-      ctx.fillText("Posts liked", marginX + s * 0.18, y1 + s * 0.05);
+      ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+      ctx.fillText("Posts liked", marginX + s * 0.18, y1 + s * 0.056);
       ctx.restore();
 
       // Divider
@@ -494,8 +494,8 @@ export function drawCapturedScene(
       ctx.font = `800 ${Math.round(s * 0.115)}px ${SANS}`;
       ctx.fillText(animSaved, marginX + s * 0.18, y2);
       ctx.fillStyle = MUTED;
-      ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
-      ctx.fillText("Posts saved", marginX + s * 0.18, y2 + s * 0.05);
+      ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+      ctx.fillText("Posts saved", marginX + s * 0.18, y2 + s * 0.056);
       ctx.restore();
     } else {
       // Landscape 2-column hero
@@ -512,20 +512,20 @@ export function drawCapturedScene(
       ctx.globalAlpha = enter(0.12, 0.34);
       ctx.textAlign = "left";
       ctx.fillStyle = WHITE;
-      ctx.font = `800 ${Math.round(s * 0.115)}px ${SANS}`;
+      ctx.font = `800 ${Math.round(s * 0.095)}px ${SANS}`;
       ctx.fillText(animLikes, marginX, rowY);
       ctx.fillStyle = MUTED;
-      ctx.font = `500 ${Math.round(s * 0.03)}px ${SANS}`;
-      ctx.fillText("Posts liked", marginX, rowY + s * 0.05);
+      ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+      ctx.fillText("Posts liked", marginX, rowY + s * 0.056);
 
       const c2x = marginX + contentW * 0.52;
       drawBookmarkIcon(ctx, c2x + s * 0.04, rowY - s * 0.14, s * 0.085, true, WHITE);
       ctx.fillStyle = WHITE;
-      ctx.font = `800 ${Math.round(s * 0.115)}px ${SANS}`;
+      ctx.font = `800 ${Math.round(s * 0.095)}px ${SANS}`;
       ctx.fillText(animSaved, c2x, rowY);
       ctx.fillStyle = MUTED;
-      ctx.font = `500 ${Math.round(s * 0.03)}px ${SANS}`;
-      ctx.fillText("Posts saved", c2x, rowY + s * 0.05);
+      ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+      ctx.fillText("Posts saved", c2x, rowY + s * 0.056);
       ctx.restore();
     }
 
@@ -544,9 +544,9 @@ export function drawCapturedScene(
         ctx.fillStyle = WHITE;
         ctx.font = `700 ${Math.round(s * 0.065)}px ${SANS}`;
         ctx.fillText(c.value, cx, botY);
-        ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(s * 0.024)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, botY + s * 0.042);
+        ctx.fillStyle = MUTED;
+        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, botY + s * 0.046);
         ctx.restore();
       });
     }
@@ -579,7 +579,16 @@ export function drawCapturedScene(
     const avR = Math.round(cardH * 0.34);
     const avCx = marginX + avR + s * 0.04;
     const avCy = cardY + cardH * 0.5;
-    drawInitialsAvatar(ctx, avCx, avCy, avR, getInitials(crSlide.title), "#27272a", true);
+    const isAnonymizedCreators = Boolean(crSlide.stats?.length && !crSlide.list?.length);
+    drawInitialsAvatar(
+      ctx,
+      avCx,
+      avCy,
+      avR,
+      isAnonymizedCreators ? "#1" : getInitials(crSlide.title),
+      "#27272a",
+      true
+    );
 
     const textX = avCx + avR + s * 0.045;
     const maxNameW = marginX + contentW - textX - s * 0.04;
@@ -601,7 +610,7 @@ export function drawCapturedScene(
     ctx.fillText(crSlide.stat, textX, avCy + s * 0.044);
     ctx.restore();
 
-    const listStartY = Math.round(cardY + cardH + height * 0.085);
+    const listStartY = Math.round(cardY + cardH + height * (isPortrait ? 0.095 : 0.085));
     if (crSlide.list?.length && crSlide.list.length > 1) {
       const items = crSlide.list.slice(1, 5);
       const stepY = Math.round(height * (isPortrait ? 0.105 : 0.11));
@@ -642,20 +651,23 @@ export function drawCapturedScene(
     } else if (crSlide.stats?.length) {
       const cells = crSlide.stats.slice(0, 4);
       const colW = contentW / 2;
+      const startY = Math.round(listStartY + height * (isPortrait ? 0.065 : 0.03));
+      const rowGap = Math.round(height * (isPortrait ? 0.185 : 0.185));
+      const numSz = Math.round(s * (isPortrait ? 0.082 : 0.068));
       cells.forEach((c, idx) => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
         const cx = marginX + col * colW;
-        const cy = listStartY + row * Math.round(height * 0.14);
+        const cy = startY + row * rowGap;
         ctx.save();
         ctx.globalAlpha = enter(0.22 + idx * 0.08, 0.45 + idx * 0.08);
         ctx.textAlign = "left";
         ctx.fillStyle = WHITE;
-        ctx.font = `700 ${Math.round(s * 0.068)}px ${SANS}`;
+        ctx.font = `700 ${numSz}px ${SANS}`;
         ctx.fillText(c.value, cx, cy);
-        ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(s * 0.024)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.044);
+        ctx.fillStyle = MUTED;
+        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.046);
         ctx.restore();
       });
     }
@@ -698,8 +710,8 @@ export function drawCapturedScene(
     ctx.font = `800 ${Math.round(s * 0.125)}px ${SANS}`;
     ctx.fillText(animMsgs, marginX, heroY);
     ctx.fillStyle = MUTED;
-    ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
-    ctx.fillText("Messages", marginX, heroY + s * 0.05);
+    ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+    ctx.fillText("Messages", marginX, heroY + s * 0.056);
     ctx.restore();
 
     // Abstract Sent / Received message bubbles (stacked in portrait, side-by-side in wide/square)
@@ -761,9 +773,9 @@ export function drawCapturedScene(
     ctx.fillStyle = WHITE;
     ctx.font = `700 ${Math.round(s * 0.054)}px ${SANS}`;
     ctx.fillText(convVal, marginX, botY);
-    ctx.fillStyle = SUBTLE;
-    ctx.font = `600 ${Math.round(s * 0.022)}px ${SANS}`;
-    ctx.fillText("CONVERSATIONS", marginX, botY + s * 0.04);
+    ctx.fillStyle = MUTED;
+    ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+    ctx.fillText("CONVERSATIONS", marginX, botY + s * 0.044);
 
     const topChat = dmSlide.stat.replace(/^Top Chat:\s*/i, "");
     const c2x = marginX + contentW * 0.45;
@@ -778,9 +790,9 @@ export function drawCapturedScene(
     ctx.fillStyle = WHITE;
     ctx.font = `700 ${chatSz}px ${SANS}`;
     ctx.fillText(topChat, c2x, botY);
-    ctx.fillStyle = SUBTLE;
-    ctx.font = `600 ${Math.round(s * 0.022)}px ${SANS}`;
-    ctx.fillText("TOP CHAT", c2x, botY + s * 0.04);
+    ctx.fillStyle = MUTED;
+    ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+    ctx.fillText("TOP CHAT", c2x, botY + s * 0.044);
     ctx.restore();
   }
 
@@ -834,7 +846,7 @@ export function drawCapturedScene(
     }
     ctx.restore();
 
-    const { lead: searchTotal } = splitLead(srSlide.stat);
+    const { lead: searchTotal, rest: searchTotalLabel } = splitLead(srSlide.stat);
     const animTotal = isAnimated
       ? animateNumericText(searchTotal, enter(0.25, 0.58))
       : searchTotal;
@@ -847,11 +859,13 @@ export function drawCapturedScene(
     ctx.font = `800 ${Math.round(s * 0.11)}px ${SANS}`;
     ctx.fillText(animTotal, marginX, heroY);
     ctx.fillStyle = MUTED;
-    ctx.font = `500 ${Math.round(s * 0.03)}px ${SANS}`;
-    ctx.fillText("Total searches", marginX, heroY + s * 0.048);
+    ctx.font = `500 ${Math.round(s * 0.038)}px ${SANS}`;
+    ctx.fillText(searchTotalLabel || "Total searches", marginX, heroY + s * 0.054);
     ctx.restore();
 
-    const listY = Math.round(heroY + height * 0.13);
+    const listY = Math.round(
+      heroY + height * (srSlide.stats?.length ? (isPortrait ? 0.15 : 0.175) : 0.13)
+    );
     if (srSlide.list?.length) {
       const stepY = Math.round(height * (isPortrait ? 0.088 : 0.095));
       srSlide.list.slice(0, 5).forEach((item, idx) => {
@@ -894,20 +908,24 @@ export function drawCapturedScene(
     } else if (srSlide.stats?.length) {
       const cells = srSlide.stats.slice(0, 4);
       const colW = contentW / 2;
+      const rowGap = Math.round(height * (isPortrait ? 0.165 : 0.175));
+      const numSz = Math.round(s * (isPortrait ? 0.076 : 0.066));
+      ctx.fillStyle = LINE;
+      ctx.fillRect(marginX, listY - height * 0.065, contentW, 1);
       cells.forEach((c, idx) => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
         const cx = marginX + col * colW;
-        const cy = listY + row * Math.round(height * 0.14);
+        const cy = listY + row * rowGap;
         ctx.save();
         ctx.globalAlpha = enter(0.28 + idx * 0.08, 0.5 + idx * 0.08);
         ctx.textAlign = "left";
         ctx.fillStyle = WHITE;
-        ctx.font = `700 ${Math.round(s * 0.064)}px ${SANS}`;
+        ctx.font = `700 ${numSz}px ${SANS}`;
         ctx.fillText(c.value, cx, cy);
-        ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(s * 0.022)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.042);
+        ctx.fillStyle = MUTED;
+        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.046);
         ctx.restore();
       });
     }
@@ -994,7 +1012,7 @@ export function drawCapturedScene(
     ctx.restore();
 
     // Actual Personality Title as Hero
-    const titleY = Math.round(symY + symR + height * 0.08);
+    const titleY = Math.round(symY + symR + height * (isPortrait ? 0.08 : 0.06));
     const pSz = Math.round(s * (isPortrait ? 0.095 : 0.085));
     ctx.save();
     ctx.globalAlpha = enter(0.06, 0.26);
@@ -1014,7 +1032,8 @@ export function drawCapturedScene(
       ctx.fillText(ln, marginX, afterTitleY + height * 0.03 + i * descSz * 1.45);
     });
 
-    const traitsY = Math.round(height * 0.78);
+    const afterDescY = afterTitleY + height * 0.03 + Math.min(4, dLines.length) * descSz * 1.45;
+    const traitsY = Math.round(Math.max(height * (isPortrait ? 0.78 : 0.83), afterDescY + height * 0.11));
     ctx.fillStyle = LINE;
     ctx.fillRect(marginX, traitsY - height * 0.06, contentW, 1);
     if (charSlide.stats?.length) {
@@ -1023,9 +1042,9 @@ export function drawCapturedScene(
         ctx.fillStyle = WHITE;
         ctx.font = `700 ${Math.round(s * 0.048)}px ${SANS}`;
         ctx.fillText(c.value, cx, traitsY);
-        ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(s * 0.022)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, traitsY + s * 0.04);
+        ctx.fillStyle = MUTED;
+        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, traitsY + s * 0.044);
       });
     }
     ctx.restore();
@@ -1090,9 +1109,9 @@ export function drawCapturedScene(
         ctx.fillStyle = WHITE;
         ctx.font = `800 ${Math.round(s * (isPortrait ? 0.075 : 0.082))}px ${SANS}`;
         ctx.fillText(valText, cx, cy);
-        ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(s * 0.022)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.044);
+        ctx.fillStyle = MUTED;
+        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.048);
         ctx.restore();
       });
     }

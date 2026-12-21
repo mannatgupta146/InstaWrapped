@@ -51,11 +51,22 @@ function drawChapterHeader(
   x: number,
   height: number,
   s: number,
-  alpha: number
+  alpha: number,
+  subduedTitle = false
 ): number {
   const isPortrait = height > s;
   const eyY = Math.round(height * 0.075);
-  const hY = Math.round(eyY + Math.max(height * 0.056, s * 0.098));
+  const titleSz = subduedTitle
+    ? Math.round(s * (isPortrait ? 0.046 : 0.038))
+    : Math.round(s * (isPortrait ? 0.076 : 0.066));
+  const hY = Math.round(
+    eyY +
+      (subduedTitle
+        ? Math.max(height * 0.045, s * 0.068)
+        : isPortrait
+          ? Math.max(height * 0.068, s * 0.112)
+          : Math.max(height * 0.056, s * 0.098))
+  );
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = "left";
@@ -63,8 +74,8 @@ function drawChapterHeader(
   ctx.font = `600 ${Math.round(s * (isPortrait ? 0.032 : 0.026))}px ${SANS}`;
   ctx.fillText(eyebrow.toUpperCase(), x, eyY);
 
-  ctx.fillStyle = WHITE;
-  ctx.font = `700 ${Math.round(s * (isPortrait ? 0.076 : 0.066))}px ${SANS}`;
+  ctx.fillStyle = subduedTitle ? PLATINUM : WHITE;
+  ctx.font = `${subduedTitle ? 600 : 700} ${titleSz}px ${SANS}`;
   ctx.fillText(title, x, hY);
   ctx.restore();
   return hY;
@@ -387,21 +398,40 @@ function drawChapterContent(
       });
     } else if (crSlide.stats?.length) {
       const cells = crSlide.stats.slice(0, 4);
-      const cellW = colW / 2;
+      const slotW = colW * 0.46;
+      const colOffsets = [0, colW * 0.54];
+      const startY = Math.round(hY + height * (isPortrait ? 0.14 : 0.21));
+      const rowGap = Math.round(height * (isPortrait ? 0.165 : 0.28));
       cells.forEach((c, idx) => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
-        const cx = marginX + col * cellW;
-        const cy = listY + row * Math.round(height * 0.15);
+        const cx = marginX + colOffsets[col];
+        const cy = startY + row * rowGap;
+        const valSz = fitSize(
+          ctx,
+          c.value,
+          slotW * 0.94,
+          Math.round(s * (isPortrait ? 0.098 : 0.068)),
+          Math.round(s * 0.042),
+          (sz) => `700 ${sz}px ${SANS}`
+        );
+        const lblSz = fitSize(
+          ctx,
+          c.label.toUpperCase(),
+          slotW * 0.94,
+          Math.round(s * (isPortrait ? 0.03 : 0.023)),
+          Math.round(s * 0.016),
+          (sz) => `600 ${sz}px ${SANS}`
+        );
         ctx.save();
         ctx.globalAlpha = alpha * stagger(idx * 70);
         ctx.textAlign = "left";
         ctx.fillStyle = WHITE;
-        ctx.font = `700 ${Math.round(s * 0.06)}px ${SANS}`;
+        ctx.font = `700 ${valSz}px ${SANS}`;
         ctx.fillText(c.value, cx, cy);
-        ctx.fillStyle = MUTED;
-        ctx.font = `600 ${Math.round(s * 0.02)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.04);
+        ctx.fillStyle = SILVER;
+        ctx.font = `600 ${lblSz}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.044);
         ctx.restore();
       });
     }
@@ -517,8 +547,9 @@ function drawChapterContent(
       alpha
     );
 
-    const { lead: totalSr } = splitLead(srSlide.stat);
+    const { lead: totalSr, rest: totalSrLabel } = splitLead(srSlide.stat);
     const animSr = animateNumericText(totalSr, numT);
+    const srBottomLabel = totalSrLabel || "Total searches";
 
     const listY = Math.round(hY + height * (isPortrait ? 0.075 : 0.11));
     if (srSlide.list?.length) {
@@ -577,37 +608,58 @@ function drawChapterContent(
       });
     } else if (srSlide.stats?.length) {
       const cells = srSlide.stats.slice(0, 4);
-      const cellW = colW / 2;
+      const slotW = colW * 0.46;
+      const colOffsets = [0, colW * 0.54];
+      const startY = Math.round(hY + height * (isPortrait ? 0.115 : 0.15));
+      const rowGap = Math.round(height * (isPortrait ? 0.135 : 0.19));
       cells.forEach((c, idx) => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
-        const cx = marginX + col * cellW;
-        const cy = listY + row * Math.round(height * 0.14);
+        const cx = marginX + colOffsets[col];
+        const cy = startY + row * rowGap;
+        const valSz = fitSize(
+          ctx,
+          c.value,
+          slotW * 0.94,
+          Math.round(s * (isPortrait ? 0.092 : 0.066)),
+          Math.round(s * 0.04),
+          (sz) => `700 ${sz}px ${SANS}`
+        );
+        const lblSz = fitSize(
+          ctx,
+          c.label.toUpperCase(),
+          slotW * 0.94,
+          Math.round(s * (isPortrait ? 0.028 : 0.022)),
+          Math.round(s * 0.016),
+          (sz) => `600 ${sz}px ${SANS}`
+        );
         ctx.save();
         ctx.globalAlpha = alpha * stagger(idx * 70);
         ctx.textAlign = "left";
         ctx.fillStyle = WHITE;
-        ctx.font = `700 ${Math.round(s * 0.058)}px ${SANS}`;
+        ctx.font = `700 ${valSz}px ${SANS}`;
         ctx.fillText(c.value, cx, cy);
-        ctx.fillStyle = MUTED;
-        ctx.font = `600 ${Math.round(s * 0.02)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.038);
+        ctx.fillStyle = SILVER;
+        ctx.font = `600 ${lblSz}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.042);
         ctx.restore();
       });
     }
 
     const totY = Math.round(
-      isPortrait ? hY + height * 0.41 : listY + Math.round(height * 0.52)
+      isPortrait ? hY + height * 0.43 : listY + Math.round(height * 0.52)
     );
     ctx.save();
     ctx.globalAlpha = alpha * stagger(180);
+    ctx.fillStyle = HAIRLINE;
+    ctx.fillRect(marginX, totY - height * 0.07, colW, 1);
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
     ctx.font = `700 ${Math.round(s * 0.078)}px ${SANS}`;
     ctx.fillText(animSr, marginX, totY);
     ctx.fillStyle = PLATINUM;
     ctx.font = `500 ${Math.round(s * 0.034)}px ${SANS}`;
-    ctx.fillText("Total searches", marginX, totY + s * 0.046);
+    ctx.fillText(srBottomLabel, marginX, totY + s * 0.046);
     ctx.restore();
   }
 
@@ -623,25 +675,36 @@ function drawChapterContent(
       marginX,
       height,
       s,
-      alpha
+      alpha,
+      true
     );
 
     const personaName = charSlide.title || "Digital Explorer";
-    // Keep hero personality name crisp across max 2 lines
-    const idealNameSz = Math.round(s * (isPortrait ? 0.092 : 0.06));
-    const longestWord = personaName
-      .split(/\s+/)
-      .reduce((a, b) => (a.length >= b.length ? a : b), "");
-    const nameSz = fitSize(
-      ctx,
-      longestWord,
-      colW * 0.96,
-      idealNameSz,
-      Math.round(s * 0.04),
-      (sz) => `700 ${sz}px ${SANS}`
+    // Keep 2 words on line 1 and remaining words on line 2 when 3+ words
+    const words = personaName.trim().split(/\s+/);
+    const nameLines =
+      words.length >= 3
+        ? [words.slice(0, 2).join(" "), words.slice(2).join(" ")]
+        : words.length === 2
+          ? [words[0], words[1]]
+          : [personaName];
+
+    const idealNameSz = Math.round(s * (isPortrait ? 0.104 : 0.074));
+    const nameSz = nameLines.reduce(
+      (minSz, line) =>
+        Math.min(
+          minSz,
+          fitSize(
+            ctx,
+            line,
+            colW * 0.96,
+            idealNameSz,
+            Math.round(s * 0.036),
+            (sz) => `700 ${sz}px ${SANS}`
+          )
+        ),
+      idealNameSz
     );
-    ctx.font = `700 ${nameSz}px ${SANS}`;
-    const nameLines = wrapText(ctx, personaName, colW).slice(0, 3);
 
     const nameY = Math.round(
       hY + Math.max(height * (isPortrait ? 0.08 : 0.135), nameSz * 1.25)
