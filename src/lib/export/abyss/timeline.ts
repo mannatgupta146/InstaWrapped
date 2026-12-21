@@ -10,14 +10,14 @@ export interface AbyssChapterWindow {
 }
 
 export const ABYSS_CHAPTERS: AbyssChapterWindow[] = [
-  { index: 0, startMs: 0, endMs: 3000, name: "Surface Descent", depthStartM: 2, depthEndM: 12 },
-  { index: 1, startMs: 3000, endMs: 7000, name: "Pelagic School", depthStartM: 12, depthEndM: 28 },
-  { index: 2, startMs: 7000, endMs: 12000, name: "Coral Sanctuary", depthStartM: 28, depthEndM: 48 },
-  { index: 3, startMs: 12000, endMs: 17000, name: "Open Abyss", depthStartM: 48, depthEndM: 95 },
-  { index: 4, startMs: 17000, endMs: 22000, name: "Currents", depthStartM: 95, depthEndM: 75 },
-  { index: 5, startMs: 22000, endMs: 27000, name: "Echo Cavern", depthStartM: 75, depthEndM: 138 },
-  { index: 6, startMs: 27000, endMs: 32000, name: "Deep Drift", depthStartM: 138, depthEndM: 65 },
-  { index: 7, startMs: 32000, endMs: 39000, name: "Sunlit Ascent", depthStartM: 65, depthEndM: 4 },
+  { index: 0, startMs: 0, endMs: 3000, name: "Sunlit Surface", depthStartM: 2, depthEndM: 8 },
+  { index: 1, startMs: 3000, endMs: 7000, name: "Pelagic School", depthStartM: 8, depthEndM: 14 },
+  { index: 2, startMs: 7000, endMs: 12000, name: "Coral Reef", depthStartM: 14, depthEndM: 18 },
+  { index: 3, startMs: 12000, endMs: 17000, name: "Open Blue", depthStartM: 18, depthEndM: 26 },
+  { index: 4, startMs: 17000, endMs: 22000, name: "Dolphin Current", depthStartM: 26, depthEndM: 22 },
+  { index: 5, startMs: 22000, endMs: 27000, name: "Rocky Passage", depthStartM: 22, depthEndM: 24 },
+  { index: 6, startMs: 27000, endMs: 32000, name: "Manta Drift", depthStartM: 24, depthEndM: 14 },
+  { index: 7, startMs: 32000, endMs: 39000, name: "Sunlit Ascent", depthStartM: 14, depthEndM: 3 },
 ];
 
 export function easeOutCubic(t: number): number {
@@ -61,7 +61,7 @@ export function getAbyssAtMs(ms: number): {
     sceneIndex: 7,
     sceneProgress: 1,
     globalProgress: 1,
-    depthMeters: 4,
+    depthMeters: 3,
   };
 }
 
@@ -73,8 +73,9 @@ export interface AbyssTransitionState {
 }
 
 /**
- * Unified deterministic transition controller so outgoing text fades out before
- * incoming headings appear, while keeping the ocean environment continuous.
+ * Unified deterministic transition controller:
+ * outgoing statistics finish fading out by p = 0.92 before the next chapter
+ * begins fading in at p = 0.08, preventing overlapping chapter headings.
  */
 export function getAbyssTransition(
   sceneIndex: number,
@@ -86,11 +87,11 @@ export function getAbyssTransition(
   }
   const inOpacity =
     sceneIndex === 0
-      ? easeOutCubic(segmentProgress(p, 0.04, 0.24))
-      : easeOutCubic(segmentProgress(p, 0.08, 0.26));
+      ? easeOutCubic(segmentProgress(p, 0.04, 0.22))
+      : easeOutCubic(segmentProgress(p, 0.08, 0.24));
   const outOpacity =
-    sceneIndex === 7 ? 1 : 1 - easeInOutCubic(segmentProgress(p, 0.86, 0.98));
+    sceneIndex === 7 ? 1 : 1 - easeInOutCubic(segmentProgress(p, 0.8, 0.92));
   const combinedOpacity = Math.min(inOpacity, outOpacity);
-  const statReveal = easeOutCubic(segmentProgress(p, 0.14, 0.42));
+  const statReveal = easeOutCubic(segmentProgress(p, 0.12, 0.4));
   return { inOpacity, outOpacity, combinedOpacity, statReveal };
 }

@@ -2,7 +2,6 @@ import type { WrappedSlide } from "../mediaExport";
 import { drawAbyssOceanBackdrop } from "./oceanRenderer";
 import {
   ABYSS_CHAPTERS,
-  ABYSS_TOTAL_MS,
   easeOutCubic,
   getAbyssTransition,
   segmentProgress,
@@ -129,18 +128,6 @@ function drawExplorationHud(
   ctx.fillStyle = MUTED;
   ctx.font = `600 ${hudSz}px ${SANS}`;
   ctx.fillText(`DEPTH ${depthM}M  ·  ${ch.name.toUpperCase()}`, width - marginX, hudY);
-
-  // Minimal exploration progress bar at very bottom
-  const globalP = isAnimated
-    ? (ch.startMs + p * (ch.endMs - ch.startMs)) / ABYSS_TOTAL_MS
-    : (sceneIndex + 0.6) / ABYSS_CHAPTERS.length;
-  const barW = Math.round(width * 0.24);
-  const barX = (width - barW) * 0.5;
-  const barY = Math.round(height * 0.942);
-  ctx.fillStyle = "rgba(165, 224, 245, 0.2)";
-  ctx.fillRect(barX, barY, barW, 2);
-  ctx.fillStyle = ACCENT;
-  ctx.fillRect(barX, barY, Math.round(barW * Math.max(0, Math.min(1, globalP))), 2);
   ctx.restore();
 }
 
@@ -161,8 +148,8 @@ export function drawAbyssScene(
     ch.depthStartM +
     (ch.depthEndM - ch.depthStartM) * (isAnimated ? p : 0.58);
 
-  // 1. Continuous 3D Ocean + Creatures + Boids Backdrop
-  drawAbyssOceanBackdrop(ctx, width, height, sceneIndex, p, depthM, timeMs);
+  // 1. Continuous Real-Footage Ocean Backdrop
+  drawAbyssOceanBackdrop(ctx, width, height, sceneIndex, p, depthM, timeMs, isAnimated);
 
   const isPortrait = height > width;
   const s = Math.min(width, height);

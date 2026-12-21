@@ -18,106 +18,100 @@ export interface AbyssAudioHandle {
   stream?: MediaStream;
 }
 
-// 80 BPM -> 0.75s per quarter-note beat
-const BEAT_SEC = 0.75;
+// 90 BPM -> 0.6667s per quarter-note beat, 0.3333s per eighth-note step
+const BEAT_SEC = 60 / 90;
+const STEP_SEC = BEAT_SEC / 2;
 
-/**
- * Original 39-second "Echoes of the Deep" composition:
- * D Dorian -> Bbmaj7 -> Gm9 -> C6/9 -> Am7 -> Fmaj7 -> G6 -> Dmaj9 (sunlit resolution).
- */
-interface ProgressionSection {
-  startSec: number;
-  endSec: number;
-  celloBass: number;
-  chord: number[];
-  melody: number[];
+interface DriftBar {
+  guitar: number[]; // 6 eighth-note fingerpicking frequencies
+  pianoChord: number[];
+  melody: Array<number | null>; // 8 eighth-note melody slots
+  harp: number[];
 }
 
-const SECTIONS: ProgressionSection[] = [
+// Warm, uplifting G Major progression:
+// Gmaj7 -> Dadd9 -> Em7 -> Cmaj9 -> Gmaj7 -> Bm7 -> Cmaj9 -> D6 -> Gmaj9
+const DRIFT_BARS: DriftBar[] = [
   {
-    // 0–3s: Opening — Surface descent
-    startSec: 0,
-    endSec: 3,
-    celloBass: 73.42, // D2
-    chord: [146.83, 220.0, 293.66, 329.63], // D3 A3 D4 E4
-    melody: [440.0, 329.63, 293.66, 349.23],
+    // Bar 1: Gmaj7
+    guitar: [196.0, 246.94, 293.66, 369.99, 293.66, 246.94],
+    pianoChord: [196.0, 293.66, 369.99, 493.88],
+    melody: [587.33, null, 659.25, null, 739.99, 659.25, 587.33, null],
+    harp: [392.0, 493.88, 587.33, 739.99],
   },
   {
-    // 3–7s: Your Circle — Harp plucks & fish school
-    startSec: 3,
-    endSec: 7.5,
-    celloBass: 73.42, // D2
-    chord: [146.83, 220.0, 261.63, 349.23], // D3 A3 C4 F4
-    melody: [293.66, 349.23, 440.0, 523.25, 440.0, 349.23],
+    // Bar 2: Dadd9
+    guitar: [146.83, 220.0, 293.66, 329.63, 293.66, 220.0],
+    pianoChord: [146.83, 220.0, 329.63, 369.99],
+    melody: [659.25, null, 587.33, null, 493.88, null, 587.33, null],
+    harp: [293.66, 440.0, 587.33, 659.25],
   },
   {
-    // 7.5–12s: Likes & Saves — Coral reef marimba & harp
-    startSec: 7.5,
-    endSec: 12,
-    celloBass: 116.54, // Bb2
-    chord: [116.54, 174.61, 220.0, 293.66], // Bb2 F3 A3 D4
-    melody: [349.23, 440.0, 587.33, 523.25, 440.0, 392.0],
+    // Bar 3: Em7
+    guitar: [164.81, 246.94, 293.66, 392.0, 293.66, 246.94],
+    pianoChord: [164.81, 246.94, 293.66, 392.0],
+    melody: [783.99, null, 739.99, null, 659.25, 587.33, 493.88, null],
+    harp: [329.63, 493.88, 587.33, 783.99],
   },
   {
-    // 12–17s: Top Creators — Deep cello & whale calls
-    startSec: 12,
-    endSec: 17.25,
-    celloBass: 98.0, // G2
-    chord: [146.83, 196.0, 233.08, 329.63], // D3 G3 Bb3 E4
-    melody: [392.0, 349.23, 293.66, 261.63, 293.66, 349.23],
+    // Bar 4: Cmaj9
+    guitar: [130.81, 196.0, 246.94, 293.66, 246.94, 196.0],
+    pianoChord: [130.81, 196.0, 246.94, 329.63],
+    melody: [587.33, null, 659.25, null, 783.99, null, 659.25, null],
+    harp: [261.63, 392.0, 493.88, 659.25],
   },
   {
-    // 17.25–22s: In the DMs — Flowing currents & dolphin clicks
-    startSec: 17.25,
-    endSec: 22.5,
-    celloBass: 65.41, // C2
-    chord: [130.81, 196.0, 246.94, 329.63], // C3 G3 B3 E4
-    melody: [329.63, 392.0, 493.88, 523.25, 493.88, 392.0],
+    // Bar 5: Gmaj7
+    guitar: [196.0, 246.94, 293.66, 369.99, 293.66, 246.94],
+    pianoChord: [196.0, 293.66, 369.99, 493.88],
+    melody: [783.99, null, 880.0, null, 783.99, 739.99, 659.25, null],
+    harp: [392.0, 493.88, 739.99, 987.77],
   },
   {
-    // 22.5–27s: Top Searches — Echo cavern suspense
-    startSec: 22.5,
-    endSec: 27,
-    celloBass: 110.0, // A2
-    chord: [110.0, 164.81, 246.94, 261.63], // A2 E3 B3 C4
-    melody: [329.63, 293.66, 246.94, 261.63, 329.63, 440.0],
+    // Bar 6: Bm7
+    guitar: [123.47, 185.0, 246.94, 293.66, 246.94, 185.0],
+    pianoChord: [123.47, 220.0, 293.66, 369.99],
+    melody: [587.33, null, 659.25, null, 739.99, null, 587.33, null],
+    harp: [246.94, 369.99, 493.88, 587.33],
   },
   {
-    // 27–32s: IG Character — Emotional piano & rising strings
-    startSec: 27,
-    endSec: 32.25,
-    celloBass: 87.31, // F2
-    chord: [174.61, 220.0, 261.63, 329.63], // F3 A3 C4 E4
-    melody: [440.0, 523.25, 587.33, 659.25, 587.33, 523.25],
+    // Bar 7: Cmaj9
+    guitar: [130.81, 196.0, 246.94, 329.63, 246.94, 196.0],
+    pianoChord: [130.81, 196.0, 246.94, 329.63],
+    melody: [659.25, null, 783.99, null, 880.0, 783.99, 659.25, null],
+    harp: [261.63, 392.0, 587.33, 783.99],
   },
   {
-    // 32.25–39s: Final Summary — Sunlit orchestral Dmaj9 resolution
-    startSec: 32.25,
-    endSec: 39,
-    celloBass: 73.42, // D2
-    chord: [146.83, 220.0, 277.18, 369.99], // D3 A3 C#4 F#4 -> warm Dmaj9
-    melody: [587.33, 659.25, 739.99, 659.25, 587.33, 440.0, 587.33],
+    // Bar 8: D6 -> uplifting Gmaj9 resolution
+    guitar: [146.83, 220.0, 293.66, 369.99, 329.63, 293.66],
+    pianoChord: [196.0, 293.66, 369.99, 440.0],
+    melody: [739.99, null, 783.99, null, 880.0, null, 783.99, null],
+    harp: [392.0, 493.88, 587.33, 783.99],
   },
 ];
 
-function createOceanNoiseBuffer(ctx: AudioContext, seconds = 6): AudioBuffer {
+function createCalmWaterBuffer(ctx: AudioContext, seconds = 6): AudioBuffer {
   const len = Math.floor(ctx.sampleRate * seconds);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
-  // Smooth brown/pink ocean noise
-  let last = 0;
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
   for (let i = 0; i < len; i++) {
     const white = Math.random() * 2 - 1;
-    last = (last + 0.028 * white) / 1.028;
-    data[i] = last * 2.8;
+    // Soft pink-like water smoothing (no harsh hiss or deep rumble)
+    b0 = 0.997 * b0 + white * 0.025;
+    b1 = 0.985 * b1 + white * 0.032;
+    b2 = 0.95 * b2 + white * 0.02;
+    data[i] = (b0 + b1 + b2) * 0.7;
   }
   return buf;
 }
 
 /**
- * Exclusive "Echoes of the Deep" audio engine for Abyss:
- * 4 independent layers (orchestral music, ocean ambience, marine creatures, cavern/water SFX)
- * synchronized to the 39-second underwater exploration timeline at 80 BPM.
+ * "Ocean Drift" — Peaceful 90 BPM scuba-diving soundtrack for Abyss.
+ * Features soft acoustic piano, gentle acoustic guitar, delicate harp,
+ * light wooden percussion, and calm natural ocean ambience.
  */
 export function startAbyssAudioTrack(
   options: AbyssAudioOptions = {}
@@ -150,29 +144,23 @@ export function startAbyssAudioTrack(
   void ctx.resume().catch(() => {});
 
   const master = ctx.createGain();
-  master.gain.value = 0.92;
+  master.gain.value = 0.9;
 
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -15;
-  comp.ratio.value = 3.5;
+  comp.threshold.value = -14;
+  comp.ratio.value = 3.0;
   comp.connect(master);
 
-  // Layer 1: Original Orchestral Music Bus
+  // Separate music bus & calmer environmental water bus (quieter than music)
   const musicBus = ctx.createGain();
   musicBus.gain.value = withMusic ? Math.max(0, Math.min(1, musicVolume)) : 0;
   musicBus.connect(comp);
 
-  // Layer 2: Environmental Ocean Ambience Bus (follows music/audio enablement gently)
   const ambienceBus = ctx.createGain();
-  ambienceBus.gain.value = withMusic
-    ? Math.max(0, Math.min(1, musicVolume)) * 0.42
+  ambienceBus.gain.value = withSfx
+    ? Math.max(0, Math.min(1, sfxVolume)) * 0.24
     : 0;
   ambienceBus.connect(comp);
-
-  // Layer 3 & 4: Creature Vocalizations + Restrained Exploration SFX Bus
-  const sfxBus = ctx.createGain();
-  sfxBus.gain.value = withSfx ? Math.max(0, Math.min(1, sfxVolume)) : 0;
-  sfxBus.connect(comp);
 
   if (connectSpeakers) {
     master.connect(ctx.destination);
@@ -182,29 +170,29 @@ export function startAbyssAudioTrack(
 
   const offsetSec = Math.max(0, startOffsetMs / 1000);
   const totalSec = ABYSS_TOTAL_MS / 1000;
-  const t0 = ctx.currentTime + 0.05;
+  const t0 = ctx.currentTime + 0.04;
 
   const atSongSec = (songSec: number): number | null => {
     const rel = songSec - offsetSec;
-    if (rel < -0.05 || songSec > totalSec) return null;
+    if (rel < -0.04 || songSec > totalSec) return null;
     return t0 + Math.max(0, rel);
   };
 
-  // Smooth master fade-in & natural ending fade-out
+  // Smooth fade-in and peaceful fade-out
   master.gain.setValueAtTime(0.001, t0);
-  master.gain.linearRampToValueAtTime(0.92, t0 + 0.7);
+  master.gain.linearRampToValueAtTime(0.9, t0 + 0.6);
   const endT = t0 + Math.max(0.5, totalSec - offsetSec);
-  master.gain.setValueAtTime(0.92, Math.max(t0, endT - 2.0));
+  master.gain.setValueAtTime(0.9, Math.max(t0, endT - 2.2));
   master.gain.linearRampToValueAtTime(0.0001, endT);
 
   // -------------------------------------------------------------------------
-  // INSTRUMENT SYNTHESIS HELPERS (Organic Piano, Cello, Strings, Harp, Marimba)
+  // WARM ACOUSTIC INSTRUMENTS
   // -------------------------------------------------------------------------
-  const playPiano = (time: number, freq: number, dur = 1.8, amp = 0.09) => {
+  const playAcousticPiano = (time: number, freq: number, dur = 1.6, amp = 0.095) => {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(1900, time);
-    filter.frequency.exponentialRampToValueAtTime(750, time + dur);
+    filter.frequency.setValueAtTime(2400, time);
+    filter.frequency.exponentialRampToValueAtTime(900, time + dur);
     filter.connect(musicBus);
 
     [1, 2, 3].forEach((mult, idx) => {
@@ -212,371 +200,180 @@ export function startAbyssAudioTrack(
       osc.type = idx === 0 ? "triangle" : "sine";
       osc.frequency.setValueAtTime(freq * mult, time);
       const g = ctx.createGain();
-      const level = amp * (idx === 0 ? 1 : idx === 1 ? 0.32 : 0.1);
+      const voiceAmp = amp * (idx === 0 ? 1 : idx === 1 ? 0.34 : 0.12);
       g.gain.setValueAtTime(0.0001, time);
-      g.gain.linearRampToValueAtTime(level, time + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      g.gain.linearRampToValueAtTime(voiceAmp, time + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur * (idx === 0 ? 1 : 0.55));
       osc.connect(g);
       g.connect(filter);
       osc.start(time);
-      osc.stop(time + dur + 0.04);
+      osc.stop(time + dur + 0.05);
     });
   };
 
-  const playHarp = (time: number, freq: number, amp = 0.075) => {
-    const osc1 = ctx.createOscillator();
-    osc1.type = "sine";
-    osc1.frequency.setValueAtTime(freq, time);
-    const osc2 = ctx.createOscillator();
-    osc2.type = "sine";
-    osc2.frequency.setValueAtTime(freq * 2, time);
-
-    const g1 = ctx.createGain();
-    g1.gain.setValueAtTime(0.0001, time);
-    g1.gain.linearRampToValueAtTime(amp, time + 0.006);
-    g1.gain.exponentialRampToValueAtTime(0.0001, time + 1.15);
-
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.0001, time);
-    g2.gain.linearRampToValueAtTime(amp * 0.25, time + 0.005);
-    g2.gain.exponentialRampToValueAtTime(0.0001, time + 0.45);
-
-    osc1.connect(g1);
-    osc2.connect(g2);
-    g1.connect(musicBus);
-    g2.connect(musicBus);
-    osc1.start(time);
-    osc2.start(time);
-    osc1.stop(time + 1.2);
-    osc2.stop(time + 0.5);
-  };
-
-  const playMarimba = (time: number, freq: number, amp = 0.085) => {
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, time);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(amp, time + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.48);
-
-    // Woody 4x overtone transient
-    const wood = ctx.createOscillator();
-    wood.type = "sine";
-    wood.frequency.setValueAtTime(freq * 4, time);
-    const wg = ctx.createGain();
-    wg.gain.setValueAtTime(0.0001, time);
-    wg.gain.linearRampToValueAtTime(amp * 0.22, time + 0.003);
-    wg.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
-
-    osc.connect(g);
-    wood.connect(wg);
-    g.connect(musicBus);
-    wg.connect(musicBus);
-    osc.start(time);
-    wood.start(time);
-    osc.stop(time + 0.52);
-    wood.stop(time + 0.06);
-  };
-
-  const playCello = (time: number, freq: number, dur: number, amp = 0.14) => {
+  const playAcousticGuitar = (time: number, freq: number, dur = 1.1, amp = 0.07) => {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(520, time);
-    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(2200, time);
+    filter.frequency.exponentialRampToValueAtTime(680, time + dur);
     filter.connect(musicBus);
 
     const osc = ctx.createOscillator();
-    osc.type = "sawtooth";
+    osc.type = "triangle";
     osc.frequency.setValueAtTime(freq, time);
-
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 4.6;
-    const lfoG = ctx.createGain();
-    lfoG.gain.value = 1.8;
-    lfo.connect(lfoG);
-    lfoG.connect(osc.frequency);
+    const over = ctx.createOscillator();
+    over.type = "sine";
+    over.frequency.setValueAtTime(freq * 2, time);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(amp, time + Math.min(0.45, dur * 0.25));
-    g.gain.setValueAtTime(amp, time + Math.max(0.5, dur - 0.65));
-    g.gain.linearRampToValueAtTime(0.0001, time + dur);
+    g.gain.linearRampToValueAtTime(amp, time + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, time);
+    og.gain.linearRampToValueAtTime(amp * 0.35, time + 0.006);
+    og.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.45);
 
     osc.connect(g);
+    over.connect(og);
     g.connect(filter);
+    og.connect(filter);
     osc.start(time);
-    lfo.start(time);
-    osc.stop(time + dur + 0.05);
-    lfo.stop(time + dur + 0.05);
+    over.start(time);
+    osc.stop(time + dur + 0.04);
+    over.stop(time + dur + 0.04);
   };
 
-  const playStrings = (
-    time: number,
-    chord: number[],
-    dur: number,
-    amp = 0.042
-  ) => {
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(1450, time);
-    filter.connect(musicBus);
-
-    chord.forEach((freq) => {
-      [-4, 4].forEach((detune) => {
-        const osc = ctx.createOscillator();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(freq, time);
-        osc.detune.setValueAtTime(detune, time);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, time);
-        g.gain.linearRampToValueAtTime(amp, time + Math.min(1.0, dur * 0.35));
-        g.gain.setValueAtTime(amp, time + Math.max(1.0, dur - 1.1));
-        g.gain.linearRampToValueAtTime(0.0001, time + dur);
-        osc.connect(g);
-        g.connect(filter);
-        osc.start(time);
-        osc.stop(time + dur + 0.05);
-      });
-    });
-  };
-
-  const playOrganicTom = (time: number, amp = 0.09) => {
+  const playHarp = (time: number, freq: number, amp = 0.05) => {
     const osc = ctx.createOscillator();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(118, time);
-    osc.frequency.exponentialRampToValueAtTime(52, time + 0.14);
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(240, time);
+    osc.frequency.setValueAtTime(freq, time);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, time);
-    g.gain.linearRampToValueAtTime(amp, time + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
-    osc.connect(filter);
-    filter.connect(g);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 1.3);
+    osc.connect(g);
     g.connect(musicBus);
     osc.start(time);
-    osc.stop(time + 0.26);
+    osc.stop(time + 1.35);
+  };
+
+  const playWoodPerc = (time: number, pitch = 390, amp = 0.042) => {
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(pitch * 1.15, time);
+    osc.frequency.exponentialRampToValueAtTime(pitch, time + 0.018);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
+    osc.connect(g);
+    g.connect(musicBus);
+    osc.start(time);
+    osc.stop(time + 0.16);
   };
 
   // -------------------------------------------------------------------------
-  // LAYER 2: ENVIRONMENTAL OCEAN AMBIENCE (Surface -> Deep -> Cavern -> Sunlit)
+  // LAYER 1: CONTINUOUS UPLIFTING "OCEAN DRIFT" MELODY (90 BPM)
   // -------------------------------------------------------------------------
-  const noiseBuf = createOceanNoiseBuffer(ctx, 6);
-  const oceanSrc = ctx.createBufferSource();
-  oceanSrc.buffer = noiseBuf;
-  oceanSrc.loop = true;
+  const barDur = STEP_SEC * 8; // 8 eighth-notes per bar (~2.667s)
+  for (let barIdx = 0; barIdx * barDur < totalSec; barIdx++) {
+    const bar = DRIFT_BARS[barIdx % DRIFT_BARS.length];
+    const barStartSec = barIdx * barDur;
 
-  const oceanFilter = ctx.createBiquadFilter();
-  oceanFilter.type = "lowpass";
-  oceanFilter.Q.value = 0.7;
+    // Warm piano chord pad on beat 1 of each bar
+    const bt = atSongSec(barStartSec);
+    if (bt !== null) {
+      bar.pianoChord.forEach((f, idx) => {
+        playAcousticPiano(bt + idx * 0.035, f, 2.3, 0.052);
+      });
+    }
 
-  // Depth-based acoustic filter automation
-  const setOceanCutoff = (songSec: number, hz: number, ramp = true) => {
+    // Gentle acoustic guitar fingerpicking & melody across the 8 steps
+    for (let s = 0; s < 8; s++) {
+      const stepSec = barStartSec + s * STEP_SEC;
+      const st = atSongSec(stepSec);
+      if (st === null) continue;
+
+      if (s < bar.guitar.length) {
+        playAcousticGuitar(st, bar.guitar[s], 1.15, 0.068);
+      }
+
+      const mel = bar.melody[s];
+      if (mel) {
+        playAcousticPiano(st, mel, 1.45, 0.088);
+      }
+
+      // Light wooden percussion pulse on beats 2 & 4
+      if (s === 2 || s === 6) {
+        playWoodPerc(st, s === 2 ? 420 : 350, 0.036);
+      }
+
+      // Delicate sunlit harp arpeggio shimmer on bar transitions & final ascent
+      if (s === 0 && (barStartSec >= 31.5 || barIdx % 2 === 1)) {
+        bar.harp.forEach((hf, hi) => {
+          playHarp(st + hi * 0.085, hf, barStartSec >= 31.5 ? 0.055 : 0.038);
+        });
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // LAYER 2: CALM NATURAL WATER AMBIENCE (Quieter than melody, no harsh rumble)
+  // -------------------------------------------------------------------------
+  const waterBuf = createCalmWaterBuffer(ctx, 6);
+  const waterSrc = ctx.createBufferSource();
+  waterSrc.buffer = waterBuf;
+  waterSrc.loop = true;
+
+  const waterHp = ctx.createBiquadFilter();
+  waterHp.type = "highpass";
+  waterHp.frequency.setValueAtTime(160, t0);
+
+  const waterLp = ctx.createBiquadFilter();
+  waterLp.type = "lowpass";
+  waterLp.Q.value = 0.5;
+  waterLp.frequency.setValueAtTime(offsetSec < 3 ? 720 : 460, t0);
+
+  // Subtle natural water clarity shift with depth
+  const setWaterCutoff = (songSec: number, hz: number) => {
     const t = atSongSec(songSec);
-    if (t === null) return;
-    if (ramp) oceanFilter.frequency.linearRampToValueAtTime(hz, t);
-    else oceanFilter.frequency.setValueAtTime(hz, t);
+    if (t) waterLp.frequency.linearRampToValueAtTime(hz, t);
   };
-  oceanFilter.frequency.setValueAtTime(offsetSec < 3 ? 1350 : 340, t0);
-  setOceanCutoff(0.1, 1350, false);
-  setOceanCutoff(3.0, 360, true);  // dive underwater
-  setOceanCutoff(12.0, 260, true); // deep open water
-  setOceanCutoff(22.5, 190, true); // echo cavern muffled
-  setOceanCutoff(32.5, 540, true); // ascending toward sunlight
-  setOceanCutoff(38.0, 960, true);
+  setWaterCutoff(3.0, 480);
+  setWaterCutoff(17.0, 420);
+  setWaterCutoff(32.5, 650);
 
-  oceanSrc.connect(oceanFilter);
-  oceanFilter.connect(ambienceBus);
-  oceanSrc.start(t0);
-  oceanSrc.stop(endT + 0.1);
+  waterSrc.connect(waterHp);
+  waterHp.connect(waterLp);
+  waterLp.connect(ambienceBus);
+  waterSrc.start(t0);
+  waterSrc.stop(endT + 0.1);
 
-  // Occasional soft underwater bubbles
-  [3.6, 8.8, 18.4, 33.8].forEach((bSec) => {
+  // Very sparse, delicate single water bubbles (no synthetic loops)
+  [1.4, 5.2, 10.6, 19.2, 34.4].forEach((bSec) => {
     const bt = atSongSec(bSec);
     if (bt === null) return;
-    [0, 0.14, 0.26].forEach((dt, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = "sine";
-      const baseF = 420 + i * 160;
-      osc.frequency.setValueAtTime(baseF, bt + dt);
-      osc.frequency.exponentialRampToValueAtTime(baseF * 1.65, bt + dt + 0.08);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, bt + dt);
-      g.gain.linearRampToValueAtTime(0.032, bt + dt + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, bt + dt + 0.09);
-      osc.connect(g);
-      g.connect(sfxBus);
-      osc.start(bt + dt);
-      osc.stop(bt + dt + 0.1);
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // LAYER 1: TIMELINE-SYNCHRONIZED ORCHESTRAL SCORE (80 BPM)
-  // -------------------------------------------------------------------------
-  SECTIONS.forEach((sec) => {
-    const secStartT = atSongSec(sec.startSec);
-    const dur = sec.endSec - sec.startSec;
-
-    // Cello bass & Strings swell
-    if (secStartT !== null) {
-      playCello(
-        secStartT,
-        sec.celloBass,
-        dur,
-        sec.startSec >= 12 && sec.startSec < 17 ? 0.17 : 0.12
-      );
-      if (sec.startSec >= 27) {
-        // Rising emotional strings in IG Character & Final Summary
-        playStrings(secStartT, sec.chord, dur, sec.startSec >= 32 ? 0.055 : 0.044);
-      } else if (sec.startSec >= 7 && sec.startSec < 22) {
-        playStrings(secStartT, sec.chord, dur, 0.026);
-      }
-    }
-
-    // Beat-by-beat melody & organic percussion
-    let step = 0;
-    for (let s = sec.startSec; s < sec.endSec - 0.1; s += BEAT_SEC * 0.5, step++) {
-      const bt = atSongSec(s);
-      if (bt === null) continue;
-      const melNote = sec.melody[step % sec.melody.length];
-
-      // 0–3s Opening: soft piano notes
-      if (s < 3 && step % 2 === 0) {
-        playPiano(bt, melNote, 1.9, 0.085);
-      }
-      // 3–7.5s Your Circle: delicate harp plucks + gentle organic tom
-      else if (s >= 3 && s < 7.5) {
-        playHarp(bt, melNote, 0.07);
-        if (step % 2 === 0) playOrganicTom(bt, 0.065);
-      }
-      // 7.5–12s Likes & Saves: warm marimba melody + harp
-      else if (s >= 7.5 && s < 12) {
-        playMarimba(bt, melNote, 0.082);
-        if (step % 4 === 0) playHarp(bt, sec.chord[0] * 2, 0.06);
-        if (step % 2 === 0) playOrganicTom(bt, 0.07);
-      }
-      // 12–17.25s Top Creators: deep cello + sparse resonant piano
-      else if (s >= 12 && s < 17.25) {
-        if (step % 2 === 0) playPiano(bt, melNote, 2.1, 0.09);
-        if (step % 4 === 0) playOrganicTom(bt, 0.075);
-      }
-      // 17.25–22.5s In the DMs: marimba + harp + soft rhythmic percussion
-      else if (s >= 17.25 && s < 22.5) {
-        playMarimba(bt, melNote, 0.075);
-        if (step % 2 === 0) playOrganicTom(bt, 0.075);
-      }
-      // 22.5–27s Top Searches (Echo Cavern): percussion drops out, sparse echoing harp/piano suspense
-      else if (s >= 22.5 && s < 27) {
-        if (step % 3 === 0) playPiano(bt, melNote, 2.4, 0.075);
-      }
-      // 27–32.25s IG Character: expressive piano melody + rising strings
-      else if (s >= 27 && s < 32.25) {
-        if (step % 2 === 0) playPiano(bt, melNote, 2.0, 0.105);
-        if (step % 2 === 1) playHarp(bt, melNote * 0.5, 0.045);
-      }
-      // 32.25–39s Final Summary: full emotional piano + orchestral resolution
-      else if (s >= 32.25 && s < 37.5) {
-        if (step % 2 === 0) playPiano(bt, melNote, 2.4, 0.1);
-        playHarp(bt, sec.chord[step % sec.chord.length] * 2, 0.045);
-      }
-    }
-  });
-
-  // -------------------------------------------------------------------------
-  // LAYER 3 & 4: SYNCHRONIZED MARINE CREATURES & CAVERN ECHOES
-  // -------------------------------------------------------------------------
-  // 12–17s: Distant Humpback Whale Vocalization
-  [12.8, 15.1].forEach((wSec, idx) => {
-    const wt = atSongSec(wSec);
-    if (wt === null) return;
-    const dur = idx === 0 ? 2.1 : 1.7;
-    const fStart = idx === 0 ? 188 : 156;
-    const fMid = idx === 0 ? 118 : 132;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(420, wt);
-    filter.connect(sfxBus);
-
-    [1, 2].forEach((harm, hIdx) => {
-      const osc = ctx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(fStart * harm, wt);
-      osc.frequency.exponentialRampToValueAtTime(fMid * harm, wt + dur * 0.72);
-      osc.frequency.exponentialRampToValueAtTime((fMid + 14) * harm, wt + dur);
-      const g = ctx.createGain();
-      const amp = hIdx === 0 ? 0.12 : 0.04;
-      g.gain.setValueAtTime(0.0001, wt);
-      g.gain.linearRampToValueAtTime(amp, wt + 0.4);
-      g.gain.exponentialRampToValueAtTime(0.0001, wt + dur);
-      osc.connect(g);
-      g.connect(filter);
-      osc.start(wt);
-      osc.stop(wt + dur + 0.05);
-    });
-  });
-
-  // 17–22s: Natural Dolphin Echolocation Clicks & Soft Whistle
-  [18.1, 19.7, 21.0].forEach((dSec) => {
-    const dt = atSongSec(dSec);
-    if (dt === null) return;
-    // Rapid natural click train
-    for (let c = 0; c < 5; c++) {
-      const ct = dt + c * 0.042;
-      const clickOsc = ctx.createOscillator();
-      clickOsc.type = "triangle";
-      clickOsc.frequency.setValueAtTime(1600 + c * 180, ct);
-      const cg = ctx.createGain();
-      cg.gain.setValueAtTime(0.0001, ct);
-      cg.gain.linearRampToValueAtTime(0.045, ct + 0.002);
-      cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.016);
-      clickOsc.connect(cg);
-      cg.connect(sfxBus);
-      clickOsc.start(ct);
-      clickOsc.stop(ct + 0.02);
-    }
-    // Gentle curved dolphin whistle
-    const wOsc = ctx.createOscillator();
-    wOsc.type = "sine";
-    wOsc.frequency.setValueAtTime(1850, dt + 0.16);
-    wOsc.frequency.exponentialRampToValueAtTime(2650, dt + 0.34);
-    wOsc.frequency.exponentialRampToValueAtTime(2150, dt + 0.52);
-    const wg = ctx.createGain();
-    wg.gain.setValueAtTime(0.0001, dt + 0.16);
-    wg.gain.linearRampToValueAtTime(0.032, dt + 0.22);
-    wg.gain.exponentialRampToValueAtTime(0.0001, dt + 0.54);
-    wOsc.connect(wg);
-    wg.connect(sfxBus);
-    wOsc.start(dt + 0.16);
-    wOsc.stop(dt + 0.56);
-  });
-
-  // 22–27s: Echo Cavern Acoustic Echoes & Restrained Sonar
-  [23.0, 25.2].forEach((cSec) => {
-    const ct = atSongSec(cSec);
-    if (ct === null) return;
-    [0, 0.32, 0.64].forEach((echoDelay, eIdx) => {
-      const et = ct + echoDelay;
-      const osc = ctx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(659.25, et);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, et);
-      g.gain.linearRampToValueAtTime(0.055 * Math.pow(0.45, eIdx), et + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, et + 0.9);
-      osc.connect(g);
-      g.connect(sfxBus);
-      osc.start(et);
-      osc.stop(et + 0.95);
-    });
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(480, bt);
+    osc.frequency.exponentialRampToValueAtTime(760, bt + 0.07);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, bt);
+    g.gain.linearRampToValueAtTime(0.032, bt + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, bt + 0.08);
+    osc.connect(g);
+    g.connect(ambienceBus);
+    osc.start(bt);
+    osc.stop(bt + 0.09);
   });
 
   let closed = false;
   let currentMusicVol = musicVolume;
   let currentMusicEnabled = withMusic;
+  let currentSfxVol = sfxVolume;
+  let currentSfxEnabled = withSfx;
 
   return {
     stop: () => {
@@ -596,30 +393,24 @@ export function startAbyssAudioTrack(
       if (closed) return;
       const v = enabled ? Math.max(0, Math.min(1, currentMusicVol)) : 0;
       musicBus.gain.setTargetAtTime(v, ctx.currentTime, 0.06);
-      ambienceBus.gain.setTargetAtTime(v * 0.42, ctx.currentTime, 0.06);
     },
     setMusicVolume: (vol) => {
       currentMusicVol = vol;
       if (closed) return;
       const v = currentMusicEnabled ? Math.max(0, Math.min(1, vol)) : 0;
       musicBus.gain.setTargetAtTime(v, ctx.currentTime, 0.06);
-      ambienceBus.gain.setTargetAtTime(v * 0.42, ctx.currentTime, 0.06);
     },
     setSfxEnabled: (enabled) => {
+      currentSfxEnabled = enabled;
       if (closed) return;
-      sfxBus.gain.setTargetAtTime(
-        enabled ? Math.max(0, Math.min(1, sfxVolume)) : 0,
-        ctx.currentTime,
-        0.05
-      );
+      const v = enabled ? Math.max(0, Math.min(1, currentSfxVol)) * 0.24 : 0;
+      ambienceBus.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
     },
     setSfxVolume: (vol) => {
+      currentSfxVol = vol;
       if (closed) return;
-      sfxBus.gain.setTargetAtTime(
-        Math.max(0, Math.min(1, vol)),
-        ctx.currentTime,
-        0.05
-      );
+      const v = currentSfxEnabled ? Math.max(0, Math.min(1, vol)) * 0.24 : 0;
+      ambienceBus.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
     },
     stream: dest.stream,
   };
