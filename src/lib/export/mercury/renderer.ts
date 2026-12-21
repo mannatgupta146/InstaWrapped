@@ -25,6 +25,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uOffset;
   uniform float uScale;
   uniform float uFloorAlpha;
+  uniform float uHeartFill;
 
   mat2 rot2(float a) {
     float c = cos(a);
@@ -77,87 +78,158 @@ const FRAGMENT_SHADER = /* glsl */ `
     return sdSphere(p, 0.62);
   }
 
-  // 1: Organic Liquid Ribbon
+  // 1: Sleek Flowing Liquid-Chrome Wave Ribbon
   float shapeRibbon(vec3 p) {
     vec3 q = p;
-    q.y -= sin(q.x * 2.6 + 0.5) * 0.22;
-    q.z -= cos(q.x * 2.1) * 0.14;
-    float d1 = sdCapsule(q, vec3(-0.78, -0.08, 0.0), vec3(0.78, 0.1, 0.0), 0.14);
-    float d2 = sdSphere(q - vec3(0.35, 0.06, 0.0), 0.2);
-    return smin(d1, d2, 0.18);
+    q.y -= sin(q.x * 2.6 + uTime * 0.9) * 0.18;
+    q.z -= cos(q.x * 2.1 + uTime * 0.6) * 0.11;
+    // Tapered thickness along the wave for an organic molten-silver ribbon feel
+    float taper = 0.085 + 0.045 * cos(q.x * 1.8);
+    return sdCapsule(q, vec3(-0.74, -0.02, 0.0), vec3(0.74, 0.02, 0.0), taper);
   }
 
-  // 2: Group of 3 Connected Silhouettes
+  // 2: Group of 3 Connected Organic Silhouettes
   float shapePeople(vec3 p) {
-    // Center person
-    float cHead = sdSphere(p - vec3(0.0, 0.26, 0.0), 0.155);
-    float cBody = sdRoundBox(p - vec3(0.0, -0.14, 0.0), vec3(0.18, 0.16, 0.09), 0.11);
-    float center = smin(cHead, cBody, 0.06);
+    // Center person: rounded dome shoulders + head
+    float cHead = sdSphere(p - vec3(0.0, 0.25, 0.0), 0.155);
+    vec3 cb = p - vec3(0.0, -0.22, 0.0);
+    cb.y *= 1.35;
+    float cBody = smax(sdSphere(cb, 0.26), -cb.y - 0.18, 0.07);
+    float center = smin(cHead, cBody, 0.07);
 
     // Left person
-    float lHead = sdSphere(p - vec3(-0.46, 0.18, -0.06), 0.125);
-    float lBody = sdRoundBox(p - vec3(-0.46, -0.16, -0.06), vec3(0.14, 0.13, 0.08), 0.09);
-    float leftP = smin(lHead, lBody, 0.05);
+    float lHead = sdSphere(p - vec3(-0.42, 0.16, -0.05), 0.125);
+    vec3 lb = p - vec3(-0.42, -0.22, -0.05);
+    lb.y *= 1.35;
+    float lBody = smax(sdSphere(lb, 0.21), -lb.y - 0.15, 0.06);
+    float leftP = smin(lHead, lBody, 0.06);
 
     // Right person
-    float rHead = sdSphere(p - vec3(0.46, 0.18, -0.06), 0.125);
-    float rBody = sdRoundBox(p - vec3(0.46, -0.16, -0.06), vec3(0.14, 0.13, 0.08), 0.09);
-    float rightP = smin(rHead, rBody, 0.05);
+    float rHead = sdSphere(p - vec3(0.42, 0.16, -0.05), 0.125);
+    vec3 rb = p - vec3(0.42, -0.22, -0.05);
+    rb.y *= 1.35;
+    float rBody = smax(sdSphere(rb, 0.21), -rb.y - 0.15, 0.06);
+    float rightP = smin(rHead, rBody, 0.06);
 
-    float bridge = sdCapsule(p, vec3(-0.46, -0.16, -0.06), vec3(0.46, -0.16, -0.06), 0.045);
-    return smin(smin(center, leftP, 0.08), smin(rightP, bridge, 0.08), 0.08);
+    float bridge = sdCapsule(p, vec3(-0.42, -0.18, -0.05), vec3(0.42, -0.18, -0.05), 0.055);
+    return smin(smin(center, leftP, 0.09), smin(rightP, bridge, 0.09), 0.09);
   }
 
-  // 3: Sculpted 3D Heart
+  // Exact 2D Heart SDF (symmetrical lobes, clear cleft, smooth bottom point)
+  float sdHeart2D(vec2 p) {
+    p.x = abs(p.x);
+    if (p.y + p.x > 1.0) {
+      return length(p - vec2(0.25, 0.75)) - 0.35355339;
+    }
+    vec2 a = p - vec2(0.0, 1.0);
+    vec2 b = p - 0.5 * max(p.x + p.y, 0.0);
+    return sqrt(min(dot(a, a), dot(b, b))) * sign(p.x - p.y);
+  }
+
+  // 3: Symmetrical Hollow -> Smooth Inward-Flowing Liquid-Chrome Heart
   float shapeHeart(vec3 p) {
-    vec3 q = p;
-    q.y += 0.12;
-    q.x = abs(q.x);
-    q.z *= 1.35;
-    float a = atan(q.x, q.y);
-    float r = length(q.xy);
-    // Smooth two-lobe heart + lower taper
-    float lobe = sdSphere(q - vec3(0.24, 0.24, 0.0), 0.34);
-    float body = sdCapsule(q, vec3(0.0, -0.46, 0.0), vec3(0.26, 0.18, 0.0), 0.2);
-    float d = smin(lobe, body, 0.12);
-    // Subtle front-back bevel
-    return smax(d, abs(p.z) - 0.22, 0.08) + 0.0 * (a + r);
+    vec2 q = p.xy * 0.96 + vec2(0.0, 0.52);
+    float d2 = sdHeart2D(q) / 0.96;
+    float fill = clamp(uHeartFill, 0.0, 1.0);
+    // Inner liquid edge flows smoothly inward from the outline (0.0) to the center (-0.52)
+    float innerLimit = -0.52 * fill;
+    float radial = abs(d2 - clamp(d2, innerLimit, 0.0));
+    // Smooth C-infinity radial pillow dome (avoids medial-axis creases inside d2 < 0)
+    float r2 = dot(p.xy - vec2(0.0, 0.02), p.xy - vec2(0.0, 0.02));
+    float dome = 0.075 * max(0.0, 1.0 - r2 * 2.0) * fill;
+    return length(vec2(radial, max(abs(p.z) - dome, 0.0))) - 0.088;
   }
 
-  // 4: Metallic Bookmark with V-notch
+  // 4: Soft-Beveled Metallic Bookmark with V-notch
   float shapeBookmark(vec3 p) {
-    float plate = sdRoundBox(p, vec3(0.32, 0.48, 0.085), 0.065);
-    vec3 n = p - vec3(0.0, -0.48, 0.0);
+    float plate = sdRoundBox(p, vec3(0.28, 0.44, 0.075), 0.095);
+    vec3 n = p - vec3(0.0, -0.49, 0.0);
     n.xy = rot2(0.785398) * n.xy;
-    float notch = sdRoundBox(n, vec3(0.22, 0.22, 0.3), 0.02);
-    return smax(plate, -notch, 0.04);
+    float notch = sdRoundBox(n, vec3(0.21, 0.21, 0.3), 0.05);
+    return smax(plate, -notch, 0.055);
   }
 
-  // 5: Polished Crown
+  float sdSegment2D(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    return length(pa - ba * h);
+  }
+
+  float sdTriangle2D(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
+    vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+    vec2 v0 = p - p0, v1 = p - p1, v2 = p - p2;
+    vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+    vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+    vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+    float s = sign(e0.x * e2.y - e0.y * e2.x);
+    vec2 d = min(
+      min(vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
+          vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
+      vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x))
+    );
+    return -sqrt(d.x) * sign(d.y);
+  }
+
+  float dot2(vec3 v) { return dot(v, v); }
+
+  float udTriangle3D(vec3 p, vec3 a, vec3 b, vec3 c) {
+    vec3 ba = b - a; vec3 pa = p - a;
+    vec3 cb = c - b; vec3 pb = p - b;
+    vec3 ac = a - c; vec3 pc = p - c;
+    vec3 nor = cross(ba, ac);
+    return sqrt(
+      (sign(dot(cross(ba, nor), pa)) +
+       sign(dot(cross(cb, nor), pb)) +
+       sign(dot(cross(ac, nor), pc)) < 2.0)
+      ?
+      min(min(
+        dot2(ba * clamp(dot(ba, pa) / dot2(ba), 0.0, 1.0) - pa),
+        dot2(cb * clamp(dot(cb, pb) / dot2(cb), 0.0, 1.0) - pb)),
+        dot2(ac * clamp(dot(ac, pc) / dot2(ac), 0.0, 1.0) - pc))
+      :
+      dot(nor, pa) * dot(nor, pa) / dot2(nor)
+    );
+  }
+
+  // 5: Regal 3D Polished Crown (curved 3D silhouette with wide triangular peaks)
   float shapeCrown(vec3 p) {
-    vec3 q = p + vec3(0.0, 0.12, 0.0);
-    float base = sdRoundBox(q - vec3(0.0, -0.14, 0.0), vec3(0.48, 0.1, 0.18), 0.07);
-    float c1 = sdCone(q - vec3(0.0, 0.44, 0.0), vec2(0.18, 0.48), 0.5);
-    float c2 = sdCone(q - vec3(-0.34, 0.34, 0.0), vec2(0.14, 0.42), 0.42);
-    float c3 = sdCone(q - vec3(0.34, 0.34, 0.0), vec2(0.14, 0.42), 0.42);
-    float tips = smin(c1, smin(c2, c3, 0.08), 0.08);
-    float crown = smin(base, tips, 0.1);
-    float orb1 = sdSphere(q - vec3(0.0, 0.46, 0.0), 0.065);
-    float orb2 = sdSphere(q - vec3(-0.34, 0.36, 0.0), 0.055);
-    float orb3 = sdSphere(q - vec3(0.34, 0.36, 0.0), 0.055);
-    return smin(crown, smin(orb1, smin(orb2, orb3, 0.03), 0.03), 0.03);
+    vec3 q = p;
+    // Gentle 3D arc curvature so it wraps like a real crown
+    q.z += 0.22 * q.x * q.x;
+    vec2 s2 = vec2(abs(q.x), q.y);
+
+    // Wide central peak + symmetric outer flared peaks + curved base band
+    float centerPeak = sdTriangle2D(s2, vec2(0.0, -0.18), vec2(0.24, -0.18), vec2(0.0, 0.34));
+    float sidePeak = sdTriangle2D(s2, vec2(0.14, -0.18), vec2(0.46, 0.22), vec2(0.38, -0.18));
+    float band = sdSegment2D(s2, vec2(0.0, -0.22), vec2(0.38, -0.2)) - 0.055;
+    float d2 = smin(band, smin(centerPeak, sidePeak, 0.045), 0.045);
+
+    // Extrude into smooth beveled 3D chrome shell
+    float crown = smax(d2, abs(q.z) - 0.075, 0.045);
+    float orbC = sdSphere(q - vec3(0.0, 0.37, 0.0), 0.055);
+    float orbL = sdSphere(q - vec3(-0.47, 0.24, -0.22 * 0.47 * 0.47), 0.048);
+    float orbR = sdSphere(q - vec3(0.47, 0.24, -0.22 * 0.47 * 0.47), 0.048);
+    return smin(crown, smin(orbC, smin(orbL, orbR, 0.02), 0.02), 0.02);
   }
 
-  // 6: Metallic Paper Plane
+  // 6: Classic 3D Folded Chrome Paper Plane (deep V-fold, notched tail, cambered wings)
   float shapePaperPlane(vec3 p) {
     vec3 q = p;
-    q.xz = rot2(-0.35) * q.xz;
-    q.xy = rot2(0.18) * q.xy;
-    float wingL = sdCapsule(q, vec3(-0.55, -0.14, 0.24), vec3(0.58, 0.08, 0.0), 0.065);
-    float wingR = sdCapsule(q, vec3(-0.55, -0.14, -0.24), vec3(0.58, 0.08, 0.0), 0.065);
-    float body = sdCapsule(q, vec3(-0.48, -0.02, 0.0), vec3(0.6, 0.08, 0.0), 0.09);
-    float fin = sdRoundBox(q - vec3(-0.1, -0.08, 0.0), vec3(0.34, 0.09, 0.03), 0.025);
-    return smin(smin(wingL, wingR, 0.14), smin(body, fin, 0.08), 0.1);
+    q.xy = rot2(0.16) * q.xy;
+    // Subtle wing camber so flat faces catch rich curved chrome studio highlights
+    q.y -= 0.14 * q.z * q.z;
+
+    vec3 nose = vec3(0.58, 0.04, 0.0);
+    vec3 wingL = vec3(-0.48, 0.2, 0.46);
+    vec3 wingR = vec3(-0.48, 0.2, -0.46);
+    // Recessed center crease & notched tail so it reads as folded wings, not a flat arrow
+    vec3 crease = vec3(-0.28, -0.04, 0.0);
+    vec3 keel = vec3(-0.24, -0.26, 0.0);
+
+    float dL = udTriangle3D(q, nose, wingL, crease) - 0.032;
+    float dR = udTriangle3D(q, nose, crease, wingR) - 0.032;
+    float dK = udTriangle3D(q, nose, crease, keel) - 0.026;
+    return smin(smin(dL, dR, 0.03), dK, 0.03);
   }
 
   // 7: Metallic Magnifying Glass
@@ -244,31 +316,37 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   // Procedural Apple-style studio softbox environment reflection
   vec3 sampleStudioEnv(vec3 R) {
-    vec3 col = vec3(0.025, 0.027, 0.032);
+    // Broad silver-grey studio dome so flat/cambered faces never look empty black
+    float dome = smoothstep(-0.45, 0.85, R.y);
+    vec3 col = mix(vec3(0.075, 0.08, 0.092), vec3(0.32, 0.34, 0.39), dome);
 
-    // Crisp overhead softbox strip
-    float topStrip = smoothstep(0.55, 0.92, R.y) * smoothstep(0.55, 0.0, abs(R.z));
-    col += vec3(1.55, 1.56, 1.6) * topStrip;
+    // Wide overhead softbox diffuser
+    float topSoftbox = smoothstep(0.22, 0.88, R.y) * smoothstep(0.92, 0.0, abs(R.z));
+    col += vec3(0.95, 0.97, 1.02) * topSoftbox * 0.85;
+
+    // Crisp overhead specular strip
+    float topStrip = smoothstep(0.62, 0.95, R.y) * smoothstep(0.45, 0.0, abs(R.z));
+    col += vec3(1.45, 1.47, 1.52) * topStrip;
 
     // Key light softbox (upper left front)
-    vec3 keyDir = normalize(vec3(-0.62, 0.58, 0.52));
-    float keySoft = pow(max(dot(R, keyDir), 0.0), 10.0);
-    float keyCore = smoothstep(0.84, 0.96, dot(R, keyDir));
-    col += vec3(1.15, 1.16, 1.2) * (keySoft * 0.65 + keyCore * 1.35);
+    vec3 keyDir = normalize(vec3(-0.55, 0.58, 0.6));
+    float keySoft = pow(max(dot(R, keyDir), 0.0), 6.0);
+    float keyCore = smoothstep(0.82, 0.95, dot(R, keyDir));
+    col += vec3(1.15, 1.16, 1.2) * (keySoft * 0.68 + keyCore * 1.1);
 
     // Cool silver rim panel (right)
-    vec3 rimDir = normalize(vec3(0.82, 0.18, -0.38));
-    float rimPanel = pow(max(dot(R, rimDir), 0.0), 7.0);
-    col += vec3(0.75, 0.82, 0.95) * rimPanel * 1.1;
+    vec3 rimDir = normalize(vec3(0.82, 0.2, -0.35));
+    float rimPanel = pow(max(dot(R, rimDir), 0.0), 5.0);
+    col += vec3(0.75, 0.82, 0.95) * rimPanel * 0.95;
 
     // Subtle warm-platinum lower bounce
     vec3 bounceDir = normalize(vec3(-0.25, -0.78, 0.45));
-    float bounce = pow(max(dot(R, bounceDir), 0.0), 5.0);
-    col += vec3(0.32, 0.3, 0.29) * bounce;
+    float bounce = pow(max(dot(R, bounceDir), 0.0), 4.0);
+    col += vec3(0.34, 0.32, 0.31) * bounce;
 
     // Studio horizon band for liquid-chrome contrast
-    float horizon = exp(-abs(R.y + 0.06) * 8.5) * smoothstep(-0.3, 0.7, R.z);
-    col += vec3(0.45, 0.47, 0.52) * horizon;
+    float horizon = exp(-abs(R.y + 0.05) * 6.5) * smoothstep(-0.4, 0.8, R.z);
+    col += vec3(0.5, 0.52, 0.58) * horizon;
 
     return col;
   }
@@ -311,6 +389,12 @@ const FRAGMENT_SHADER = /* glsl */ `
     if (hit) {
       vec3 p = ro + rd * t;
       vec3 N = calcNormal(p);
+      // Subtle brushed-metal micro-texture & anisotropic sheen
+      float grain = sin(p.x * 90.0 + p.z * 35.0) * 0.008 +
+                    cos(p.y * 95.0 - p.x * 30.0) * 0.006;
+      float micro = fract(sin(dot(p.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      N = normalize(N + vec3(grain + micro * 0.01, grain * 0.6 - micro * 0.008, micro * 0.008));
+
       vec3 V = -rd;
       vec3 R = reflect(-V, N);
 
@@ -318,8 +402,8 @@ const FRAGMENT_SHADER = /* glsl */ `
       float fresnel = 0.74 + 0.26 * pow(1.0 - NoV, 4.0);
 
       vec3 envCol = sampleStudioEnv(R);
-      // Subtle dark silver base + pure specular chrome reflection
-      vec3 chrome = envCol * fresnel + vec3(0.035, 0.038, 0.044) * (1.0 - fresnel);
+      float keyWrap = 0.5 + 0.5 * dot(N, normalize(vec3(-0.35, 0.75, 0.55)));
+      vec3 chrome = envCol * fresnel + vec3(0.11, 0.12, 0.14) * keyWrap + grain * 0.18;
 
       // Crisp studio rim accent
       float rim = pow(1.0 - NoV, 3.2);
@@ -398,6 +482,7 @@ function getMercuryWebGL(width: number, height: number): MercuryWebGLContext | n
           uOffset: { value: new THREE.Vector2(0, 0) },
           uScale: { value: 1 },
           uFloorAlpha: { value: 0.4 },
+          uHeartFill: { value: 0 },
         },
       });
 
@@ -440,6 +525,7 @@ export function renderMercuryObjectToCanvas(
   u.uOffset.value.set(morph.offsetX, morph.offsetY);
   u.uScale.value = morph.scale;
   u.uFloorAlpha.value = morph.floorAlpha;
+  u.uHeartFill.value = morph.heartFill;
 
   glCtx.renderer.render(glCtx.scene, glCtx.camera);
   targetCtx.drawImage(glCtx.canvas, 0, 0, width, height);
