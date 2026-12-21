@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Search, Sparkles, UploadCloud } from "lucide-react";
+import { Play, Search, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card, PostFrame } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
@@ -20,11 +20,7 @@ export default function ReportPage() {
           verified
           className="w-full"
           meta={
-            wrappedReport.earliestYear && wrappedReport.latestYear
-              ? wrappedReport.earliestYear === wrappedReport.latestYear
-                ? `${wrappedReport.latestYear}`
-                : `${wrappedReport.earliestYear}-${wrappedReport.latestYear}`
-              : "Wrapped"
+            wrappedReport.latestYear ? `${wrappedReport.latestYear}` : "Wrapped"
           }
         >
           <WrappedReport
@@ -58,7 +54,7 @@ export default function ReportPage() {
               variant="secondary"
               onClick={() => setWrappedReport(createDemoWrappedData())}
             >
-              <Sparkles className="h-4 w-4 text-[#0095f6]" />
+              <Play className="h-4 w-4 text-[#0095f6]" />
               Try Demo Wrapped
             </Button>
           </div>

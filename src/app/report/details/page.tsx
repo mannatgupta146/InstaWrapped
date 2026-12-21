@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowLeft, Play, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
@@ -38,9 +38,13 @@ export default function ReportDetailsPage() {
 
           <OverviewCards data={wrappedReport} />
           <TimeChartsSection data={wrappedReport} />
-          <ActivitySection data={wrappedReport} />
+          <div id="creators" className="scroll-mt-6">
+            <ActivitySection data={wrappedReport} />
+          </div>
           <DeepBreakdownSection data={wrappedReport} />
-          <InsightsSection data={wrappedReport} />
+          <div id="interests" className="scroll-mt-6">
+            <InsightsSection data={wrappedReport} />
+          </div>
         </div>
       ) : (
         <Card className="space-y-4 text-center py-10">
@@ -61,7 +65,7 @@ export default function ReportDetailsPage() {
               variant="secondary"
               onClick={() => setWrappedReport(createDemoWrappedData())}
             >
-              <Sparkles className="h-4 w-4 text-[#0095f6]" />
+              <Play className="h-4 w-4 text-[#0095f6]" />
               Try Demo Wrapped
             </Button>
           </div>

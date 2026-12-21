@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { FileArchive, FileCode, FolderOpen, Sparkles, UploadCloud } from "lucide-react";
+import { FileArchive, FileCode, FolderOpen, Play, UploadCloud } from "lucide-react";
 import { Button, Card, SectionHeader } from "@/components";
 import {
   createDemoWrappedData,
@@ -165,7 +165,7 @@ export function ExportUploadZone({
           className="shrink-0 whitespace-nowrap"
           onClick={() => onReportReady(createDemoWrappedData())}
         >
-          <Sparkles className="h-3.5 w-3.5 text-[#0095f6]" />
+          <Play className="h-3.5 w-3.5 text-[#0095f6]" />
           Try Demo Wrapped
         </Button>
       </div>

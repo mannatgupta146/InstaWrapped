@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, Download, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Download, Play, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
 import type { CardRatio } from "@/lib/export/mediaExport";
@@ -186,7 +186,7 @@ function PosterBuilderInner() {
             variant="secondary"
             onClick={() => setWrappedReport(createDemoWrappedData())}
           >
-            <Sparkles className="h-4 w-4 text-[#0095f6]" />
+            <Play className="h-4 w-4 text-[#0095f6]" />
             Try Demo Wrapped
           </Button>
         </div>

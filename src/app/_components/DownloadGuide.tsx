@@ -197,7 +197,7 @@ export function DownloadGuide() {
 
             {isVoiceOn && (
               <div
-                className="inline-flex items-center rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#161616] p-0.5 shadow-xs"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] p-1 shadow-xs"
                 style={{
                   animation: "igCaptionSmooth 0.2s ease-out both",
                 }}
@@ -205,24 +205,28 @@ export function DownloadGuide() {
                 <button
                   type="button"
                   onClick={() => setVoiceGender("female")}
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                  title="Female voice"
+                  aria-label="Female voice"
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     voiceGender === "female"
-                      ? "bg-[#262626] text-white dark:bg-[#2c2c2c] dark:text-[#f5f5f5]"
+                      ? "bg-[#262626] text-white dark:bg-[#f5f5f5] dark:text-black"
                       : "text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#f5f5f5]"
                   }`}
                 >
-                  Female
+                  F
                 </button>
                 <button
                   type="button"
                   onClick={() => setVoiceGender("male")}
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                  title="Male voice"
+                  aria-label="Male voice"
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     voiceGender === "male"
-                      ? "bg-[#262626] text-white dark:bg-[#2c2c2c] dark:text-[#f5f5f5]"
+                      ? "bg-[#262626] text-white dark:bg-[#f5f5f5] dark:text-black"
                       : "text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#f5f5f5]"
                   }`}
                 >
-                  Male
+                  M
                 </button>
               </div>
             )}

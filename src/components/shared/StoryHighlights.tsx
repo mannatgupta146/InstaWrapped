@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BarChart2, Heart, Plus, Sparkles, Trophy, Users } from "lucide-react";
+import { BarChart2, Calendar, Heart, Plus, Trophy, Users } from "lucide-react";
 
 export type StoryHighlightId = "year" | "creators" | "interests" | "best" | "summary";
 
@@ -16,7 +16,7 @@ export function StoryHighlights({ onSelect }: StoryHighlightsProps) {
     icon: React.ComponentType<{ className?: string }>;
     hasPlus?: boolean;
   }> = [
-    { id: "year", label: "Your year", icon: Sparkles, hasPlus: true },
+    { id: "year", label: "Your year", icon: Calendar, hasPlus: true },
     { id: "creators", label: "Creators", icon: Users },
     { id: "interests", label: "Interests", icon: Heart },
     { id: "best", label: "Best post", icon: Trophy },

@@ -13,3 +13,4 @@ export { BrandLogo } from "./shared/BrandLogo";
 export { PostFrame } from "./shared/PostFrame";
 export { PrivacyNotice } from "./shared/PrivacyNotice";
 export { StoryHighlights, type StoryHighlightId } from "./shared/StoryHighlights";
+export { StoryHighlightModal } from "./shared/StoryHighlightModal";

@@ -1,12 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AppShell,
   PostFrame,
   PrivacyNotice,
+  StoryHighlightModal,
   StoryHighlights,
+  type StoryHighlightId,
 } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
@@ -26,17 +28,29 @@ export default function HomePage() {
     setSelectedYear,
   } = useWrapped();
 
-  const handleStorySelect = () => {
+  const [activeHighlight, setActiveHighlight] = useState<StoryHighlightId | null>(null);
+  const storyData = useMemo(
+    () => wrappedReport ?? createDemoWrappedData(),
+    [wrappedReport]
+  );
+
+  const handleStorySelect = (id: StoryHighlightId) => {
     if (!wrappedReport) {
       setPublicProfile(null);
-      setWrappedReport(createDemoWrappedData());
+      setWrappedReport(storyData);
     }
-    router.push("/report");
+    setActiveHighlight(id);
   };
 
   return (
     <AppShell>
       <StoryHighlights onSelect={handleStorySelect} />
+      <StoryHighlightModal
+        activeId={activeHighlight}
+        data={storyData}
+        onSelect={setActiveHighlight}
+        onClose={() => setActiveHighlight(null)}
+      />
       <HeroSection />
 
       <PostFrame username="wrapped.guide" initials="IG">
