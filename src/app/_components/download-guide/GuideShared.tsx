@@ -91,12 +91,12 @@ export function StatusBar() {
   }, []);
 
   return (
-    <div className="flex items-center justify-between px-5 pt-2 pb-1.5 text-[8px] font-semibold text-[#262626] dark:text-[#f5f5f5]">
-      <span className="tabular-nums">{timeStr}</span>
-      <div className="flex h-3.5 w-16 items-center justify-end rounded-full bg-black px-1.5 dark:bg-[#1c1c1e]">
+    <div className="flex items-center justify-between gap-1 px-3.5 sm:px-5 pt-2 pb-1.5 text-[8px] font-semibold text-[#262626] dark:text-[#f5f5f5]">
+      <span className="tabular-nums whitespace-nowrap shrink-0">{timeStr}</span>
+      <div className="flex h-3.5 w-12 sm:w-16 shrink-0 items-center justify-end rounded-full bg-black px-1.5 dark:bg-[#1c1c1e]">
         <span className="h-1.5 w-1.5 rounded-full bg-[#1a1a2e] ring-1 ring-white/15" />
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 shrink-0">
         <span className="text-[7px] font-bold">5G</span>
         <span className="inline-flex h-2 w-3.5 items-center rounded-xs border border-current p-px">
           <span className="h-full w-2.5 rounded-[1px] bg-current" />

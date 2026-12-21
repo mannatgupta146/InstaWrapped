@@ -106,10 +106,10 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
             Inspect every stat or start a new upload.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
           <Link
             href="/report/details"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl ig-gradient px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 whitespace-nowrap"
+            className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-xl ig-gradient px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 whitespace-nowrap"
           >
             <BarChart2 className="h-4 w-4" />
             <span>Detailed Stats &amp; Rankings</span>
@@ -118,7 +118,7 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#1a1a1a] px-4 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#fafafa] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#1a1a1a] px-4 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#fafafa] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-4 w-4" />
             <span>New Upload</span>

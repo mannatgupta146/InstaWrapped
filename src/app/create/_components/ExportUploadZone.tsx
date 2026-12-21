@@ -171,7 +171,7 @@ export function ExportUploadZone({
       </div>
 
       {onYearChange && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-3.5 py-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-[#efefef] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-3.5 py-2.5">
           <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
             Wrapped Period
           </span>

@@ -229,7 +229,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
     setIsSwitching(true);
     const timer = window.setTimeout(() => {
       setIsSwitching(false);
-    }, 220);
+    }, 140);
     return () => window.clearTimeout(timer);
   }, [designId, ratio]);
 
@@ -452,12 +452,12 @@ export function StoryDeck({ data }: StoryDeckProps) {
         <span className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
           Wrapped Video
         </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative" ref={designMenuRef}>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:flex-initial" ref={designMenuRef}>
             <button
               type="button"
               onClick={() => setDesignMenuOpen((prev) => !prev)}
-              className="inline-flex w-44 items-center justify-between gap-1.5 rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#e0e0e0] hover:bg-[#efefef] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex w-full sm:w-44 items-center justify-between gap-1.5 rounded-lg border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] px-2.5 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#e0e0e0] hover:bg-[#efefef] dark:hover:bg-[#222222] transition-colors cursor-pointer whitespace-nowrap"
             >
               <span className="inline-flex items-center gap-1.5 truncate">
                 <Layout className="h-3.5 w-3.5 shrink-0 text-[#737373] dark:text-[#a8a8a8]" />
@@ -568,7 +568,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
           <canvas
             ref={canvasRef}
             onClick={togglePlay}
-            className={`h-full w-full object-contain cursor-pointer transition-all duration-250 ease-out ${isSwitching ? "opacity-0 scale-[0.985]" : "opacity-100 scale-100"}`}
+            className={`h-full w-full object-contain cursor-pointer transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isSwitching ? "opacity-55 scale-[0.985] blur-[2px]" : "opacity-100 scale-100 blur-0"}`}
           />
 
           {/* Centered Play Button Overlay when paused */}
@@ -662,13 +662,13 @@ export function StoryDeck({ data }: StoryDeckProps) {
         ref={controlsRef}
         className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-1"
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] scrollbar-none">
           {RATIO_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => handleRatioChange(opt.id)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${ratio === opt.id
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${ratio === opt.id
                   ? "bg-[#262626] dark:bg-[#f5f5f5] text-white dark:text-black"
                   : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636]"
                 }`}
@@ -678,11 +678,11 @@ export function StoryDeck({ data }: StoryDeckProps) {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <Button
             type="button"
             size="sm"
-            className="min-w-36 justify-center whitespace-nowrap tabular-nums"
+            className="w-full sm:w-auto min-w-36 justify-center whitespace-nowrap tabular-nums"
             disabled={isExporting}
             onClick={handleDownloadVideo}
           >

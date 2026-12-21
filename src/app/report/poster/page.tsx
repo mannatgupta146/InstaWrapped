@@ -18,7 +18,7 @@ import { formatCount } from "@/lib/formatters";
 import { createDemoWrappedData } from "@/lib/parsers/zipParser";
 
 const RATIO_OPTIONS: Array<{ id: CardRatio; label: string; frameClass: string }> = [
-  { id: "wide", label: "Wide", frameClass: "mx-auto w-full max-w-3xl min-h-112" },
+  { id: "wide", label: "Wide", frameClass: "mx-auto w-full max-w-3xl min-h-72 sm:min-h-112" },
   { id: "9:16", label: "Story 9:16", frameClass: "mx-auto w-full max-w-sm aspect-9/16" },
   { id: "4:5", label: "Post 4:5", frameClass: "mx-auto w-full max-w-md aspect-4/5" },
   { id: "1:1", label: "Square 1:1", frameClass: "mx-auto w-full max-w-lg aspect-square" },
@@ -348,16 +348,16 @@ function PosterBuilderInner() {
                 <div className="relative z-10 my-auto space-y-3 py-2">
                   {/* #1 Hero Winner */}
                   {visibleItems[0] && (
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-current/25 bg-current/12 px-4 py-3.5 sm:px-5 sm:py-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="shrink-0 rounded-lg bg-current/15 px-2.5 py-0.5 text-xs sm:text-sm font-black tracking-wide">
+                    <div className="flex items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-current/25 bg-current/12 px-3 py-3 sm:px-5 sm:py-4">
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <span className="shrink-0 rounded-lg bg-current/15 px-2 sm:px-2.5 py-0.5 text-xs sm:text-sm font-black tracking-wide">
                           #1
                         </span>
-                        <span className="truncate text-base sm:text-lg font-black">
+                        <span className="text-sm sm:text-lg font-black wrap-break-word">
                           {visibleItems[0].label}
                         </span>
                       </div>
-                      <span className="shrink-0 text-sm sm:text-base font-extrabold tabular-nums">
+                      <span className="shrink-0 text-xs sm:text-base font-extrabold tabular-nums">
                         {formatCount(visibleItems[0].count)}{" "}
                         {visibleItems[0].count === 1 && activeBoard.unit === "searches"
                           ? "search"
@@ -370,17 +370,17 @@ function PosterBuilderInner() {
 
                   {/* #2..N Clean Unified List */}
                   {visibleItems.length > 1 && (
-                    <ul className="rounded-2xl bg-current/5 px-4 sm:px-5 py-1.5 divide-y divide-current/10">
+                    <ul className="rounded-2xl bg-current/5 px-3 sm:px-5 py-1.5 divide-y divide-current/10">
                       {visibleItems.slice(1).map((item, idx) => (
                         <li
                           key={`${item.label}-${idx + 1}`}
-                          className="flex items-center justify-between gap-3 py-2.5 sm:py-3 text-sm sm:text-base"
+                          className="flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-3 text-xs sm:text-base"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span className="w-5 shrink-0 text-xs sm:text-sm font-bold opacity-60 tabular-nums">
+                          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                            <span className="w-4 sm:w-5 shrink-0 text-[11px] sm:text-sm font-bold opacity-60 tabular-nums">
                               {idx + 2}
                             </span>
-                            <span className="truncate font-semibold">
+                            <span className="font-semibold wrap-break-word">
                               {item.label}
                             </span>
                           </div>
@@ -431,13 +431,13 @@ function PosterBuilderInner() {
                   <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">
                     Instagram Size
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] scrollbar-none">
                     {RATIO_OPTIONS.map((r) => (
                       <button
                         key={r.id}
                         type="button"
                         onClick={() => handleRatioChange(r.id)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`shrink-0 whitespace-nowrap rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                           ratio === r.id
                             ? "bg-[#0095f6] text-white"
                             : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5]"

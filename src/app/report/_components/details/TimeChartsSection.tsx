@@ -114,13 +114,13 @@ export function TimeChartsSection({ data }: { data: WrappedReportData }) {
           Activity &amp; Time Graphs
         </h2>
         {charts.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] scrollbar-none">
             {charts.map((c, idx) => (
               <button
                 key={c.key}
                 type="button"
                 onClick={() => setIndex(idx)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                   idx === safeIndex
                     ? "bg-[#0095f6] text-white"
                     : "bg-[#efefef] dark:bg-[#262626] text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636]"

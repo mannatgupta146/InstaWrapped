@@ -113,6 +113,15 @@ export function DownloadGuide() {
   };
 
   useEffect(() => {
+    const syncMobile = () => {
+      if (window.innerWidth < 640) setDevice("mobile");
+    };
+    syncMobile();
+    window.addEventListener("resize", syncMobile);
+    return () => window.removeEventListener("resize", syncMobile);
+  }, []);
+
+  useEffect(() => {
     if (!isPlaying || isVoiceOn) return;
     const id = window.setInterval(() => {
       setNavDir("next");
@@ -123,13 +132,13 @@ export function DownloadGuide() {
 
   return (
     <div id="download">
-      <Card className="p-6 space-y-5">
+      <Card className="p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 pb-4">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-[#d4d4d8]">
+          <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-[#d4d4d8]">
             How to download your Instagram data
           </h2>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="hidden sm:flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -163,38 +172,8 @@ export function DownloadGuide() {
           </div>
         </div>
 
-        <div className="relative pt-2 space-y-5">
-          <div className="absolute right-0 top-0 z-20 flex flex-col items-end gap-1.5">
-            <button
-              type="button"
-              aria-label={isVoiceOn ? "Turn voice off" : "Turn voice on"}
-              title={isVoiceOn ? "Voice On" : "Voice Off"}
-              onClick={() => {
-                setIsVoiceOn((prev) => {
-                  const next = !prev;
-                  if (
-                    !next &&
-                    typeof window !== "undefined" &&
-                    "speechSynthesis" in window
-                  ) {
-                    window.speechSynthesis.cancel();
-                  }
-                  return next;
-                });
-              }}
-              className={`flex h-8 w-8 items-center justify-center rounded-full bg-transparent transition-colors hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer ${
-                isVoiceOn
-                  ? "text-[#262626] dark:text-[#f5f5f5]"
-                  : "text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#f5f5f5]"
-              }`}
-            >
-              {isVoiceOn ? (
-                <Volume2 className="h-4 w-4" />
-              ) : (
-                <VolumeX className="h-4 w-4" />
-              )}
-            </button>
-
+        <div className="space-y-3">
+          <div className="flex min-h-9 items-center justify-end gap-2">
             {isVoiceOn && (
               <div
                 className="inline-flex items-center gap-1 rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#1a1a1a] p-1 shadow-xs"
@@ -230,10 +209,39 @@ export function DownloadGuide() {
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              aria-label={isVoiceOn ? "Turn voice off" : "Turn voice on"}
+              title={isVoiceOn ? "Voice On" : "Voice Off"}
+              onClick={() => {
+                setIsVoiceOn((prev) => {
+                  const next = !prev;
+                  if (
+                    !next &&
+                    typeof window !== "undefined" &&
+                    "speechSynthesis" in window
+                  ) {
+                    window.speechSynthesis.cancel();
+                  }
+                  return next;
+                });
+              }}
+              className={`flex h-8 w-8 items-center justify-center rounded-full bg-transparent transition-colors hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer ${
+                isVoiceOn
+                  ? "text-[#262626] dark:text-[#f5f5f5]"
+                  : "text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#f5f5f5]"
+              }`}
+            >
+              {isVoiceOn ? (
+                <Volume2 className="h-4 w-4" />
+              ) : (
+                <VolumeX className="h-4 w-4" />
+              )}
+            </button>
           </div>
 
           <div className="space-y-5">
-            <div className="relative flex h-121.25 sm:h-131.25 items-center justify-center gap-3 sm:gap-6">
+            <div className="relative flex h-auto py-1 sm:py-0 sm:h-131.25 items-center justify-center gap-1 sm:gap-6">
               <button
                 type="button"
                 aria-label="Previous step"
@@ -241,7 +249,7 @@ export function DownloadGuide() {
                   setNavDir("prev");
                   setActiveIdx((i) => (i - 1 + steps.length) % steps.length);
                 }}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#dbdbdb] dark:border-[#2c2f36] bg-white dark:bg-[#1a1c20] text-[#262626] dark:text-[#f5f5f5] shadow-xs hover:scale-105 transition-transform cursor-pointer"
+                className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-[#dbdbdb] dark:border-[#2c2f36] bg-white dark:bg-[#1a1c20] text-[#262626] dark:text-[#f5f5f5] shadow-xs hover:scale-105 transition-transform cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -259,8 +267,8 @@ export function DownloadGuide() {
                 }}
                 className={`relative max-w-full border-[#1f1f23] dark:border-[#2c2c32] bg-white dark:bg-black shadow-2xl overflow-hidden flex flex-col cursor-pointer select-none transition-[width,height,border-radius,border-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   device === "mobile"
-                    ? "w-68.75 sm:w-73.75 h-120 sm:h-130 rounded-[38px] border-[6px]"
-                    : "w-185 h-98.75 sm:h-106.25 rounded-2xl border-4"
+                    ? "w-51 min-[375px]:w-59 sm:w-73.75 h-100 min-[375px]:h-112.5 sm:h-130 rounded-[30px] sm:rounded-[38px] border-[5px] sm:border-[6px]"
+                    : "w-full sm:w-185 h-72 sm:h-106.25 rounded-2xl border-4"
                 }`}
               >
                 {device === "mobile" && <StatusBar />}
@@ -355,7 +363,7 @@ export function DownloadGuide() {
                   setNavDir("next");
                   setActiveIdx((i) => (i + 1) % steps.length);
                 }}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#dbdbdb] dark:border-[#2c2f36] bg-white dark:bg-[#1a1c20] text-[#262626] dark:text-[#f5f5f5] shadow-xs hover:scale-105 transition-transform cursor-pointer"
+                className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-[#dbdbdb] dark:border-[#2c2f36] bg-white dark:bg-[#1a1c20] text-[#262626] dark:text-[#f5f5f5] shadow-xs hover:scale-105 transition-transform cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

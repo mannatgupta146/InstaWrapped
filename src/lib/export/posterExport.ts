@@ -410,15 +410,26 @@ export async function downloadPosterPng(options: {
 
     const heroFontSize = Math.round(heroH * 0.4);
     const heroMidY = startY + Math.round(heroH * 0.58);
+    const heroCountText = `${formatCount(winner.count)} ${formatUnit(winner.count)}`;
+    ctx.font = `800 ${Math.round(heroFontSize * 0.9)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const heroCountW = ctx.measureText(heroCountText).width;
+    const maxHeroLabelW = contentW - 48 - heroCountW - 20;
+    let fittedHeroSz = heroFontSize;
+    while (fittedHeroSz > Math.round(heroFontSize * 0.62)) {
+      ctx.font = `900 ${fittedHeroSz}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      if (ctx.measureText(`#1  ${winner.label}`).width <= maxHeroLabelW) break;
+      fittedHeroSz -= 2;
+    }
+
     ctx.fillStyle = style.textColor;
-    ctx.font = `900 ${heroFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.font = `900 ${fittedHeroSz}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.textAlign = "left";
     ctx.fillText(`#1  ${winner.label}`, pad + 24, heroMidY);
 
     ctx.fillStyle = style.textColor;
     ctx.font = `800 ${Math.round(heroFontSize * 0.9)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.textAlign = "right";
-    ctx.fillText(`${formatCount(winner.count)} ${formatUnit(winner.count)}`, pad + contentW - 24, heroMidY);
+    ctx.fillText(heroCountText, pad + contentW - 24, heroMidY);
 
     // #2..N Clean Unified List
     if (restCount > 0) {
@@ -447,14 +458,25 @@ export async function downloadPosterPng(options: {
         ctx.textAlign = "left";
         ctx.fillText(`${idx + 2}`, pad + 24, midY);
 
+        const countText = `${formatCount(item.count)} ${formatUnit(item.count)}`;
+        ctx.font = `700 ${Math.round(rowFontSize * 0.92)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        const countW = ctx.measureText(countText).width;
+        const maxRowLabelW = contentW - 84 - countW - 16;
+        let fittedRowSz = rowFontSize;
+        while (fittedRowSz > Math.round(rowFontSize * 0.64)) {
+          ctx.font = `600 ${fittedRowSz}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          if (ctx.measureText(item.label).width <= maxRowLabelW) break;
+          fittedRowSz -= 2;
+        }
+
         ctx.fillStyle = style.textColor;
-        ctx.font = `600 ${rowFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.font = `600 ${fittedRowSz}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
         ctx.fillText(item.label, pad + 60, midY);
 
         ctx.fillStyle = style.mutedColor;
         ctx.font = `700 ${Math.round(rowFontSize * 0.92)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
         ctx.textAlign = "right";
-        ctx.fillText(`${formatCount(item.count)} ${formatUnit(item.count)}`, pad + contentW - 24, midY);
+        ctx.fillText(countText, pad + contentW - 24, midY);
       });
     }
   }

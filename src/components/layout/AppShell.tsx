@@ -9,13 +9,13 @@ export function AppShell({
   wide?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-white dark:bg-black text-[#262626] dark:text-[#f5f5f5]">
+    <div className="min-h-screen overflow-x-hidden bg-white dark:bg-black text-[#262626] dark:text-[#f5f5f5]">
       <SidebarNav />
-      <main className="sm:pl-18 lg:pl-55 pb-20 sm:pb-12">
+      <main className="sm:pl-18 lg:pl-55 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-12">
         <div
           className={`mx-auto w-full ${
             wide ? "max-w-7xl" : "max-w-3xl"
-          } space-y-8 px-4 sm:px-6 pt-6`}
+          } space-y-6 sm:space-y-8 px-3 sm:px-6 pt-4 sm:pt-6`}
         >
           {children}
         </div>
