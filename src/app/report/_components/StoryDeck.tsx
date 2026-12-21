@@ -118,6 +118,10 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const audioMenuRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollTopRef = useRef<number | null>(null);
   const savedScrollYRef = useRef<number | null>(null);
+  const playOriginRef = useRef<{ offsetMs: number; wallMs: number }>({
+    offsetMs: 0,
+    wallMs: 0,
+  });
   const elapsedRef = useRef<number>(0);
 
   const effectiveData = useMemo(
@@ -338,11 +342,13 @@ export function StoryDeck({ data }: StoryDeckProps) {
     if (!isPlaying) return;
 
     const startOffset = elapsedRef.current >= totalMs ? 0 : elapsedRef.current;
-    const startWall = performance.now();
+    playOriginRef.current = { offsetMs: startOffset, wallMs: performance.now() };
     let rafId = 0;
 
     const tick = () => {
-      const nextMs = startOffset + (performance.now() - startWall);
+      const nextMs =
+        playOriginRef.current.offsetMs +
+        (performance.now() - playOriginRef.current.wallMs);
       if (nextMs >= totalMs) {
         elapsedRef.current = totalMs;
         setElapsedMs(totalMs);
@@ -390,6 +396,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const handleScrub = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextMs = Number(e.target.value);
     elapsedRef.current = nextMs;
+    playOriginRef.current = { offsetMs: nextMs, wallMs: performance.now() };
     setElapsedMs(nextMs);
     if (isPlaying && (designId === "captured" || designId === "mercury")) {
       capturedAudioRef.current?.stop();
