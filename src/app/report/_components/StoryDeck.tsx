@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components";
 import { anonymizeReportData } from "@/lib/analytics/anonymize";
 import {
+  ABYSS_TOTAL_MS,
   CAPTURED_TOTAL_MS,
   MERCURY_TOTAL_MS,
   MUSIC_TRACKS,
@@ -27,15 +28,19 @@ import {
   buildWrappedSlides,
   downloadWrappedVideo,
   drawSlideToCanvas,
+  getAbyssAtMs,
   getCapturedAtMs,
   getChapterAtMs,
   getMercuryAtMs,
   getTotalVideoMs,
+  preloadAbyssAssets,
   preloadCapturedAssets,
   preloadCosmicAssets,
+  startAbyssAudioTrack,
   startCapturedAudioTrack,
   startMercuryAudioTrack,
   startWrappedSynthTrack,
+  type AbyssAudioHandle,
   type CapturedAudioHandle,
   type MercuryAudioHandle,
   type CardRatio,
@@ -110,7 +115,9 @@ export function StoryDeck({ data }: StoryDeckProps) {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<{ stop: () => void } | null>(null);
-  const capturedAudioRef = useRef<CapturedAudioHandle | MercuryAudioHandle | null>(null);
+  const capturedAudioRef = useRef<
+    CapturedAudioHandle | MercuryAudioHandle | AbyssAudioHandle | null
+  >(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const trackMenuRef = useRef<HTMLDivElement | null>(null);
@@ -137,7 +144,9 @@ export function StoryDeck({ data }: StoryDeckProps) {
       ? CAPTURED_TOTAL_MS
       : designId === "mercury"
         ? MERCURY_TOTAL_MS
-        : getTotalVideoMs(slides.length);
+        : designId === "abyss"
+          ? ABYSS_TOTAL_MS
+          : getTotalVideoMs(slides.length);
   const isCosmicLocked = designId === "editorial";
   const effectiveTrackId: MusicTrackId = "memories";
   const effectiveWithMusic = withMusic;
@@ -273,6 +282,15 @@ export function StoryDeck({ data }: StoryDeckProps) {
         withSfx,
         sfxVolume,
       });
+    } else if (designId === "abyss") {
+      capturedAudioRef.current = startAbyssAudioTrack({
+        connectSpeakers: true,
+        startOffsetMs: elapsedRef.current,
+        withMusic,
+        musicVolume,
+        withSfx,
+        sfxVolume,
+      });
     } else if (effectiveWithMusic) {
       const remainingMs = Math.max(1000, totalMs - elapsedRef.current);
       audioRef.current = startWrappedSynthTrack(remainingMs, {
@@ -316,17 +334,26 @@ export function StoryDeck({ data }: StoryDeckProps) {
               const m = getMercuryAtMs(ms);
               return { idx: m.sceneIndex, rawProgress: m.sceneProgress };
             })()
-          : (() => {
-              const ch = getChapterAtMs(ms, slides.length);
-              return { idx: ch.slideIndex, rawProgress: ch.slideProgress };
-            })();
+          : designId === "abyss"
+            ? (() => {
+                const a = getAbyssAtMs(ms);
+                return { idx: a.sceneIndex, rawProgress: a.sceneProgress };
+              })()
+            : (() => {
+                const ch = getChapterAtMs(ms, slides.length);
+                return { idx: ch.slideIndex, rawProgress: ch.slideProgress };
+              })();
     // Show a crisp settled preview frame at 0ms when paused
     const progress = !isPlaying && ms === 0 ? 0.58 : rawProgress;
     drawSlideToCanvas(canvas, slides, idx, ratio, progress, designId);
     let cancelled = false;
     if (designId === "mercury") return;
     const loader =
-      designId === "captured" ? preloadCapturedAssets() : preloadCosmicAssets();
+      designId === "captured"
+        ? preloadCapturedAssets()
+        : designId === "abyss"
+          ? preloadAbyssAssets()
+          : preloadCosmicAssets();
     void loader.then(() => {
       if (!cancelled && canvasRef.current) {
         drawSlideToCanvas(canvasRef.current, slides, idx, ratio, progress, designId);
@@ -366,6 +393,9 @@ export function StoryDeck({ data }: StoryDeckProps) {
         } else if (designId === "mercury") {
           const { sceneIndex, sceneProgress } = getMercuryAtMs(nextMs);
           drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+        } else if (designId === "abyss") {
+          const { sceneIndex, sceneProgress } = getAbyssAtMs(nextMs);
+          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
         } else {
           const { slideIndex: idx, slideProgress: progress } = getChapterAtMs(
             nextMs,
@@ -398,7 +428,10 @@ export function StoryDeck({ data }: StoryDeckProps) {
     elapsedRef.current = nextMs;
     playOriginRef.current = { offsetMs: nextMs, wallMs: performance.now() };
     setElapsedMs(nextMs);
-    if (isPlaying && (designId === "captured" || designId === "mercury")) {
+    if (
+      isPlaying &&
+      (designId === "captured" || designId === "mercury" || designId === "abyss")
+    ) {
       capturedAudioRef.current?.stop();
       capturedAudioRef.current =
         designId === "mercury"
@@ -410,14 +443,23 @@ export function StoryDeck({ data }: StoryDeckProps) {
               withSfx,
               sfxVolume,
             })
-          : startCapturedAudioTrack({
-              connectSpeakers: true,
-              startOffsetMs: nextMs,
-              withMusic,
-              musicVolume,
-              withSfx,
-              sfxVolume,
-            });
+          : designId === "abyss"
+            ? startAbyssAudioTrack({
+                connectSpeakers: true,
+                startOffsetMs: nextMs,
+                withMusic,
+                musicVolume,
+                withSfx,
+                sfxVolume,
+              })
+            : startCapturedAudioTrack({
+                connectSpeakers: true,
+                startOffsetMs: nextMs,
+                withMusic,
+                musicVolume,
+                withSfx,
+                sfxVolume,
+              });
     }
   };
 

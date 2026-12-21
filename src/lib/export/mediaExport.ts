@@ -24,18 +24,32 @@ import {
 } from "./mercury/audio";
 import { drawMercuryScene } from "./mercury/layouts";
 import { MERCURY_TOTAL_MS, getMercuryAtMs } from "./mercury/timeline";
+import { preloadAbyssAssets } from "./abyss/assets";
+import {
+  startAbyssAudioTrack,
+  type AbyssAudioHandle,
+  type AbyssAudioOptions,
+} from "./abyss/audio";
+import { drawAbyssScene } from "./abyss/layouts";
+import { ABYSS_TOTAL_MS, getAbyssAtMs } from "./abyss/timeline";
 
 export {
+  ABYSS_TOTAL_MS,
   CAPTURED_TOTAL_MS,
   MERCURY_TOTAL_MS,
+  getAbyssAtMs,
   getCapturedAtMs,
   getChapterAtMs,
   getMercuryAtMs,
   getTotalVideoMs,
+  preloadAbyssAssets,
   preloadCapturedAssets,
   preloadCosmicAssets,
+  startAbyssAudioTrack,
   startCapturedAudioTrack,
   startMercuryAudioTrack,
+  type AbyssAudioHandle,
+  type AbyssAudioOptions,
   type CapturedAudioHandle,
   type CapturedAudioOptions,
   type MercuryAudioHandle,
@@ -44,12 +58,13 @@ export {
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
-export type VideoDesignId = "editorial" | "captured" | "mercury";
+export type VideoDesignId = "editorial" | "captured" | "mercury" | "abyss";
 
 export const VIDEO_DESIGNS: Array<{ id: VideoDesignId; label: string }> = [
   { id: "editorial", label: "Universe · Cosmic" },
   { id: "captured", label: "Journey · Unfolded" },
   { id: "mercury", label: "Mercury · Liquid" },
+  { id: "abyss", label: "Abyss · Ocean" },
 ];
 
 export interface StatCell {
@@ -992,6 +1007,12 @@ export function drawSlideToCanvas(
   // "Mercury — Liquid Motion" Three.js liquid-chrome theme
   if ((designId as VideoDesignId) === "mercury") {
     drawMercuryScene(ctx, slides, slideIndex, p, width, height, isAnimated);
+    return;
+  }
+
+  // "Abyss — Beneath the Surface" underwater exploration theme
+  if ((designId as VideoDesignId) === "abyss") {
+    drawAbyssScene(ctx, slides, slideIndex, width, height, p, isAnimated);
     return;
   }
 
@@ -3029,6 +3050,8 @@ export async function downloadWrappedVideo(
 
   if (designId === "captured") {
     await preloadCapturedAssets();
+  } else if (designId === "abyss") {
+    await preloadAbyssAssets();
   } else if (designId === "editorial") {
     await preloadCosmicAssets();
   }
@@ -3041,7 +3064,9 @@ export async function downloadWrappedVideo(
       ? CAPTURED_TOTAL_MS
       : designId === "mercury"
         ? MERCURY_TOTAL_MS
-        : getTotalVideoMs(slides.length);
+        : designId === "abyss"
+          ? ABYSS_TOTAL_MS
+          : getTotalVideoMs(slides.length);
 
   const videoStream = canvas.captureStream(60);
   const withSfx = audioOptions?.withSfx ?? true;
@@ -3066,12 +3091,23 @@ export async function downloadWrappedVideo(
               sfxVolume: audioOptions?.sfxVolume ?? 0.75,
             })
           : null
-        : withMusic
-          ? startWrappedSynthTrack(totalMs, { trackId })
-          : null;
+        : designId === "abyss"
+          ? withMusic || withSfx
+            ? startAbyssAudioTrack({
+                connectSpeakers: false,
+                startOffsetMs: 0,
+                withMusic,
+                musicVolume: audioOptions?.musicVolume ?? 0.85,
+                withSfx,
+                sfxVolume: audioOptions?.sfxVolume ?? 0.75,
+              })
+            : null
+          : withMusic
+            ? startWrappedSynthTrack(totalMs, { trackId })
+            : null;
   const combinedStream = new MediaStream([
     ...videoStream.getVideoTracks(),
-    ...(audio ? audio.stream.getAudioTracks() : []),
+    ...(audio?.stream ? audio.stream.getAudioTracks() : []),
   ]);
 
   const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
@@ -3103,7 +3139,7 @@ export async function downloadWrappedVideo(
       if (elapsed >= totalMs) {
         if (designId === "captured") {
           drawSlideToCanvas(canvas, slides, 8, ratio, 1, designId);
-        } else if (designId === "mercury") {
+        } else if (designId === "mercury" || designId === "abyss") {
           drawSlideToCanvas(canvas, slides, 7, ratio, 1, designId);
         } else {
           drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1, designId);
@@ -3117,6 +3153,9 @@ export async function downloadWrappedVideo(
         drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
       } else if (designId === "mercury") {
         const { sceneIndex, sceneProgress } = getMercuryAtMs(elapsed);
+        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+      } else if (designId === "abyss") {
+        const { sceneIndex, sceneProgress } = getAbyssAtMs(elapsed);
         drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
       } else {
         const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
