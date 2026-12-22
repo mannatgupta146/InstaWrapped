@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Heart,
   MessageCircle,
+  Smile,
   Users,
   X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ const STORY_ORDER: StoryHighlightId[] = [
   "creators",
   "interests",
   "best",
+  "emojis",
   "summary",
 ];
 
@@ -67,6 +69,14 @@ const STORY_META: Record<
     icon: MessageCircle,
     ctaLabel: "Customize Chats Poster",
     ctaHref: "/report/details/poster?board=dms",
+  },
+  emojis: {
+    title: "Emojis",
+    subtitle: "Your most used DM reactions",
+    gradient: "from-[#4a044e] via-[#db2777] to-[#fb923c]",
+    icon: Smile,
+    ctaLabel: "Save Emoji Poster",
+    ctaHref: "/report/details/poster?board=reactions",
   },
   summary: {
     title: "Summary",
@@ -360,6 +370,54 @@ export function StoryHighlightModal({
             </>
           )}
 
+          {activeId === "emojis" && (
+            <>
+              <p className="text-xs font-bold uppercase tracking-widest text-white/75">
+                Emoji Reactions (DMs)
+              </p>
+              {data.topMessageReactions && data.topMessageReactions.length > 0 ? (
+                <>
+                  <div className="rounded-2xl border border-white/25 bg-white/15 p-4 text-center backdrop-blur-xs">
+                    <p className="text-[11px] font-bold uppercase text-white/75">
+                      #1 Signature Emoji
+                    </p>
+                    <p className="py-1 text-4xl leading-none">
+                      {data.topMessageReactions[0].emoji}
+                    </p>
+                    <p className="text-xs font-semibold text-white/85">
+                      {formatCount(data.topMessageReactions[0].count)} reactions
+                    </p>
+                  </div>
+                  {data.topMessageReactions.length > 1 && (
+                    <ul className="space-y-2 rounded-2xl bg-black/20 p-3.5">
+                      {data.topMessageReactions.slice(1, 5).map((r, idx) => (
+                        <li
+                          key={r.emoji}
+                          className="flex items-center justify-between text-xs font-semibold"
+                        >
+                          <span>
+                            <span className="mr-2 text-white/60">{idx + 2}.</span>
+                            <span className="text-base align-middle">{r.emoji}</span>
+                          </span>
+                          <span className="shrink-0 tabular-nums text-white/85">
+                            {formatCount(r.count)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <div className="rounded-2xl border border-white/25 bg-white/15 p-4 text-center backdrop-blur-xs">
+                  <p className="text-2xl font-black">
+                    {formatCount(data.totalMessageReactions ?? data.storyInteractionsCount)}
+                  </p>
+                  <p className="text-xs font-semibold text-white/80">Total reactions</p>
+                </div>
+              )}
+            </>
+          )}
+
           {activeId === "summary" && (
             <>
               <p className="text-xs font-bold uppercase tracking-widest text-white/75">
@@ -400,7 +458,9 @@ export function StoryHighlightModal({
                     ? `${base}/details/poster?board=searches`
                     : activeId === "best"
                       ? `${base}/details/poster?board=dms`
-                      : `${base}/summary`;
+                      : activeId === "emojis"
+                        ? `${base}/details/poster?board=reactions`
+                        : `${base}/summary`;
 
             return (
               <Link

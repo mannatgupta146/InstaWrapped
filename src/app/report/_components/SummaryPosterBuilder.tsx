@@ -9,6 +9,7 @@ import type { CardRatio } from "@/lib/export/mediaExport";
 import {
   downloadSummaryPosterPng,
   getSummaryPalette,
+  loadImageForCanvas,
   POSTER_STYLES,
   type PosterStyleId,
 } from "@/lib/export/posterExport";
@@ -59,8 +60,12 @@ export function SummaryPosterBuilder({
     if (prevTop === null) return;
     pendingAnchorTopRef.current = null;
     const nextTop = controlsCardRef.current?.getBoundingClientRect().top ?? null;
-    if (nextTop !== null) {
+    if (nextTop !== null && Math.abs(nextTop - prevTop) > 1) {
+      const root = document.documentElement;
+      const prevBehavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
       window.scrollBy({ top: nextTop - prevTop, behavior: "instant" });
+      root.style.scrollBehavior = prevBehavior;
     }
   }, [ratio]);
 
@@ -170,6 +175,12 @@ export function SummaryPosterBuilder({
         : resolvedAvatarUrl
       : null;
 
+  useEffect(() => {
+    if (hasGenerated && avatarSrc) {
+      void loadImageForCanvas(avatarSrc);
+    }
+  }, [hasGenerated, avatarSrc]);
+
   const summaryTopStats = [
     { label: "Followers", value: formatCount(report.followersCount) },
     { label: "Following", value: formatCount(report.followingCount) },
@@ -220,6 +231,7 @@ export function SummaryPosterBuilder({
 
   const handleDownload = async () => {
     setIsSaving(true);
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
     try {
       await downloadSummaryPosterPng({
         username: report.username ?? "user",
@@ -290,9 +302,9 @@ export function SummaryPosterBuilder({
             </div>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start gap-6 [overflow-anchor:none]">
             {/* Live Editorial Summary Poster Preview */}
-            <div className="flex justify-center">
+            <div className="flex justify-center lg:min-h-160 lg:items-center">
               <div
                 className={`relative rounded-2xl shadow-xl flex flex-col justify-between overflow-hidden text-center ${
                   ratio === "1:1"

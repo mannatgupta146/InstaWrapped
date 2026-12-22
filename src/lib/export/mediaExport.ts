@@ -2177,21 +2177,122 @@ export async function downloadCharacterCardPng(
   data: WrappedReportData,
   reasonLine: string
 ): Promise<void> {
-  const slide: WrappedSlide = {
-    eyebrow: `YOUR IG CHARACTER • @${data.username}`,
-    badge: "ID",
-    icon: "persona",
-    title: data.persona.title,
-    stat: `@${data.username}`,
-    subtitle: reasonLine,
-    stats: [
-      { value: data.topLikedCreators[0]?.label ?? "N/A", label: "Top Creator" },
-      { value: data.topConversations[0]?.label ?? "N/A", label: "Top Chat" },
-    ],
-    colors: ["#1a0b2e", "#be185d", "#f97316"],
-  };
+  const width = 1080;
+  const height = 860;
   const canvas = document.createElement("canvas");
-  drawSlideToCanvas(canvas, [slide], 0, "1:1", 1);
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  // Subtle pastel backdrop matching ScratchCard container
+  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+  bgGrad.addColorStop(0, "#fdf4ff");
+  bgGrad.addColorStop(0.5, "#fff1f2");
+  bgGrad.addColorStop(1, "#fff7ed");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Inner white rounded card
+  const pad = 56;
+  const cardW = width - pad * 2;
+  const cardH = height - pad * 2;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.08)";
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, cardW, cardH, 36);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = "#dbdbdb";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, cardW, cardH, 36);
+  ctx.stroke();
+
+  const cx = width / 2;
+  const sans = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+  // Wrap helper
+  const wrapLines = (text: string, maxW: number, maxLines: number): string[] => {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let cur = "";
+    for (const w of words) {
+      const test = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(test).width <= maxW) {
+        cur = test;
+      } else {
+        if (cur) lines.push(cur);
+        cur = w;
+        if (lines.length >= maxLines) break;
+      }
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    return lines.slice(0, maxLines);
+  };
+
+  // Measure title + body to vertically center the whole block
+  ctx.font = `900 68px ${sans}`;
+  const titleLines = wrapLines(data.persona.title, cardW - 140, 2);
+  ctx.font = `400 34px ${sans}`;
+  const bodyLines = wrapLines(`“${reasonLine}”`, cardW - 180, 5);
+
+  const eyebrowH = 26;
+  const titleLineH = 78;
+  const bodyLineH = 48;
+  const totalBlockH =
+    eyebrowH + 26 + titleLines.length * titleLineH + 28 + bodyLines.length * bodyLineH;
+  let y = pad + Math.round((cardH - totalBlockH) / 2) + eyebrowH;
+
+  // Eyebrow
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#737373";
+  ctx.font = `600 24px ${sans}`;
+  ctx.fillText(`Your IG Character • @${data.username}`, cx, y);
+  y += 26;
+
+  // Gradient persona title
+  const titleGrad = ctx.createLinearGradient(cx - 260, y, cx + 260, y + 60);
+  titleGrad.addColorStop(0, "#f97316");
+  titleGrad.addColorStop(0.5, "#e1306c");
+  titleGrad.addColorStop(1, "#a855f7");
+  ctx.fillStyle = titleGrad;
+  ctx.font = `900 68px ${sans}`;
+  titleLines.forEach((line) => {
+    y += titleLineH;
+    ctx.fillText(line, cx, y - 10);
+  });
+
+  y += 28;
+
+  // Quoted reason description
+  ctx.fillStyle = "#262626";
+  ctx.font = `400 34px ${sans}`;
+  bodyLines.forEach((line) => {
+    y += bodyLineH;
+    ctx.fillText(line, cx, y - 8);
+  });
+
+  // Bottom-right InstaWrapped branding matching ScratchCard's .font-brand
+  await document.fonts.ready;
+  const brandProbe = document.querySelector(".font-brand");
+  const brandFontFamily =
+    (brandProbe ? getComputedStyle(brandProbe).fontFamily : "") ||
+    getComputedStyle(document.body).getPropertyValue("--font-grand-hotel").trim() ||
+    "cursive";
+  const brandFontSize = Math.round(height * 0.052);
+  const brandFont = `400 ${brandFontSize}px ${brandFontFamily}`;
+  await document.fonts.load(brandFont, "InstaWrapped").catch(() => {});
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(115,115,115,0.75)";
+  ctx.font = brandFont;
+  ctx.fillText("InstaWrapped", pad + cardW - 44, pad + cardH - 34);
+  ctx.textAlign = "left";
+
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png")
   );
@@ -3078,7 +3179,7 @@ export async function downloadWrappedVideo(
           ? ABYSS_TOTAL_MS
           : getTotalVideoMs(slides.length);
 
-  const videoStream = canvas.captureStream(60);
+  const videoStream = canvas.captureStream(30);
   const withSfx = audioOptions?.withSfx ?? true;
   const audio =
     designId === "captured"
@@ -3120,15 +3221,17 @@ export async function downloadWrappedVideo(
     ...(audio?.stream ? audio.stream.getAudioTracks() : []),
   ]);
 
-  const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-    ? "video/webm;codecs=vp9,opus"
-    : MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-      ? "video/webm;codecs=vp9"
-      : "video/webm";
+  const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+    ? "video/webm;codecs=vp8,opus"
+    : MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+      ? "video/webm;codecs=vp9,opus"
+      : MediaRecorder.isTypeSupported("video/webm;codecs=vp8")
+        ? "video/webm;codecs=vp8"
+        : "video/webm";
   const recorder = new MediaRecorder(combinedStream, {
     mimeType,
-    videoBitsPerSecond: 12_000_000,
-    audioBitsPerSecond: 192_000,
+    videoBitsPerSecond: 6_000_000,
+    audioBitsPerSecond: 128_000,
   });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
@@ -3139,13 +3242,16 @@ export async function downloadWrappedVideo(
     recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
   });
 
-  recorder.start();
+  recorder.start(1000);
 
   const start = performance.now();
+  let lastReportedPct = -1;
+  let lastFrameAt = 0;
+  const frameIntervalMs = 1000 / 30;
 
   await new Promise<void>((resolve) => {
-    const tick = () => {
-      const elapsed = performance.now() - start;
+    const tick = (now: number) => {
+      const elapsed = now - start;
       if (elapsed >= totalMs) {
         if (designId === "captured") {
           drawSlideToCanvas(canvas, slides, 8, ratio, 1, designId);
@@ -3158,23 +3264,31 @@ export async function downloadWrappedVideo(
         resolve();
         return;
       }
-      if (designId === "captured") {
-        const { sceneIndex, sceneProgress } = getCapturedAtMs(elapsed);
-        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
-      } else if (designId === "mercury") {
-        const { sceneIndex, sceneProgress } = getMercuryAtMs(elapsed);
-        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
-      } else if (designId === "abyss") {
-        const { sceneIndex, sceneProgress } = getAbyssAtMs(elapsed);
-        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
-      } else {
-        const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
-          elapsed,
-          slides.length
-        );
-        drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
+
+      if (now - lastFrameAt >= frameIntervalMs) {
+        lastFrameAt = now;
+        if (designId === "captured") {
+          const { sceneIndex, sceneProgress } = getCapturedAtMs(elapsed);
+          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+        } else if (designId === "mercury") {
+          const { sceneIndex, sceneProgress } = getMercuryAtMs(elapsed);
+          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+        } else if (designId === "abyss") {
+          const { sceneIndex, sceneProgress } = getAbyssAtMs(elapsed);
+          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+        } else {
+          const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
+            elapsed,
+            slides.length
+          );
+          drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
+        }
+        const pct = Math.min(99, Math.round((elapsed / totalMs) * 100));
+        if (pct !== lastReportedPct) {
+          lastReportedPct = pct;
+          onProgress?.(pct);
+        }
       }
-      onProgress?.(Math.round((elapsed / totalMs) * 100));
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);

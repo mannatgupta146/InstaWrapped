@@ -730,14 +730,30 @@ function wrapCanvasLines(
   return lines.slice(0, maxLines);
 }
 
-async function loadImageForCanvas(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
+const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
+
+export function loadImageForCanvas(src: string): Promise<HTMLImageElement | null> {
+  const existing = imageCache.get(src);
+  if (existing) return existing;
+
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    const timer = setTimeout(() => resolve(null), 4000);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      imageCache.delete(src);
+      resolve(null);
+    };
     img.src = src;
   });
+
+  imageCache.set(src, promise);
+  return promise;
 }
 
 export async function downloadSummaryPosterPng(options: {

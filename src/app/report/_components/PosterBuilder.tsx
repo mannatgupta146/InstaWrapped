@@ -182,8 +182,12 @@ function PosterBuilderInner({
     if (prevTop === null) return;
     pendingAnchorTopRef.current = null;
     const nextTop = controlsCardRef.current?.getBoundingClientRect().top ?? null;
-    if (nextTop !== null) {
+    if (nextTop !== null && Math.abs(nextTop - prevTop) > 1) {
+      const root = document.documentElement;
+      const prevBehavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
       window.scrollBy({ top: nextTop - prevTop, behavior: "instant" });
+      root.style.scrollBehavior = prevBehavior;
     }
   }, [ratio]);
 
@@ -213,7 +217,7 @@ function PosterBuilderInner({
       { key: "commented", title: "Commented Creators", items: report.topCommentedCreators, unit: "comments" },
       { key: "saved", title: "Saved Creators", items: report.topSavedCreators, unit: "saves" },
       { key: "searches", title: "Searches", items: report.topSearches, unit: "searches" },
-      { key: "reactions", title: "DM Reactions", items: reactionItems, unit: "reactions" },
+      { key: "reactions", title: "Emoji Reactions (DMs)", items: reactionItems, unit: "reactions" },
       { key: "stories", title: "Story Interactions", items: storyItems, unit: "taps" },
     ].filter((b) => b.items.length > 0);
   }, [report]);
@@ -291,9 +295,9 @@ function PosterBuilderInner({
 
       {/* Poster Preview Left + Controls Right on Desktop */}
       {activeBoard && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start gap-6 [overflow-anchor:none]">
           {/* Live Poster Preview */}
-          <div className="flex justify-center">
+          <div className="flex justify-center lg:min-h-160 lg:items-center">
             <div
               className={`relative rounded-2xl shadow-xl flex flex-col justify-between overflow-hidden ${
                 visibleItems.length >= 8

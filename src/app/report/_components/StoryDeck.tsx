@@ -58,25 +58,25 @@ const RATIO_OPTIONS: Array<{
     {
       id: "wide",
       label: "Wide",
-      frameClass: "w-full aspect-4/3",
+      frameClass: "w-full max-w-full max-h-full aspect-4/3",
       fullscreenClass: "h-[82vh] max-w-[94vw] aspect-4/3",
     },
     {
       id: "9:16",
       label: "Story 9:16",
-      frameClass: "mx-auto w-full max-w-sm aspect-9/16",
+      frameClass: "h-full max-h-full max-w-full aspect-9/16",
       fullscreenClass: "h-[92vh] max-w-[94vw] aspect-9/16",
     },
     {
       id: "4:5",
       label: "Reel 4:5",
-      frameClass: "mx-auto w-full max-w-md aspect-4/5",
+      frameClass: "h-full max-h-full max-w-full aspect-4/5",
       fullscreenClass: "h-[90vh] max-w-[94vw] aspect-4/5",
     },
     {
       id: "1:1",
       label: "Square 1:1",
-      frameClass: "mx-auto w-full max-w-lg aspect-square",
+      frameClass: "h-full max-h-full max-w-full aspect-square",
       fullscreenClass: "h-[88vh] max-w-[94vw] aspect-square",
     },
   ];
@@ -662,7 +662,7 @@ export function StoryDeck({
         className={
           isFullscreen
             ? "relative flex h-screen w-screen flex-col items-center justify-center gap-3 bg-black p-4"
-            : "w-full"
+            : "flex h-85 sm:h-130 w-full items-center justify-center"
         }
       >
         {isFullscreen && (

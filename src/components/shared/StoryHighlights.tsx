@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import { BarChart2, Calendar, Heart, MessageCircle, Plus, Users } from "lucide-react";
+import { BarChart2, Calendar, Heart, MessageCircle, Plus, Smile, Users } from "lucide-react";
 
-export type StoryHighlightId = "year" | "creators" | "interests" | "best" | "summary";
+export type StoryHighlightId = "year" | "creators" | "interests" | "best" | "emojis" | "summary";
 
 interface StoryHighlightsProps {
   onSelect: (id: StoryHighlightId) => void;
@@ -20,11 +20,12 @@ export function StoryHighlights({ onSelect }: StoryHighlightsProps) {
     { id: "creators", label: "Creators", icon: Users },
     { id: "interests", label: "Searches", icon: Heart },
     { id: "best", label: "Chats", icon: MessageCircle },
+    { id: "emojis", label: "Emojis", icon: Smile },
     { id: "summary", label: "Summary", icon: BarChart2 },
   ];
 
   return (
-    <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-7 py-2">
+    <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-7 overflow-x-auto scrollbar-none py-2">
       {highlights.map((item) => {
         const Icon = item.icon;
         return (

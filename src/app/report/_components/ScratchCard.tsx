@@ -159,7 +159,7 @@ export function ScratchCard({ data }: { data: WrappedReportData }) {
             &ldquo;{reasonLine}&rdquo;
           </p>
 
-          <span className="pointer-events-none absolute bottom-3 right-4 font-brand text-lg leading-none text-[#737373]/65 dark:text-[#a8a8a8]/55">
+          <span className="pointer-events-none absolute bottom-3 right-4 font-brand text-xl leading-none text-[#737373]/65 dark:text-[#a8a8a8]/55">
             InstaWrapped
           </span>
         </div>
