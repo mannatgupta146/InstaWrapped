@@ -127,67 +127,67 @@ export function ActivitySection({
   }> = [
     {
       key: "liked",
-      title: "Top Liked Creators",
+      title: "Liked Creators",
       items: data.topLikedCreators,
       unit: "likes",
       totalStat: data.likesCount,
       caption: data.topLikedCreators[0]
-        ? `Top Liked Creators: #1 is ${data.topLikedCreators[0].label} with ${formatCount(
+        ? `Liked Creators: #1 is ${data.topLikedCreators[0].label} with ${formatCount(
             data.topLikedCreators[0].count
           )} likes.`
-        : "Top Liked Creators.",
+        : "Liked Creators.",
       kind: "ranked" as const,
     },
     {
       key: "dms",
-      title: "Top Conversations (DMs)",
+      title: "DM Chats",
       items: data.topConversations,
       unit: "msgs",
       totalStat: data.messagesCount,
       caption: data.topConversations[0]
-        ? `Top Conversations (DMs): #1 is ${data.topConversations[0].label} with ${formatCount(
+        ? `DM Chats: #1 is ${data.topConversations[0].label} with ${formatCount(
             data.topConversations[0].count
           )} msgs.`
-        : "Top Conversations (DMs).",
+        : "DM Chats.",
       kind: "ranked" as const,
     },
     {
       key: "commented",
-      title: "Top Commented Creators",
+      title: "Commented Creators",
       items: data.topCommentedCreators,
       unit: "comments",
       totalStat: data.commentsCount,
       caption: data.topCommentedCreators[0]
-        ? `Top Commented Creators: #1 is ${data.topCommentedCreators[0].label} with ${formatCount(
+        ? `Commented Creators: #1 is ${data.topCommentedCreators[0].label} with ${formatCount(
             data.topCommentedCreators[0].count
           )} comments.`
-        : "Top Commented Creators.",
+        : "Commented Creators.",
       kind: "ranked" as const,
     },
     {
       key: "saved",
-      title: "Top Saved Creators",
+      title: "Saved Creators",
       items: data.topSavedCreators,
       unit: "saves",
       totalStat: data.savedCount,
       caption: data.topSavedCreators[0]
-        ? `Top Saved Creators: #1 is ${data.topSavedCreators[0].label} with ${formatCount(
+        ? `Saved Creators: #1 is ${data.topSavedCreators[0].label} with ${formatCount(
             data.topSavedCreators[0].count
           )} saves.`
-        : "Top Saved Creators.",
+        : "Saved Creators.",
       kind: "ranked" as const,
     },
     {
       key: "searches",
-      title: "Top Searches",
+      title: "Searches",
       items: data.topSearches,
       unit: "searches",
       totalStat: data.searchesCount,
       caption: data.topSearches[0]
-        ? `Top Searches: #1 is ${data.topSearches[0].label} with ${formatCount(
+        ? `Searches: #1 is ${data.topSearches[0].label} with ${formatCount(
             data.topSearches[0].count
           )} searches.`
-        : "Top Searches.",
+        : "Searches.",
       kind: "ranked" as const,
     },
     ...(hasDmDeepDive
@@ -226,6 +226,17 @@ export function ActivitySection({
         ]
       : []),
   ].filter((b) => b.items.length > 0 || b.kind === "dm");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const boardParam = params.get("board");
+    if (!boardParam) return;
+    const matchedIdx = boards.findIndex((b) => b.key === boardParam);
+    if (matchedIdx >= 0) {
+      setIndex(matchedIdx);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boards.length]);
 
   if (boards.length === 0) return null;
 

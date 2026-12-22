@@ -462,7 +462,7 @@ export function ReelPreviewCard({
           aria-valuenow={Math.round(progressPct)}
           className="group/bar absolute inset-x-0 bottom-0 z-30 flex h-4 items-end cursor-pointer touch-none"
         >
-          <div className="relative h-[3px] w-full bg-white/25 transition-all group-hover/bar:h-1.5">
+          <div className="relative h-0.75 w-full bg-white/25 transition-all group-hover/bar:h-1.5">
             <div
               ref={progressFillRef}
               className="h-full bg-white/95"

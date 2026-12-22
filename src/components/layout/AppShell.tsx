@@ -9,7 +9,7 @@ export function AppShell({
   wide?: boolean;
 }) {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-white dark:bg-black text-[#262626] dark:text-[#f5f5f5]">
+    <div className="min-h-screen overflow-x-clip bg-white dark:bg-black text-[#262626] dark:text-[#f5f5f5]">
       <SidebarNav />
       <main className="sm:pl-18 lg:pl-55 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-12">
         <div

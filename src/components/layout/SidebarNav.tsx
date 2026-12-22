@@ -83,7 +83,27 @@ function ReelsIcon({
   );
 }
 
-function CreateWrapIcon({ className }: { className?: string }) {
+function CreateWrapIcon({ className, filled }: { className?: string; filled?: boolean }) {
+  if (filled) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+        <rect x="3" y="4" width="12" height="12" rx="3" />
+        <rect
+          x="9"
+          y="8"
+          width="12"
+          height="12"
+          rx="3"
+          strokeWidth="1.6"
+          className="stroke-white dark:stroke-black"
+        />
+        <polygon
+          points="13.8 11.8 17.4 14 13.8 16.2 13.8 11.8"
+          className="fill-white dark:fill-black"
+        />
+      </svg>
+    );
+  }
   return (
     <svg
       viewBox="0 0 24 24"
@@ -189,9 +209,8 @@ export function SidebarNav() {
                 }`}
               >
                 <CreateWrapIcon
-                  className={`h-6 w-6 shrink-0 ${
-                    currentPath === "/create" ? "stroke-[2.4]" : "stroke-[1.8]"
-                  }`}
+                  filled={currentPath === "/create"}
+                  className="h-6 w-6 shrink-0 stroke-[1.8]"
                 />
                 <span className="hidden lg:inline">Create Wrap</span>
               </Link>
@@ -210,8 +229,8 @@ export function SidebarNav() {
                 }`}
               >
                 <Play
-                  className={`h-6 w-6 shrink-0 ${
-                    currentPath.startsWith("/demo") ? "stroke-[2.4]" : "stroke-[1.8]"
+                  className={`h-6 w-6 shrink-0 stroke-[1.8] ${
+                    currentPath.startsWith("/demo") ? "fill-current" : ""
                   }`}
                 />
                 <span className="hidden lg:inline">Demo Wrap</span>
@@ -287,9 +306,8 @@ export function SidebarNav() {
           className="p-2 text-[#262626] dark:text-[#f5f5f5] transition-transform duration-150 active:scale-90"
         >
           <CreateWrapIcon
-            className={`h-6 w-6 ${
-              currentPath === "/create" ? "stroke-[2.4]" : "stroke-[1.8]"
-            }`}
+            filled={currentPath === "/create"}
+            className="h-6 w-6 stroke-[1.8]"
           />
         </Link>
       </nav>

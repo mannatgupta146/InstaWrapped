@@ -49,32 +49,32 @@ const STORY_META: Record<
     subtitle: "Accounts you interacted with most",
     gradient: "from-[#3b0764] via-[#be185d] to-[#fb7185]",
     icon: Users,
-    ctaLabel: "See All Rankings",
-    ctaHref: "/report/details#creators",
+    ctaLabel: "Create Creators Poster",
+    ctaHref: "/report/details/poster?board=liked",
   },
   interests: {
-    title: "Interests",
-    subtitle: "Searches and persona signals",
+    title: "Searches",
+    subtitle: "What you looked up most",
     gradient: "from-[#0f172a] via-[#1d4ed8] to-[#06b6d4]",
     icon: Heart,
-    ctaLabel: "Explore Patterns",
-    ctaHref: "/report/details#interests",
+    ctaLabel: "Download Searches Poster",
+    ctaHref: "/report/details/poster?board=searches",
   },
   best: {
-    title: "Top chats",
+    title: "Chats",
     subtitle: "Your most messaged DMs",
     gradient: "from-[#7c2d12] via-[#e11d48] to-[#f59e0b]",
     icon: MessageCircle,
-    ctaLabel: "Open Poster Studio",
-    ctaHref: "/report/poster",
+    ctaLabel: "Customize Chats Poster",
+    ctaHref: "/report/details/poster?board=dms",
   },
   summary: {
     title: "Summary",
     subtitle: "Complete activity breakdown",
     gradient: "from-[#09090b] via-[#312e81] to-[#c026d3]",
     icon: BarChart2,
-    ctaLabel: "View Detailed Stats",
-    ctaHref: "/report/details",
+    ctaLabel: "Generate Summary Poster",
+    ctaHref: "/report/details/summary-poster",
   },
 };
 
@@ -389,34 +389,30 @@ export function StoryHighlightModal({
 
         {/* Bottom CTA */}
         <div className="relative z-20 pt-2">
-          <Link
-            href={
-              isDemo
-                ? activeId === "year"
-                  ? "/demo-report"
-                  : activeId === "best"
-                    ? "/demo-report/details/poster"
-                    : activeId === "creators"
-                      ? "/demo-report/details#creators"
-                      : activeId === "interests"
-                        ? "/demo-report/details#interests"
-                        : "/demo-report/details"
-                : activeId === "year"
-                  ? "/my-wrap"
-                  : activeId === "best"
-                    ? "/my-wrap/details/poster"
-                    : activeId === "creators"
-                      ? "/my-wrap/details#creators"
-                      : activeId === "interests"
-                        ? "/my-wrap/details#interests"
-                        : "/my-wrap/details"
-            }
-            onClick={onClose}
-            className="flex w-full h-10 items-center justify-center gap-2 rounded-xl bg-white text-black text-xs font-bold shadow-md hover:bg-white/90 transition-colors"
-          >
-            <span>{meta.ctaLabel}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {(() => {
+            const base = isDemo ? "/demo-report" : "/my-wrap";
+            const ctaHref =
+              activeId === "year"
+                ? base
+                : activeId === "creators"
+                  ? `${base}/details/poster?board=liked`
+                  : activeId === "interests"
+                    ? `${base}/details/poster?board=searches`
+                    : activeId === "best"
+                      ? `${base}/details/poster?board=dms`
+                      : `${base}/details/summary-poster`;
+
+            return (
+              <Link
+                href={ctaHref}
+                onClick={onClose}
+                className="flex w-full h-10 items-center justify-center gap-2 rounded-xl bg-white text-black text-xs font-bold shadow-md hover:bg-white/90 transition-colors"
+              >
+                <span>{meta.ctaLabel}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            );
+          })()}
         </div>
       </div>
 
