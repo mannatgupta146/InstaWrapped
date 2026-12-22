@@ -16,6 +16,7 @@ import { useWrapped } from "@/hooks/useWrapped";
 import { formatCompactCount } from "@/lib/formatters";
 import type { WrappedReportData } from "@/types";
 import { ScratchCard } from "./ScratchCard";
+import { ShareToReelsCard } from "./ShareToReelsCard";
 import { StoryDeck } from "./StoryDeck";
 
 interface WrappedReportProps {
@@ -95,6 +96,9 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
           </p>
         </div>
       </div>
+
+      {/* Opt-in Anonymous Share to Reels */}
+      <ShareToReelsCard data={data} />
 
       {/* Bottom Actions Card: Detailed Stats CTA + New Upload */}
       <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

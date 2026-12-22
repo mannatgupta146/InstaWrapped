@@ -58,8 +58,8 @@ const RATIO_OPTIONS: Array<{
     {
       id: "wide",
       label: "Wide",
-      frameClass: "w-full h-135 sm:h-145",
-      fullscreenClass: "w-full max-w-5xl min-h-[82vh]",
+      frameClass: "w-full aspect-4/3",
+      fullscreenClass: "h-[82vh] max-w-[94vw] aspect-4/3",
     },
     {
       id: "9:16",
@@ -106,6 +106,23 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const [trackMenuOpen, setTrackMenuOpen] = useState<boolean>(false);
   const [designId, setDesignId] = useState<VideoDesignId>("editorial");
   const [designMenuOpen, setDesignMenuOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      const preferred = sessionStorage.getItem("instawrapped-preferred-design");
+      if (
+        preferred === "editorial" ||
+        preferred === "captured" ||
+        preferred === "mercury" ||
+        preferred === "abyss"
+      ) {
+        setDesignId(preferred);
+        sessionStorage.removeItem("instawrapped-preferred-design");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [hideNames, setHideNames] = useState<boolean>(false);
@@ -487,6 +504,52 @@ export function StoryDeck({ data }: StoryDeckProps) {
     RATIO_OPTIONS.find((r) => r.id === ratio) ?? RATIO_OPTIONS[0];
   const progressPct = totalMs > 0 ? Math.min(100, (elapsedMs / totalMs) * 100) : 0;
 
+  const scrubberBar = (
+    <div
+      className={
+        isFullscreen
+          ? "flex w-full max-w-4xl shrink-0 items-center gap-3 rounded-2xl bg-white/10 px-4 py-2.5 backdrop-blur-md"
+          : "absolute inset-x-0 bottom-0 z-20 flex items-center gap-3 bg-linear-to-t from-black/80 via-black/40 to-transparent px-4 pb-3.5 pt-8"
+      }
+    >
+      <button
+        type="button"
+        onClick={togglePlay}
+        aria-label={isPlaying ? "Pause video" : "Play video"}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+      >
+        {isPlaying ? (
+          <Pause className="h-3.5 w-3.5 fill-white" />
+        ) : (
+          <Play className="h-3.5 w-3.5 fill-white" />
+        )}
+      </button>
+
+      <span className="shrink-0 text-[11px] font-semibold text-white/90 tabular-nums">
+        {formatVideoTime(elapsedMs)} / {formatVideoTime(totalMs)}
+      </span>
+
+      <div className="relative flex-1 flex items-center">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/25">
+          <div
+            className="h-full rounded-full bg-white"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={totalMs}
+          step={50}
+          value={elapsedMs}
+          onChange={handleScrub}
+          aria-label="Seek video"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div className="w-full space-y-3">
       {/* Top Controls Above Video */}
@@ -587,7 +650,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
         ref={cardRef}
         className={
           isFullscreen
-            ? "relative flex h-screen w-screen items-center justify-center bg-black p-4"
+            ? "relative flex h-screen w-screen flex-col items-center justify-center gap-3 bg-black p-4"
             : "w-full"
         }
       >
@@ -604,7 +667,7 @@ export function StoryDeck({ data }: StoryDeckProps) {
         )}
 
         <div
-          className={`relative overflow-hidden rounded-3xl bg-black shadow-2xl transition-[max-width,aspect-ratio,height,opacity,transform] duration-300 ease-out ${isFullscreen ? activeRatio.fullscreenClass : activeRatio.frameClass
+          className={`relative overflow-hidden rounded-xl bg-black shadow-2xl transition-[max-width,aspect-ratio,height,opacity,transform] duration-300 ease-out ${isFullscreen ? activeRatio.fullscreenClass : activeRatio.frameClass
             } flex items-center justify-center select-none group`}
         >
           <canvas
@@ -658,45 +721,10 @@ export function StoryDeck({ data }: StoryDeckProps) {
             )}
           </button>
 
-          {/* Bottom Video Scrubber Bar */}
-          <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-3 bg-linear-to-t from-black/80 via-black/40 to-transparent px-4 pb-3.5 pt-8">
-            <button
-              type="button"
-              onClick={togglePlay}
-              aria-label={isPlaying ? "Pause video" : "Play video"}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
-            >
-              {isPlaying ? (
-                <Pause className="h-3.5 w-3.5 fill-white" />
-              ) : (
-                <Play className="h-3.5 w-3.5 fill-white" />
-              )}
-            </button>
-
-            <span className="shrink-0 text-[11px] font-semibold text-white/90 tabular-nums">
-              {formatVideoTime(elapsedMs)} / {formatVideoTime(totalMs)}
-            </span>
-
-            <div className="relative flex-1 flex items-center">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/25">
-                <div
-                  className="h-full rounded-full bg-white"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={totalMs}
-                step={50}
-                value={elapsedMs}
-                onChange={handleScrub}
-                aria-label="Seek video"
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              />
-            </div>
-          </div>
+          {!isFullscreen && scrubberBar}
         </div>
+
+        {isFullscreen && scrubberBar}
       </div>
 
       {/* Bottom Controls: Ratio Switcher + Download Video */}

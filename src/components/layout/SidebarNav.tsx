@@ -6,8 +6,26 @@ import { usePathname } from "next/navigation";
 import { BarChart2, Home, Moon, Search, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 
+function ReelsIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <polygon points="10 8.5 16 12 10 15.5 10 8.5" />
+    </svg>
+  );
+}
+
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
+  { href: "/reels", label: "Reels", icon: ReelsIcon },
   { href: "/search", label: "Search username", icon: Search },
   { href: "/report", label: "My report", icon: BarChart2 },
 ];

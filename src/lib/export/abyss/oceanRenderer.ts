@@ -124,7 +124,7 @@ export function drawAbyssOceanBackdrop(
   }
   ctx.restore();
 
-  // 5. Local contrast scrim behind text zone without darkening the whole scene
+  // 5. Adaptive local contrast scrim behind text zone without darkening the whole scene
   ctx.save();
   if (sceneIndex === 0 || sceneIndex === 7) {
     const radGrad = ctx.createRadialGradient(
@@ -141,11 +141,19 @@ export function drawAbyssOceanBackdrop(
     ctx.fillRect(0, 0, width, height);
   } else if (isPortrait) {
     const vGrad = ctx.createLinearGradient(0, 0, 0, height);
-    vGrad.addColorStop(0, "rgba(3, 20, 34, 0.7)");
-    vGrad.addColorStop(0.55, "rgba(3, 20, 34, 0.4)");
-    vGrad.addColorStop(1, "rgba(3, 20, 34, 0.08)");
+    vGrad.addColorStop(0, "rgba(3, 20, 34, 0.66)");
+    vGrad.addColorStop(0.55, "rgba(3, 20, 34, 0.42)");
+    vGrad.addColorStop(1, "rgba(3, 20, 34, 0.16)");
     ctx.fillStyle = vGrad;
     ctx.fillRect(0, 0, width, height);
+  } else if (sceneIndex === 2 || sceneIndex === 5) {
+    // Right-side scrim for right-aligned chapters
+    const rGrad = ctx.createLinearGradient(width * 0.34, 0, width, 0);
+    rGrad.addColorStop(0, "rgba(3, 20, 34, 0)");
+    rGrad.addColorStop(0.38, "rgba(3, 20, 34, 0.36)");
+    rGrad.addColorStop(1, "rgba(3, 20, 34, 0.72)");
+    ctx.fillStyle = rGrad;
+    ctx.fillRect(width * 0.34, 0, width * 0.66, height);
   } else {
     const hGrad = ctx.createLinearGradient(0, 0, width * 0.66, 0);
     hGrad.addColorStop(0, "rgba(3, 20, 34, 0.7)");

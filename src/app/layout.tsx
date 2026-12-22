@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Grand_Hotel } from "next/font/google";
+import { Cormorant_Garamond, Grand_Hotel, Quicksand } from "next/font/google";
 import { ThemeProvider, WrappedProvider } from "@/providers";
 import "./globals.css";
 
@@ -7,6 +7,19 @@ const grandHotel = Grand_Hotel({
   weight: "400",
   subsets: ["latin"],
   variable: "--font-grand-hotel",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  subsets: ["latin"],
+  variable: "--font-abyss-serif",
+});
+
+const quicksand = Quicksand({
+  weight: ["500", "600", "700"],
+  subsets: ["latin"],
+  variable: "--font-abyss-sans",
 });
 
 export const metadata: Metadata = {
@@ -30,7 +43,9 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${grandHotel.variable} antialiased min-h-screen`}>
+      <body
+        className={`${grandHotel.variable} ${cormorantGaramond.variable} ${quicksand.variable} antialiased min-h-screen`}
+      >
         <ThemeProvider>
           <WrappedProvider>{children}</WrappedProvider>
         </ThemeProvider>
