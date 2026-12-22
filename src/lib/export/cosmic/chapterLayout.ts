@@ -59,27 +59,34 @@ function drawStatGrid(
   centerValOverLabel = false
 ): void {
   const colW = totalWidth / cols;
+  const fittedSizes = cells.map((cell, idx) => {
+    const reveal = enterFn(0.24 + idx * 0.05, 0.52 + idx * 0.05);
+    const valText = isAnimated ? animateNumericText(cell.value, reveal) : cell.value;
+    return fitFontSize(
+      ctx,
+      valText,
+      colW * 0.88,
+      valSize,
+      Math.round(valSize * 0.62),
+      (s) => `600 ${s}px ${SANS_FONT}`
+    );
+  });
+  const uniformValSz = Math.min(...fittedSizes);
+
   let equalGapX: number[] | null = null;
+  let itemWidths: number[] | null = null;
   if (centerValOverLabel && align === "left" && cols === cells.length && cells.length > 1) {
-    const itemWidths = cells.map((cell, idx) => {
+    itemWidths = cells.map((cell, idx) => {
       const reveal = enterFn(0.24 + idx * 0.05, 0.52 + idx * 0.05);
       const valText = isAnimated ? animateNumericText(cell.value, reveal) : cell.value;
-      const fittedValSz = fitFontSize(
-        ctx,
-        valText,
-        colW * 0.9,
-        valSize,
-        Math.round(valSize * 0.62),
-        (s) => `600 ${s}px ${SANS_FONT}`
-      );
       ctx.font = `600 ${lblSize}px ${SANS_FONT}`;
       const lblW = ctx.measureText(cell.label.toUpperCase()).width;
-      ctx.font = `600 ${fittedValSz}px ${SANS_FONT}`;
+      ctx.font = `600 ${uniformValSz}px ${SANS_FONT}`;
       const valW = ctx.measureText(valText).width;
       return Math.max(lblW, valW);
     });
     const sumW = itemWidths.reduce((a, b) => a + b, 0);
-    const gap = Math.max(lblSize * 1.4, (totalWidth - sumW) / (cells.length - 1));
+    const gap = Math.max(lblSize * 1.6, (totalWidth - sumW) / (cells.length - 1));
     equalGapX = [];
     let cur = x;
     for (let i = 0; i < cells.length; i++) {
@@ -101,36 +108,33 @@ function drawStatGrid(
     const reveal = enterFn(0.24 + idx * 0.05, 0.52 + idx * 0.05);
     const valText = isAnimated ? animateNumericText(cell.value, reveal) : cell.value;
 
-    const fittedValSz = fitFontSize(
-      ctx,
-      valText,
-      colW * 0.9,
-      valSize,
-      Math.round(valSize * 0.62),
-      (s) => `600 ${s}px ${SANS_FONT}`
-    );
-
     ctx.save();
     ctx.globalAlpha = enterFn(0.22 + idx * 0.05, 0.42 + idx * 0.05) * globalExit;
     const labelText = cell.label.toUpperCase();
     if (centerValOverLabel && align === "left") {
-      ctx.font = `600 ${lblSize}px ${SANS_FONT}`;
-      const lblW = ctx.measureText(labelText).width;
-      ctx.font = `600 ${fittedValSz}px ${SANS_FONT}`;
-      const valW = ctx.measureText(valText).width;
-      const valCx = cx + Math.max(lblW, valW) * 0.5;
+      const boxW =
+        itemWidths !== null
+          ? itemWidths[idx]
+          : (() => {
+              ctx.font = `600 ${lblSize}px ${SANS_FONT}`;
+              const lblW = ctx.measureText(labelText).width;
+              ctx.font = `600 ${uniformValSz}px ${SANS_FONT}`;
+              const valW = ctx.measureText(valText).width;
+              return Math.max(lblW, valW);
+            })();
+      const valCx = cx + boxW * 0.5;
       ctx.textAlign = "center";
       ctx.fillStyle = valColor;
+      ctx.font = `600 ${uniformValSz}px ${SANS_FONT}`;
       ctx.fillText(valText, valCx, cy);
 
-      ctx.textAlign = "left";
       ctx.fillStyle = TEXT_SUBTLE;
       ctx.font = `600 ${lblSize}px ${SANS_FONT}`;
-      ctx.fillText(labelText, cx, cy + lblSize * 1.45);
+      ctx.fillText(labelText, valCx, cy + lblSize * 1.45);
     } else {
       ctx.textAlign = align;
       ctx.fillStyle = valColor;
-      ctx.font = `600 ${fittedValSz}px ${SANS_FONT}`;
+      ctx.font = `600 ${uniformValSz}px ${SANS_FONT}`;
       ctx.fillText(valText, cx, cy);
 
       ctx.fillStyle = TEXT_SUBTLE;

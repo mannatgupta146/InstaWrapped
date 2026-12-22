@@ -240,6 +240,50 @@ test("API security: /api/reels enforces payload size, Zod schema, and rate limit
   assert.equal(hit429, true);
 });
 
+test("Year filter: 2025 vs 2026 vs all-time produces distinct accurate counts", async () => {
+  const ts2025 = Math.floor(new Date("2025-06-15T12:00:00Z").getTime() / 1000);
+  const ts2026 = Math.floor(new Date("2026-06-15T12:00:00Z").getTime() / 1000);
+
+  const writer = new ZipWriter(new BlobWriter("application/zip"));
+  await writer.add(
+    "your_instagram_activity/likes/liked_posts.json",
+    new TextReader(
+      JSON.stringify({
+        likes_media_likes: [
+          { title: "a", string_list_data: [{ value: "Liked", timestamp: ts2025 }] },
+          { title: "b", string_list_data: [{ value: "Liked", timestamp: ts2025 }] },
+          { title: "c", string_list_data: [{ value: "Liked", timestamp: ts2026 }] },
+          { title: "d", string_list_data: [{ value: "Liked" }] }, // no timestamp
+        ],
+      })
+    )
+  );
+  await writer.add(
+    "your_instagram_activity/story_interactions/story_likes.json",
+    new TextReader(
+      JSON.stringify({
+        story_activities_story_likes: [
+          { title: "x", string_list_data: [{ timestamp: ts2025 }] },
+          { title: "y", string_list_data: [{ timestamp: ts2026 }] },
+          { title: "z", string_list_data: [{ timestamp: ts2026 }] },
+        ],
+      })
+    )
+  );
+  const blob = await writer.close();
+
+  const r2025 = await parseInstagramZip(blob, undefined, "2025");
+  const r2026 = await parseInstagramZip(blob, undefined, "2026");
+  const rAll = await parseInstagramZip(blob, undefined, "all");
+
+  assert.equal(r2025.likesCount, 2);
+  assert.equal(r2025.storyInteractionsCount, 1);
+  assert.equal(r2026.likesCount, 1);
+  assert.equal(r2026.storyInteractionsCount, 2);
+  assert.equal(rAll.likesCount, 4);
+  assert.equal(rAll.storyInteractionsCount, 3);
+});
+
 for (const sizeMb of [500, 1024, 3072]) {
   test(`Large ZIP benchmark (${sizeMb} MB synthetic ZIP64): skips media & extracts accurate stats`, async () => {
     const tBuild0 = performance.now();

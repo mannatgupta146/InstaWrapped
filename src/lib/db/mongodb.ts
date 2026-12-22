@@ -8,14 +8,19 @@ export async function getMongoDb(): Promise<Db | null> {
   const uri = process.env.MONGODB_URI;
   if (!uri) return null;
 
-  if (!globalThis._mongoClientPromise) {
-    const client = new MongoClient(uri, {
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 5000,
-    });
-    globalThis._mongoClientPromise = client.connect();
-  }
+  try {
+    if (!globalThis._mongoClientPromise) {
+      const client = new MongoClient(uri, {
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 4000,
+      });
+      globalThis._mongoClientPromise = client.connect();
+    }
 
-  const connected = await globalThis._mongoClientPromise;
-  return connected.db("instawrapped");
+    const connected = await globalThis._mongoClientPromise;
+    return connected.db("instawrapped");
+  } catch {
+    globalThis._mongoClientPromise = undefined;
+    return null;
+  }
 }

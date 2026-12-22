@@ -164,7 +164,7 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
             role="switch"
             aria-checked={hideNamesInVideo}
             onClick={() => setHideNamesInVideo((v) => !v)}
-            className="flex flex-wrap items-center gap-2.5 text-left cursor-pointer select-none"
+            className="flex w-full min-w-0 min-h-6 items-center gap-2 text-left cursor-pointer select-none"
           >
             <span
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
@@ -179,12 +179,13 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
                 }`}
               />
             </span>
-            <span className="text-[13px] text-[#525252] dark:text-[#b3b3b3]">
-              Hide friend &amp; chat names in video
+            <span className="text-xs sm:text-[13px] text-[#525252] dark:text-[#b3b3b3] whitespace-nowrap">
+              <span className="sm:hidden">Hide names</span>
+              <span className="hidden sm:inline">Hide friend &amp; chat names in video</span>
             </span>
             {hideNamesInVideo && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                <ShieldCheck className="h-3.5 w-3.5" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                <ShieldCheck className="h-3 w-3" />
                 Recommended
               </span>
             )}

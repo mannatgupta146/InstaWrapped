@@ -40,15 +40,27 @@ import type { CommunityReel } from "@/lib/reels/types";
 interface ReelPreviewCardProps {
   reel: CommunityReel;
   isActive?: boolean;
+  muted?: boolean;
+  onToggleMute?: () => void;
 }
 
-export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps) {
+export function ReelPreviewCard({
+  reel,
+  isActive = true,
+  muted: controlledMuted,
+  onToggleMute,
+}: ReelPreviewCardProps) {
   const router = useRouter();
   const { wrappedReport } = useWrapped();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<{ stop: () => void } | null>(null);
   const [isPlaying, setIsPlaying] = useState(isActive);
-  const [muted, setMuted] = useState(true);
+  const [internalMuted, setInternalMuted] = useState(true);
+  const muted = controlledMuted ?? internalMuted;
+  const toggleMute = () => {
+    if (onToggleMute) onToggleMute();
+    else setInternalMuted((v) => !v);
+  };
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
@@ -303,7 +315,7 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setMuted((v) => !v);
+              toggleMute();
             }}
             aria-label={muted ? "Unmute reel" : "Mute reel"}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
@@ -505,7 +517,7 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setMuted((v) => !v);
+              toggleMute();
               setMusicOpen(true);
             }}
             aria-label={`${trackTitle} · ${designLabel}`}

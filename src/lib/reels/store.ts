@@ -240,18 +240,22 @@ export async function hasPublishedReelForUsername(
   const clean = normalizeHandle(username);
   if (!clean) return false;
 
-  const col = await getReelsCollection();
-  if (col) {
-    const existing = await col.findOne(
-      {
-        $or: [
-          { usernameLower: clean },
-          { username: { $regex: `^@?${escapeRegex(clean)}$`, $options: "i" } },
-        ],
-      },
-      { projection: { _id: 1 } }
-    );
-    return Boolean(existing);
+  try {
+    const col = await getReelsCollection();
+    if (col) {
+      const existing = await col.findOne(
+        {
+          $or: [
+            { usernameLower: clean },
+            { username: { $regex: `^@?${escapeRegex(clean)}$`, $options: "i" } },
+          ],
+        },
+        { projection: { _id: 1 } }
+      );
+      return Boolean(existing);
+    }
+  } catch {
+    // Fall back to local store if MongoDB is unreachable
   }
 
   const all = await readStore();
@@ -269,34 +273,38 @@ export async function listCommunityReels(
   nextOffset: number | null;
 }> {
   const offset = Math.max(0, options?.offset ?? 0);
-  const col = await getReelsCollection();
+  try {
+    const col = await getReelsCollection();
 
-  if (col) {
-    const query =
-      designFilter && designFilter !== "all" ? { designId: designFilter } : {};
-    const [totalCount, filteredCount] = await Promise.all([
-      col.countDocuments({}),
-      col.countDocuments(query),
-    ]);
-    const limit =
-      options?.limit !== undefined
-        ? Math.max(1, Math.min(50, options.limit))
-        : filteredCount || 10;
-    const docs = await col
-      .find(query, { projection: { _id: 0 } })
-      .sort({ createdAt: -1 })
-      .skip(offset)
-      .limit(limit)
-      .toArray();
-    const nextOffset = offset + docs.length;
-    const hasMore = nextOffset < filteredCount;
-    return {
-      items: docs,
-      totalCount,
-      filteredCount,
-      hasMore,
-      nextOffset: hasMore ? nextOffset : null,
-    };
+    if (col) {
+      const query =
+        designFilter && designFilter !== "all" ? { designId: designFilter } : {};
+      const [totalCount, filteredCount] = await Promise.all([
+        col.countDocuments({}),
+        col.countDocuments(query),
+      ]);
+      const limit =
+        options?.limit !== undefined
+          ? Math.max(1, Math.min(50, options.limit))
+          : filteredCount || 10;
+      const docs = await col
+        .find(query, { projection: { _id: 0 } })
+        .sort({ createdAt: -1 })
+        .skip(offset)
+        .limit(limit)
+        .toArray();
+      const nextOffset = offset + docs.length;
+      const hasMore = nextOffset < filteredCount;
+      return {
+        items: docs,
+        totalCount,
+        filteredCount,
+        hasMore,
+        nextOffset: hasMore ? nextOffset : null,
+      };
+    }
+  } catch {
+    // Fall back to local/seeded Reels if MongoDB is unreachable
   }
 
   const all = await readStore();
@@ -357,23 +365,28 @@ export async function addCommunityReel(input: {
     report: storedReport,
   };
 
-  const col = await getReelsCollection();
-  if (col) {
-    try {
-      await col.insertOne({ ...item, usernameLower });
-    } catch (err) {
-      if (
-        err &&
-        typeof err === "object" &&
-        "code" in err &&
-        (err as { code?: number }).code === 11000
-      ) {
-        throw new DuplicateReelError(publicUsername);
+  try {
+    const col = await getReelsCollection();
+    if (col) {
+      try {
+        await col.insertOne({ ...item, usernameLower });
+      } catch (err) {
+        if (
+          err &&
+          typeof err === "object" &&
+          "code" in err &&
+          (err as { code?: number }).code === 11000
+        ) {
+          throw new DuplicateReelError(publicUsername);
+        }
+        throw err;
       }
-      throw err;
+      const totalCount = await col.countDocuments({});
+      return { item, totalCount };
     }
-    const totalCount = await col.countDocuments({});
-    return { item, totalCount };
+  } catch (err) {
+    if (err instanceof DuplicateReelError) throw err;
+    // Fall back to local store if MongoDB is unreachable
   }
 
   const all = await readStore();

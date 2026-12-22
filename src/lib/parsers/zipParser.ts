@@ -16,6 +16,73 @@ interface RawDataEntry {
   readText: () => Promise<string>;
 }
 
+function getEntryTimestamp(item: unknown): number | undefined {
+  if (!item || typeof item !== "object") return undefined;
+  const rec = item as Record<string, unknown>;
+  if (typeof rec.timestamp === "number" && Number.isFinite(rec.timestamp)) {
+    return rec.timestamp;
+  }
+  if (
+    typeof rec.creation_timestamp === "number" &&
+    Number.isFinite(rec.creation_timestamp)
+  ) {
+    return rec.creation_timestamp;
+  }
+  if (typeof rec.timestamp_ms === "number" && Number.isFinite(rec.timestamp_ms)) {
+    return rec.timestamp_ms;
+  }
+  if (Array.isArray(rec.string_list_data)) {
+    for (const s of rec.string_list_data) {
+      if (s && typeof s === "object") {
+        const ts = (s as Record<string, unknown>).timestamp;
+        if (typeof ts === "number" && Number.isFinite(ts)) return ts;
+      }
+    }
+  }
+  if (rec.string_map_data && typeof rec.string_map_data === "object") {
+    for (const v of Object.values(rec.string_map_data as Record<string, unknown>)) {
+      if (v && typeof v === "object") {
+        const ts = (v as Record<string, unknown>).timestamp;
+        if (typeof ts === "number" && Number.isFinite(ts)) return ts;
+      }
+    }
+  }
+  if (Array.isArray(rec.media)) {
+    for (const m of rec.media) {
+      if (m && typeof m === "object") {
+        const ts = (m as Record<string, unknown>).creation_timestamp;
+        if (typeof ts === "number" && Number.isFinite(ts)) return ts;
+      }
+    }
+  }
+  return undefined;
+}
+
+function countAllArraysFiltered(
+  json: unknown,
+  matchesYear: (ts?: number) => boolean
+): number {
+  if (Array.isArray(json)) {
+    let total = 0;
+    for (const item of json) {
+      if (matchesYear(getEntryTimestamp(item))) total += 1;
+    }
+    return total;
+  }
+  if (json && typeof json === "object") {
+    let total = 0;
+    for (const val of Object.values(json as Record<string, unknown>)) {
+      if (Array.isArray(val)) {
+        for (const item of val) {
+          if (matchesYear(getEntryTimestamp(item))) total += 1;
+        }
+      }
+    }
+    return total;
+  }
+  return 0;
+}
+
 function countAllArrays(json: unknown): number {
   if (Array.isArray(json)) return json.length;
   if (json && typeof json === "object") {
@@ -85,7 +152,8 @@ async function processDataEntries(
 
   const matchesYear = (ts?: number): boolean => {
     trackArchiveYear(ts);
-    if (!targetYear || !ts || !Number.isFinite(ts)) return true;
+    if (!targetYear) return true;
+    if (!ts || !Number.isFinite(ts)) return false;
     const ms = ts > 1e12 ? ts : ts * 1000;
     return new Date(ms).getFullYear() === targetYear;
   };
@@ -301,7 +369,7 @@ async function processDataEntries(
     if (lower.includes("likes/liked_posts")) {
       const entries = extractEntries(json, "likes_media_likes");
       for (const item of entries) {
-        const ts = item.string_list_data?.[0]?.timestamp;
+        const ts = getEntryTimestamp(item);
         if (!matchesYear(ts)) continue;
         postLikesCount += 1;
         const creator = extractHandle(item);
@@ -311,7 +379,7 @@ async function processDataEntries(
     } else if (lower.includes("likes/liked_comments")) {
       const entries = extractEntries(json, "likes_comment_likes");
       for (const item of entries) {
-        const ts = item.string_list_data?.[0]?.timestamp;
+        const ts = getEntryTimestamp(item);
         if (!matchesYear(ts)) continue;
         commentLikesCount += 1;
         const creator = extractHandle(item);
@@ -327,8 +395,7 @@ async function processDataEntries(
         const mapData = (item as unknown as {
           string_map_data?: Record<string, { value?: string; timestamp?: number }>;
         }).string_map_data;
-        const ts =
-          item.string_list_data?.[0]?.timestamp ?? mapData?.["Saved on"]?.timestamp;
+        const ts = getEntryTimestamp(item);
         if (!matchesYear(ts)) continue;
         savedCount += 1;
         const creator =
@@ -350,8 +417,7 @@ async function processDataEntries(
           string_map_data?: Record<string, { value?: string; timestamp?: number }>;
         };
         const mapData = rawItem.string_map_data;
-        const ts =
-          item.string_list_data?.[0]?.timestamp ?? mapData?.Time?.timestamp;
+        const ts = getEntryTimestamp(item);
         if (!matchesYear(ts)) continue;
         commentsCount += 1;
         const creator =
@@ -381,11 +447,11 @@ async function processDataEntries(
 
     // Content Types (posts, reels, stories)
     if (lower.includes("media/posts") || /\/posts(_\d+)?\.json$/.test(lower)) {
-      contentPostsCount += countAllArrays(json);
+      contentPostsCount += countAllArraysFiltered(json, matchesYear);
     } else if (lower.includes("media/reels") || /\/reels\.json$/.test(lower)) {
-      contentReelsCount += countAllArrays(json);
+      contentReelsCount += countAllArraysFiltered(json, matchesYear);
     } else if (lower.includes("media/stories") || /\/stories\.json$/.test(lower)) {
-      contentStoriesCount += countAllArrays(json);
+      contentStoriesCount += countAllArraysFiltered(json, matchesYear);
     }
 
     // Messages
@@ -447,7 +513,7 @@ async function processDataEntries(
         "searches_keyword"
       );
       for (const item of entries) {
-        const ts = item.string_list_data?.[0]?.timestamp;
+        const ts = getEntryTimestamp(item);
         if (!matchesYear(ts)) continue;
         if (isProfileSearch) {
           accountSearchesCount += 1;
@@ -466,7 +532,7 @@ async function processDataEntries(
 
     // Story Interactions
     if (lower.includes("story_interactions/")) {
-      const count = countAllArrays(json);
+      const count = countAllArraysFiltered(json, matchesYear);
       if (lower.includes("story_likes")) storyLikes += count;
       else if (lower.includes("polls")) storyPolls += count;
       else if (lower.includes("emoji_sliders")) storySliders += count;
@@ -478,17 +544,18 @@ async function processDataEntries(
     // Login Activity
     if (lower.includes("login_activity")) {
       const entries = extractEntries(json, "account_history_login_history");
-      loginActivityCount += entries.length;
       for (const item of entries) {
-        const ts = item.string_list_data?.[0]?.timestamp ?? 0;
-        if (ts > latestLoginTs) latestLoginTs = ts;
+        const ts = getEntryTimestamp(item);
+        if (!matchesYear(ts)) continue;
+        loginActivityCount += 1;
+        if (ts && ts > latestLoginTs) latestLoginTs = ts;
       }
     }
 
     // Ads & Topics
     if (lower.includes("your_topics") || lower.includes("ads_and_topics")) {
       if (lower.includes("ads_clicked") || lower.includes("ads_viewed")) {
-        adClicksCount += countAllArrays(json);
+        adClicksCount += countAllArraysFiltered(json, matchesYear);
       } else {
         adsTopicsCount += countAllArrays(json);
       }
@@ -661,8 +728,12 @@ async function processDataEntries(
     filesScanned: allCount,
     filesParsed: dataEntries.length,
     mediaSkipped,
-    earliestYear: targetYear ?? earliestYear,
-    latestYear: targetYear ?? latestYear,
+    earliestYear,
+    latestYear:
+      targetYear &&
+      likesCount + savedCount + commentsCount + messagesCount + searchesCount > 0
+        ? targetYear
+        : latestYear,
     newestFollower: newestFollower?.handle,
     newestFollowing: newestFollowing?.handle,
     postLikesCount,

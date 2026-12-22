@@ -114,10 +114,10 @@ export function buildWrappedSlides(
         ? `${data.fullName}'s year on Instagram, distilled into numbers.`
         : "Your year on Instagram, distilled into numbers.",
       stats: [
-        { value: formatCount(data.followersCount), label: "Followers" },
-        { value: formatCount(data.likesCount), label: "Likes" },
-        { value: formatCount(data.messagesCount), label: "Messages" },
-        { value: formatCount(data.savedCount), label: "Saved" },
+        { value: formatCompactCount(data.followersCount), label: "Followers" },
+        { value: formatCompactCount(data.likesCount), label: "Likes" },
+        { value: formatCompactCount(data.messagesCount), label: "Messages" },
+        { value: formatCompactCount(data.savedCount), label: "Saved" },
       ],
       colors: ["#1a0b2e", "#831843", "#f97316"],
     },
@@ -129,10 +129,10 @@ export function buildWrappedSlides(
       stat: `${formatCompactCount(data.mutualsCount)} Mutuals`,
       subtitle: "How your Instagram network stacks up.",
       stats: [
-        { value: formatCount(data.followingCount), label: "Following" },
-        { value: formatCount(data.mutualsCount), label: "Mutuals" },
-        { value: formatCount(data.notFollowingBack.length), label: "Non-Mutuals" },
-        { value: formatCount(data.fans.length), label: "Fans" },
+        { value: formatCompactCount(data.followingCount), label: "Following" },
+        { value: formatCompactCount(data.mutualsCount), label: "Mutuals" },
+        { value: formatCompactCount(data.notFollowingBack.length), label: "Non-Mutuals" },
+        { value: formatCompactCount(data.fans.length), label: "Fans" },
       ],
       colors: ["#0f0c29", "#5b21b6", "#ec4899"],
     },
@@ -144,10 +144,10 @@ export function buildWrappedSlides(
       stat: `${formatCompactCount(data.savedCount)} Saved Posts`,
       subtitle: "Every tap and reaction across your feed.",
       stats: [
-        { value: formatCount(data.likesCount), label: "Likes Given" },
-        { value: formatCount(data.savedCount), label: "Saved" },
-        { value: formatCount(data.commentsCount), label: "Comments" },
-        { value: formatCount(data.storyInteractionsCount), label: "Stories" },
+        { value: formatCompactCount(data.likesCount), label: "Likes Given" },
+        { value: formatCompactCount(data.savedCount), label: "Saved" },
+        { value: formatCompactCount(data.commentsCount), label: "Comments" },
+        { value: formatCompactCount(data.storyInteractionsCount), label: "Stories" },
       ],
       colors: ["#2d0a18", "#dc2626", "#fb923c"],
     },
@@ -157,26 +157,28 @@ export function buildWrappedSlides(
       icon: "dm",
       title: `${formatCompactCount(data.messagesCount)} Messages`,
       stat: hideNames
-        ? `${formatCount(data.conversationsCount ?? data.topConversations.length)} Chats`
+        ? `${formatCompactCount(data.conversationsCount ?? data.topConversations.length)} Chats`
         : data.topConversations[0]?.label
           ? `Top Chat: ${data.topConversations[0].label}`
           : "Quiet Inbox",
       subtitle: "Your messaging activity at a glance.",
       stats: [
         {
-          value: formatCount(data.conversationsCount ?? data.topConversations.length),
-          label: "Conversations",
+          value: formatCompactCount(data.conversationsCount ?? data.topConversations.length),
+          label: "Chats",
         },
         {
-          value: data.topConversations[0] ? `${formatCount(data.topConversations[0].count)} msgs` : "0",
-          label: "Top Chat",
+          value: data.topConversations[0]
+            ? formatCompactCount(data.topConversations[0].count)
+            : "0",
+          label: "Top Chat Msgs",
         },
         {
-          value: formatCount(data.messagesSent ?? 0),
+          value: formatCompactCount(data.messagesSent ?? 0),
           label: "Sent",
         },
         {
-          value: formatCount(data.messagesReceived ?? 0),
+          value: formatCompactCount(data.messagesReceived ?? 0),
           label: "Received",
         },
       ],
@@ -187,13 +189,13 @@ export function buildWrappedSlides(
       badge: "#1",
       icon: "trophy",
       title: hideNames
-        ? `${formatCount(data.likesCount)} Likes`
+        ? `${formatCompactCount(data.likesCount)} Likes`
         : data.topLikedCreators[0]?.label ?? "Feed Explorer",
       stat: hideNames
-        ? `${formatCount(data.topLikedCreators[0]?.count ?? 0)} on #1 Creator`
+        ? `${formatCompactCount(data.topLikedCreators[0]?.count ?? 0)} on #1 Creator`
         : data.topLikedCreators[0]
-          ? `${formatCount(data.topLikedCreators[0].count)} likes`
-          : `${formatCount(data.likesCount)} likes`,
+          ? `${formatCompactCount(data.topLikedCreators[0].count)} likes`
+          : `${formatCompactCount(data.likesCount)} likes`,
       subtitle: hideNames
         ? "Your total likes across posts and comments."
         : "Accounts you double-tapped the most.",
@@ -201,19 +203,19 @@ export function buildWrappedSlides(
         ? {
           stats: [
             {
-              value: formatCount(data.postLikesCount ?? data.likesCount),
+              value: formatCompactCount(data.postLikesCount ?? data.likesCount),
               label: "Post Likes",
             },
             {
-              value: formatCount(data.commentLikesCount ?? 0),
+              value: formatCompactCount(data.commentLikesCount ?? 0),
               label: "Comment Likes",
             },
             {
-              value: formatCount(data.topLikedCreators[0]?.count ?? 0),
+              value: formatCompactCount(data.topLikedCreators[0]?.count ?? 0),
               label: "#1 Creator",
             },
             {
-              value: formatCount(data.savedCount),
+              value: formatCompactCount(data.savedCount),
               label: "Saved Posts",
             },
           ],
@@ -221,7 +223,7 @@ export function buildWrappedSlides(
         : {
           list: data.topLikedCreators
             .slice(0, 5)
-            .map((c, i) => `${i + 1}. ${c.label} (${formatCount(c.count)})`),
+            .map((c, i) => `${i + 1}. ${c.label} (${formatCompactCount(c.count)})`),
         }),
       colors: ["#022c22", "#0d9488", "#06b6d4"],
     },
@@ -230,13 +232,13 @@ export function buildWrappedSlides(
       badge: "06",
       icon: "search",
       title: hideNames
-        ? `${formatCount(data.searchesCount)} Searches`
+        ? `${formatCompactCount(data.searchesCount)} Searches`
         : data.topSearches[0]?.label
           ? `"${data.topSearches[0].label}"`
           : "Top Searches",
       stat: hideNames
-        ? `${formatCount(data.conversationsCount ?? data.topConversations.length)} Active Chats`
-        : `${formatCount(data.searchesCount)} Total Searches`,
+        ? `${formatCompactCount(data.conversationsCount ?? data.topConversations.length)} Active Chats`
+        : `${formatCompactCount(data.searchesCount)} Total Searches`,
       subtitle: hideNames
         ? "Your search and inbox volume in numbers."
         : "Your most searched topics.",
@@ -244,19 +246,19 @@ export function buildWrappedSlides(
         ? {
           stats: [
             {
-              value: formatCount(data.accountSearchesCount ?? 0),
+              value: formatCompactCount(data.accountSearchesCount ?? 0),
               label: "Account Searches",
             },
             {
-              value: formatCount(data.keywordSearchesCount ?? data.searchesCount),
+              value: formatCompactCount(data.keywordSearchesCount ?? data.searchesCount),
               label: "Keyword Searches",
             },
             {
-              value: formatCount(data.topConversations[0]?.count ?? 0),
+              value: formatCompactCount(data.topConversations[0]?.count ?? 0),
               label: "#1 Chat Msgs",
             },
             {
-              value: formatCount(data.messagesCount),
+              value: formatCompactCount(data.messagesCount),
               label: "Total DMs",
             },
           ],
@@ -264,7 +266,7 @@ export function buildWrappedSlides(
         : {
           list: data.topSearches
             .slice(0, 5)
-            .map((s, i) => `${i + 1}. ${s.label} (${formatCount(s.count)}x)`),
+            .map((s, i) => `${i + 1}. ${s.label} (${formatCompactCount(s.count)}x)`),
         }),
       colors: ["#0c1445", "#0284c7", "#4f46e5"],
     },
@@ -277,8 +279,8 @@ export function buildWrappedSlides(
       subtitle: data.persona.description,
       stats: hideNames
         ? [
-          { value: formatCount(data.likesCount), label: "Total Likes" },
-          { value: formatCount(data.messagesCount), label: "Total Messages" },
+          { value: formatCompactCount(data.likesCount), label: "Total Likes" },
+          { value: formatCompactCount(data.messagesCount), label: "Total Messages" },
         ]
         : [
           { value: data.topLikedCreators[0]?.label ?? "N/A", label: "Top Creator" },
@@ -294,10 +296,10 @@ export function buildWrappedSlides(
       stat: data.fullName || `${yearLabel} Edition`,
       subtitle: "Share your Insta Wrapped with friends.",
       stats: [
-        { value: formatCount(data.commentsCount), label: "Comments" },
-        { value: formatCount(data.searchesCount), label: "Searches" },
-        { value: formatCount(data.storyInteractionsCount), label: "Stories" },
-        { value: formatCount(data.mutualsCount), label: "Mutuals" },
+        { value: formatCompactCount(data.commentsCount), label: "Comments" },
+        { value: formatCompactCount(data.searchesCount), label: "Searches" },
+        { value: formatCompactCount(data.storyInteractionsCount), label: "Stories" },
+        { value: formatCompactCount(data.mutualsCount), label: "Mutuals" },
       ],
       colors: ["#1e1b4b", "#be185d", "#2563eb"],
     },
@@ -307,12 +309,12 @@ export function buildWrappedSlides(
       icon: "trophy",
       title: "Export Summary",
       stat: data.persona.title,
-      subtitle: `${formatCount(data.filesScanned ?? data.filesParsed)} files scanned locally`,
+      subtitle: `${formatCompactCount(data.filesScanned ?? data.filesParsed)} files scanned locally`,
       stats: [
-        { value: formatCount(data.followersCount), label: "Followers" },
-        { value: formatCount(data.followingCount), label: "Following" },
-        { value: formatCount(data.likesCount), label: "Likes" },
-        { value: formatCount(data.savedCount), label: "Saved" },
+        { value: formatCompactCount(data.followersCount), label: "Followers" },
+        { value: formatCompactCount(data.followingCount), label: "Following" },
+        { value: formatCompactCount(data.likesCount), label: "Likes" },
+        { value: formatCompactCount(data.savedCount), label: "Saved" },
         { value: formatCount(data.commentsCount), label: "Comments" },
         { value: formatCount(data.messagesCount), label: "Messages" },
       ],

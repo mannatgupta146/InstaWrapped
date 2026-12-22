@@ -17,6 +17,7 @@ export default function ReelsPage() {
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [muted, setMuted] = useState<boolean>(true);
   const reelStageRef = useRef<HTMLDivElement | null>(null);
   const reelScrollerRef = useRef<HTMLDivElement | null>(null);
   const wheelLockRef = useRef<number>(0);
@@ -285,11 +286,22 @@ export default function ReelsPage() {
       ) : (
         <div
           ref={reelStageRef}
-          className="flex h-dvh items-center justify-center gap-4 -mb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:-mb-12"
+          className="flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] sm:h-dvh items-center justify-center gap-4 -mb-8 sm:-mb-12"
         >
           <div
             ref={reelScrollerRef}
-            className="flex h-dvh w-full max-w-3xl flex-col gap-6 overflow-y-auto py-4 snap-y snap-mandatory scrollbar-none overscroll-y-contain"
+            onScroll={() => {
+              const stage = reelStageRef.current;
+              if (!stage) return;
+              const stageTop = Math.max(
+                0,
+                stage.getBoundingClientRect().top + window.scrollY
+              );
+              if (window.scrollY < stageTop - 24) {
+                window.scrollTo({ top: stageTop, behavior: "smooth" });
+              }
+            }}
+            className="flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] sm:h-dvh w-full max-w-3xl flex-col gap-4 sm:gap-6 overflow-y-auto py-2 sm:py-4 snap-y snap-mandatory scrollbar-none overscroll-y-auto touch-pan-y"
           >
             {items.map((reel, idx) => {
               const shouldMount = Math.abs(idx - activeIndex) <= 1;
@@ -297,10 +309,15 @@ export default function ReelsPage() {
                 <div
                   key={reel.id}
                   data-reel-index={idx}
-                  className="h-[calc(100dvh-2rem)] max-h-225 min-h-115 w-full shrink-0 snap-center snap-always"
+                  className="h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] sm:h-[calc(100dvh-2rem)] max-h-225 min-h-115 w-full shrink-0 snap-center snap-always"
                 >
                   {shouldMount ? (
-                    <ReelPreviewCard reel={reel} isActive={idx === activeIndex} />
+                    <ReelPreviewCard
+                      reel={reel}
+                      isActive={idx === activeIndex}
+                      muted={muted}
+                      onToggleMute={() => setMuted((v) => !v)}
+                    />
                   ) : (
                     <div className="mx-auto h-full aspect-9/16 max-w-full rounded-xl bg-black/10 dark:bg-white/5" />
                   )}
@@ -309,9 +326,9 @@ export default function ReelsPage() {
             })}
           </div>
 
-          {/* Up / Down Reel Navigation Controls */}
+          {/* Up / Down Reel Navigation Controls (Desktop only, no counter) */}
           {items.length > 1 && (
-            <div className="flex flex-col items-center gap-2 shrink-0">
+            <div className="hidden md:flex flex-col items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={goPrev}
@@ -321,9 +338,6 @@ export default function ReelsPage() {
               >
                 <ChevronUp className="h-5 w-5" />
               </button>
-              <span className="text-[11px] font-semibold text-[#737373] dark:text-[#a8a8a8] tabular-nums">
-                {activeIndex + 1}/{items.length}
-              </span>
               <button
                 type="button"
                 onClick={goNext}
