@@ -30,17 +30,17 @@ export default function ReportPage() {
       ) : (
         <Card className="space-y-4 text-center py-10">
           <h1 className="text-xl font-bold text-[#262626] dark:text-[#f5f5f5]">
-            No Wrapped Report Yet
+            No Wrap Created Yet
           </h1>
           <p className="mx-auto max-w-md text-sm text-[#737373] dark:text-[#a8a8a8]">
-            Upload your Instagram export ZIP using Create Wrap or search a
-            public username to generate your report.
+            Create your Wrap by uploading your Instagram export ZIP, or search
+            any public username.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link href="/create">
               <Button>
                 <UploadCloud className="h-4 w-4" />
-                Upload Export ZIP
+                Create Wrap
               </Button>
             </Link>
             <Link href="/search">

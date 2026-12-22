@@ -2,11 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { BarChart2, Moon, Play, Search, Sun, X } from "lucide-react";
-import { ExportUploadZone } from "@/app/create/_components/ExportUploadZone";
+import { usePathname } from "next/navigation";
+import { BarChart2, Moon, Play, Search, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
-import { useWrapped } from "@/hooks/useWrapped";
 
 function HomeIcon({
   className,
@@ -114,36 +112,14 @@ const NAV_ITEMS = [
 
 export function SidebarNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const { theme, toggleTheme } = useTheme();
-  const { setWrappedReport, setPublicProfile, selectedYear, setSelectedYear } =
-    useWrapped();
-  const [createOpen, setCreateOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   useEffect(() => {
     setPendingHref(null);
-    setCreateOpen(false);
   }, [pathname]);
 
   const currentPath = pendingHref ?? pathname;
-
-  useEffect(() => {
-    if (!createOpen) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setCreateOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [createOpen]);
 
   return (
     <>
@@ -199,15 +175,26 @@ export function SidebarNav() {
               <p className="hidden lg:block px-3 pb-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                 Create new
               </p>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(true)}
+              <Link
+                href="/create"
+                prefetch
+                onClick={() => {
+                  if (pathname !== "/create") setPendingHref("/create");
+                }}
                 title="Create Wrap"
-                className="flex w-full items-center justify-center lg:justify-start gap-3.5 rounded-lg p-3 lg:px-3 lg:py-2.5 text-[15px] font-normal text-[#262626] dark:text-[#f5f5f5] hover:bg-[#f5f5f5] dark:hover:bg-[#121212] transition-colors cursor-pointer"
+                className={`flex w-full items-center justify-center lg:justify-start gap-3.5 rounded-lg p-3 lg:px-3 lg:py-2.5 text-[15px] transition-all duration-200 ease-out active:scale-[0.97] ${
+                  currentPath === "/create"
+                    ? "font-medium text-[#262626] dark:text-[#f5f5f5] bg-[#fafafa] dark:bg-[#121212]"
+                    : "font-normal text-[#262626] dark:text-[#f5f5f5] hover:bg-[#f5f5f5] dark:hover:bg-[#121212]"
+                }`}
               >
-                <CreateWrapIcon className="h-6 w-6 shrink-0 stroke-[1.8]" />
+                <CreateWrapIcon
+                  className={`h-6 w-6 shrink-0 ${
+                    currentPath === "/create" ? "stroke-[2.4]" : "stroke-[1.8]"
+                  }`}
+                />
                 <span className="hidden lg:inline">Create Wrap</span>
-              </button>
+              </Link>
 
               <Link
                 href="/demo/report"
@@ -290,56 +277,22 @@ export function SidebarNav() {
             </Link>
           );
         })}
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
+        <Link
+          href="/create"
+          prefetch
+          onClick={() => {
+            if (pathname !== "/create") setPendingHref("/create");
+          }}
           aria-label="Create Wrap"
-          className="p-2 text-[#262626] dark:text-[#f5f5f5] cursor-pointer"
+          className="p-2 text-[#262626] dark:text-[#f5f5f5] transition-transform duration-150 active:scale-90"
         >
-          <CreateWrapIcon className="h-6 w-6 stroke-[1.8]" />
-        </button>
+          <CreateWrapIcon
+            className={`h-6 w-6 ${
+              currentPath === "/create" ? "stroke-[2.4]" : "stroke-[1.8]"
+            }`}
+          />
+        </Link>
       </nav>
-
-      {/* Create New Wrap Modal Overlay */}
-      {createOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
-          onClick={() => setCreateOpen(false)}
-        >
-          <button
-            type="button"
-            onClick={() => setCreateOpen(false)}
-            aria-label="Close"
-            className="fixed right-4 top-4 z-50 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
-
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain scrollbar-none [&::-webkit-scrollbar]:hidden rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] shadow-2xl"
-          >
-            <div className="flex items-center justify-center border-b border-[#dbdbdb] dark:border-[#262626] px-4 py-3">
-              <h2 className="text-sm font-semibold text-[#262626] dark:text-[#f5f5f5]">
-                Create new Wrap
-              </h2>
-            </div>
-            <div className="p-5 sm:p-6">
-              <ExportUploadZone
-                embedded
-                yearFilter={selectedYear}
-                onYearChange={setSelectedYear}
-                onReportReady={(report) => {
-                  setPublicProfile(null);
-                  setWrappedReport(report);
-                  setCreateOpen(false);
-                  router.push("/report");
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

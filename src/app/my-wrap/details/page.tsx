@@ -57,7 +57,7 @@ export default function MyWrapDetailsPage() {
             <Link href="/create">
               <Button>
                 <UploadCloud className="h-4 w-4" />
-                Upload Export ZIP
+                Create Wrap
               </Button>
             </Link>
             <Link href="/demo/report/details">
