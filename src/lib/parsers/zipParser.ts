@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import { BlobReader, BlobWriter, ZipReader, type FileEntry } from "@zip.js/zip.js";
 import { computePersona, toRankedList } from "../analytics/summary";
 import { formatUnixDate, normalizeUsername } from "../formatters";
 import type { WrappedReportData, ZipParseProgress } from "@/types";
@@ -68,7 +68,8 @@ async function processDataEntries(
   dataEntries: RawDataEntry[],
   onProgress?: (progress: ZipParseProgress) => void,
   avatarUrl?: string,
-  yearFilter?: string
+  yearFilter?: string,
+  signal?: AbortSignal
 ): Promise<WrappedReportData> {
   const mediaSkipped = allCount - dataEntries.length;
   const targetYear =
@@ -205,6 +206,9 @@ async function processDataEntries(
   };
 
   for (let i = 0; i < dataEntries.length; i++) {
+    if (signal?.aborted) {
+      throw new DOMException("Archive parsing cancelled.", "AbortError");
+    }
     const entry = dataEntries[i];
     const lower = entry.name.toLowerCase();
 
@@ -213,6 +217,8 @@ async function processDataEntries(
       onProgress?.({
         percent: pct,
         stage: `Parsing ${entry.name.split("/").pop() ?? "files"} (${i + 1}/${dataEntries.length})`,
+        processedFiles: i + 1,
+        totalFiles: dataEntries.length,
       });
     }
 
@@ -691,43 +697,208 @@ async function processDataEntries(
   };
 }
 
-export async function parseInstagramZip(
-  file: File,
-  onProgress?: (progress: ZipParseProgress) => void,
-  yearFilter?: string
-): Promise<WrappedReportData> {
-  onProgress?.({ percent: 5, stage: "Opening ZIP archive..." });
-  const zip = await JSZip.loadAsync(file);
+export interface ArchiveLimits {
+  maxZipBytes: number;
+  maxEntries: number;
+  maxEntryDecompressedBytes: number;
+  maxTotalDecompressedBytes: number;
+}
 
-  const allEntries = Object.values(zip.files).filter((entry) => !entry.dir);
-  const dataEntries: RawDataEntry[] = allEntries
-    .filter(
-      (entry) =>
-        !isMediaFile(entry.name) &&
-        (entry.name.toLowerCase().endsWith(".json") ||
-          entry.name.toLowerCase().endsWith(".html"))
-    )
-    .map((entry) => ({
-      name: entry.name,
-      readText: () => entry.async("string"),
-    }));
+export const DEFAULT_ARCHIVE_LIMITS: ArchiveLimits = {
+  maxZipBytes: 10 * 1024 * 1024 * 1024, // 10 GB compressed archive limit
+  maxEntries: 250_000,
+  maxEntryDecompressedBytes: 1024 * 1024 * 1024, // 1 GB per activity file (all-time exports)
+  maxTotalDecompressedBytes: 4 * 1024 * 1024 * 1024, // 4 GB total processed text
+};
 
-  const profileImgEntry = allEntries.find(
-    (entry) =>
-      entry.name.toLowerCase().includes("media/profile/") &&
-      /\.(jpg|jpeg|png|webp)$/i.test(entry.name)
-  );
-  let avatarUrl: string | undefined;
-  if (profileImgEntry) {
-    try {
-      const blob = await profileImgEntry.async("blob");
-      avatarUrl = await blobToSmallAvatarDataUrl(blob);
-    } catch {
-      avatarUrl = undefined;
-    }
+export interface ParseArchiveOptions {
+  limits?: Partial<ArchiveLimits>;
+  signal?: AbortSignal;
+}
+
+async function readZipEntryTextBounded(
+  entry: FileEntry,
+  limits: ArchiveLimits,
+  getTotalBytes: () => number,
+  addTotalBytes: (delta: number) => void,
+  signal?: AbortSignal
+): Promise<string> {
+  if (signal?.aborted) {
+    throw new DOMException("Archive parsing cancelled.", "AbortError");
+  }
+  if (entry.encrypted) {
+    throw new Error(
+      `Encrypted ZIP entry "${entry.filename}" is not supported. Please export an unencrypted Instagram archive.`
+    );
+  }
+  if (entry.uncompressedSize > limits.maxEntryDecompressedBytes) {
+    throw new Error(
+      `File "${entry.filename}" exceeds the ${Math.round(
+        limits.maxEntryDecompressedBytes / (1024 * 1024)
+      )} MB per-file safety limit.`
+    );
+  }
+  if (!entry.getData) {
+    throw new Error(`Cannot read ZIP entry "${entry.filename}".`);
   }
 
-  return processDataEntries(allEntries.length, dataEntries, onProgress, avatarUrl, yearFilter);
+  let entryBytes = 0;
+  const chunks: Uint8Array[] = [];
+
+  const writable = new WritableStream<Uint8Array>({
+    write(chunk) {
+      if (signal?.aborted) {
+        throw new DOMException("Archive parsing cancelled.", "AbortError");
+      }
+      entryBytes += chunk.byteLength;
+      if (entryBytes > limits.maxEntryDecompressedBytes) {
+        throw new Error(
+          `File "${entry.filename}" exceeded the ${Math.round(
+            limits.maxEntryDecompressedBytes / (1024 * 1024)
+          )} MB safety limit during extraction.`
+        );
+      }
+      if (getTotalBytes() + chunk.byteLength > limits.maxTotalDecompressedBytes) {
+        throw new Error(
+          `Decompressed activity data exceeded the ${Math.round(
+            limits.maxTotalDecompressedBytes / (1024 * 1024)
+          )} MB safety limit.`
+        );
+      }
+      addTotalBytes(chunk.byteLength);
+      chunks.push(chunk);
+    },
+  });
+
+  await entry.getData(writable, { signal });
+
+  const merged = new Uint8Array(entryBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(merged);
+}
+
+export async function parseInstagramZip(
+  file: Blob,
+  onProgress?: (progress: ZipParseProgress) => void,
+  yearFilter?: string,
+  options?: ParseArchiveOptions
+): Promise<WrappedReportData> {
+  const limits: ArchiveLimits = {
+    ...DEFAULT_ARCHIVE_LIMITS,
+    ...options?.limits,
+  };
+  const signal = options?.signal;
+
+  if (signal?.aborted) {
+    throw new DOMException("Archive parsing cancelled.", "AbortError");
+  }
+  if (file.size > limits.maxZipBytes) {
+    throw new Error(
+      `Archive size exceeds the ${Math.round(
+        limits.maxZipBytes / (1024 * 1024 * 1024)
+      )} GB safety limit.`
+    );
+  }
+
+  onProgress?.({ percent: 3, stage: "Scanning archive directory..." });
+  const zipReader = new ZipReader(new BlobReader(file), {
+    useWebWorkers: false,
+  });
+
+  try {
+    const entries = await zipReader.getEntries();
+    if (signal?.aborted) {
+      throw new DOMException("Archive parsing cancelled.", "AbortError");
+    }
+
+    const allEntries = entries.filter(
+      (entry): entry is FileEntry => !entry.directory
+    );
+    if (allEntries.length > limits.maxEntries) {
+      throw new Error(
+        `Archive contains too many files (${allEntries.length.toLocaleString()}). Maximum supported is ${limits.maxEntries.toLocaleString()}.`
+      );
+    }
+
+    const encryptedEntry = allEntries.find((e) => e.encrypted);
+    if (encryptedEntry) {
+      throw new Error(
+        "This ZIP archive is password-protected or encrypted, which is not supported."
+      );
+    }
+
+    // Deduplicate identical paths if a split/merged export includes duplicates
+    const seenPaths = new Set<string>();
+    const relevantEntries: FileEntry[] = [];
+    for (const entry of allEntries) {
+      const lower = entry.filename.toLowerCase();
+      if (
+        !isMediaFile(lower) &&
+        (lower.endsWith(".json") || lower.endsWith(".html"))
+      ) {
+        const normalized = lower.replace(/^\.?\//, "");
+        if (!seenPaths.has(normalized)) {
+          seenPaths.add(normalized);
+          relevantEntries.push(entry);
+        }
+      }
+    }
+
+    let totalDecompressedBytes = 0;
+    const dataEntries: RawDataEntry[] = relevantEntries.map((entry) => ({
+      name: entry.filename,
+      readText: () =>
+        readZipEntryTextBounded(
+          entry,
+          limits,
+          () => totalDecompressedBytes,
+          (delta) => {
+            totalDecompressedBytes += delta;
+          },
+          signal
+        ),
+    }));
+
+    const profileImgEntry = allEntries.find(
+      (entry) =>
+        entry.filename.toLowerCase().includes("media/profile/") &&
+        /\.(jpg|jpeg|png|webp)$/i.test(entry.filename) &&
+        entry.uncompressedSize <= 15 * 1024 * 1024
+    );
+    let avatarUrl: string | undefined;
+    if (profileImgEntry?.getData && typeof document !== "undefined") {
+      try {
+        const blob = await profileImgEntry.getData(new BlobWriter(), { signal });
+        avatarUrl = await blobToSmallAvatarDataUrl(blob);
+      } catch {
+        avatarUrl = undefined;
+      }
+    }
+
+    onProgress?.({
+      percent: 8,
+      stage: `Found ${dataEntries.length.toLocaleString()} activity files (skipped ${(
+        allEntries.length - dataEntries.length
+      ).toLocaleString()} media files)`,
+      processedFiles: 0,
+      totalFiles: dataEntries.length,
+    });
+
+    return await processDataEntries(
+      allEntries.length,
+      dataEntries,
+      onProgress,
+      avatarUrl,
+      yearFilter,
+      signal
+    );
+  } finally {
+    await zipReader.close().catch(() => {});
+  }
 }
 
 export async function parseInstagramFileList(

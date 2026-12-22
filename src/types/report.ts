@@ -94,4 +94,6 @@ export interface WrappedReportData {
 export interface ZipParseProgress {
   percent: number;
   stage: string;
+  processedFiles?: number;
+  totalFiles?: number;
 }

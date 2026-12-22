@@ -91,9 +91,15 @@ function formatVideoTime(ms: number): string {
 
 interface StoryDeckProps {
   data: WrappedReportData;
+  designId?: VideoDesignId;
+  onDesignChange?: (id: VideoDesignId) => void;
 }
 
-export function StoryDeck({ data }: StoryDeckProps) {
+export function StoryDeck({
+  data,
+  designId: controlledDesignId,
+  onDesignChange,
+}: StoryDeckProps) {
   const [ratio, setRatio] = useState<CardRatio>("wide");
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [videoPct, setVideoPct] = useState<number>(0);
@@ -104,7 +110,12 @@ export function StoryDeck({ data }: StoryDeckProps) {
   const [audioMenuOpen, setAudioMenuOpen] = useState<boolean>(false);
   const [trackId, setTrackId] = useState<MusicTrackId>("memories");
   const [trackMenuOpen, setTrackMenuOpen] = useState<boolean>(false);
-  const [designId, setDesignId] = useState<VideoDesignId>("editorial");
+  const [internalDesignId, setInternalDesignId] = useState<VideoDesignId>("editorial");
+  const designId = controlledDesignId ?? internalDesignId;
+  const setDesignId = (next: VideoDesignId) => {
+    setInternalDesignId(next);
+    onDesignChange?.(next);
+  };
   const [designMenuOpen, setDesignMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {

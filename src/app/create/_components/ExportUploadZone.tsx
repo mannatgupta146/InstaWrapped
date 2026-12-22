@@ -6,8 +6,8 @@ import { FileArchive, FileCode, FolderOpen, Play, UploadCloud } from "lucide-rea
 import { Button, Card, SectionHeader } from "@/components";
 import {
   parseInstagramFileList,
-  parseInstagramZip,
 } from "@/lib/parsers/zipParser";
+import { parseInstagramZipOffThread } from "@/lib/parsers/runZipWorker";
 import type { WrappedReportData, ZipParseProgress } from "@/types";
 import { ProcessingProgress } from "./ProcessingProgress";
 import { YearSelector } from "./YearSelector";
@@ -31,6 +31,7 @@ export function ExportUploadZone({
   const lastUploadRef = useRef<
     { type: "zip"; file: File } | { type: "files"; files: File[] } | null
   >(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
@@ -73,6 +74,9 @@ export function ExportUploadZone({
     const source = lastUploadRef.current;
     onYearChange?.(nextYear);
     if (!source) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setYearMismatch(null);
     setError(null);
     setIsParsing(true);
@@ -80,14 +84,23 @@ export function ExportUploadZone({
     try {
       const report =
         source.type === "zip"
-          ? await parseInstagramZip(source.file, setProgress, nextYear)
+          ? await parseInstagramZipOffThread(source.file, setProgress, nextYear, {
+              signal: controller.signal,
+            })
           : await parseInstagramFileList(source.files, setProgress, nextYear);
       finalizeReport(report, nextYear);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not re-parse that export."
-      );
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Archive processing cancelled.");
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Could not re-parse that export."
+        );
+      }
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsParsing(false);
     }
   };
@@ -98,21 +111,36 @@ export function ExportUploadZone({
       return;
     }
     lastUploadRef.current = { type: "zip", file };
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setYearMismatch(null);
     setError(null);
     setIsParsing(true);
     setProgress({ percent: 2, stage: "Starting..." });
 
     try {
-      const report = await parseInstagramZip(file, setProgress, yearFilter);
+      const report = await parseInstagramZipOffThread(
+        file,
+        setProgress,
+        yearFilter,
+        { signal: controller.signal }
+      );
       finalizeReport(report, yearFilter);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not read that ZIP file. Make sure it is a valid Instagram export."
-      );
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Archive processing cancelled.");
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not read that ZIP file. Make sure it is a valid Instagram export."
+        );
+      }
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsParsing(false);
     }
   };
@@ -293,7 +321,21 @@ export function ExportUploadZone({
           Supports both JSON (best) and HTML exports, even multi-GB archives.
         </p>
 
-        {isParsing && progress && <ProcessingProgress progress={progress} />}
+        {isParsing && progress && (
+          <div className="w-full flex flex-col items-center gap-2">
+            <ProcessingProgress progress={progress} />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                abortControllerRef.current?.abort();
+              }}
+              className="rounded-lg border border-[#dbdbdb] dark:border-[#363636] px-3 py-1 text-xs font-semibold text-[#737373] dark:text-[#a8a8a8] hover:text-[#262626] dark:hover:text-[#f5f5f5] transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Upload mode buttons */}
