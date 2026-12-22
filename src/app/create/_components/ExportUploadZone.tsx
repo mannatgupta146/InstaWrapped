@@ -188,7 +188,7 @@ export function ExportUploadZone({
           subtitle="Drop your export ZIP, pick JSON/HTML files or select an unzipped folder. Media files are skipped automatically."
           badge="Recommended"
         />
-        <Link href="/demo/report" className="shrink-0">
+        <Link href="/demo-report" className="shrink-0">
           <Button
             type="button"
             variant="secondary"

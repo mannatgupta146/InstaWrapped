@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components";
 import { VIDEO_DESIGNS, type VideoDesignId } from "@/lib/export/mediaExport";
 import type { WrappedReportData } from "@/types";
@@ -15,12 +15,28 @@ interface ShareToReelsCardProps {
 export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
   const [hideNamesInVideo, setHideNamesInVideo] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [unpublishing, setUnpublishing] = useState(false);
   const [shared, setShared] = useState(false);
   const [alreadyPublished, setAlreadyPublished] = useState(false);
+  const [deleteToken, setDeleteToken] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const tokenStorageKey = `instawrapped-reel-token:${data.username
+    .trim()
+    .replace(/^@+/, "")
+    .toLowerCase()}`;
 
   const activeDesignLabel =
     VIDEO_DESIGNS.find((d) => d.id === designId)?.label ?? designId;
+
+  useEffect(() => {
+    try {
+      const savedToken = localStorage.getItem(tokenStorageKey);
+      setDeleteToken(savedToken);
+    } catch {
+      setDeleteToken(null);
+    }
+  }, [tokenStorageKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +109,7 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
       const payload = (await res.json().catch(() => ({}))) as {
         error?: string;
         code?: string;
+        deleteToken?: string;
       };
       if (res.status === 409 || payload.code === "ALREADY_PUBLISHED") {
         setAlreadyPublished(true);
@@ -104,6 +121,14 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
       }
       if (!res.ok) {
         throw new Error(payload.error || "Could not share Reel.");
+      }
+      if (payload.deleteToken) {
+        setDeleteToken(payload.deleteToken);
+        try {
+          localStorage.setItem(tokenStorageKey, payload.deleteToken);
+        } catch {
+          // ignore storage errors
+        }
       }
       setShared(true);
     } catch (err) {
@@ -117,6 +142,40 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
     }
   };
 
+  const handleUnpublish = async () => {
+    if (!deleteToken) return;
+    setUnpublishing(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/reels", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: data.username,
+          deleteToken,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok && res.status !== 404) {
+        throw new Error(payload.error || "Could not unpublish Reel.");
+      }
+      setDeleteToken(null);
+      setShared(false);
+      setAlreadyPublished(false);
+      try {
+        localStorage.removeItem(tokenStorageKey);
+      } catch {
+        // ignore storage errors
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not unpublish right now."
+      );
+    } finally {
+      setUnpublishing(false);
+    }
+  };
+
   const isDone = shared || alreadyPublished;
 
   return (
@@ -124,28 +183,19 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-1">
           <p className="text-sm font-semibold text-[#262626] dark:text-[#f5f5f5]">
-            Publish to Wrapped Reels?
+            {isDone ? "Published to Wrapped Reels" : "Publish to Wrapped Reels?"}
           </p>
           <p className="text-[13px] leading-relaxed text-[#525252] dark:text-[#b3b3b3]">
-            {shared ? (
+            {isDone ? (
               <>
-                Published to Reels as{" "}
+                Live on Reels as{" "}
                 <span className="font-semibold text-[#262626] dark:text-[#f5f5f5]">
                   @{data.username}
                 </span>{" "}
-                with{" "}
+                using{" "}
                 <span className="font-semibold text-[#262626] dark:text-[#f5f5f5]">
                   {activeDesignLabel}
                 </span>
-                .
-              </>
-            ) : alreadyPublished ? (
-              <>
-                A Wrapped Reel for{" "}
-                <span className="font-semibold text-[#262626] dark:text-[#f5f5f5]">
-                  @{data.username}
-                </span>{" "}
-                is already published in Reels.
               </>
             ) : (
               <>
@@ -179,9 +229,7 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
               className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#efefef] dark:bg-[#262626] px-4 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e5e5e5] dark:hover:bg-[#333333] transition-colors whitespace-nowrap"
             >
               <Check className="h-4 w-4 text-emerald-500" />
-              <span>
-                {alreadyPublished && !shared ? "Already in Reels" : "View in Reels"}
-              </span>
+              <span>View in Reels</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
           )}
@@ -194,8 +242,8 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
         </div>
       )}
 
-      {!isDone && (
-        <div className="border-t border-[#efefef] dark:border-[#262626] pt-3.5 select-none">
+      <div className="border-t border-[#efefef] dark:border-[#262626] pt-3.5 select-none">
+        {!isDone ? (
           <button
             type="button"
             role="switch"
@@ -227,8 +275,30 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
               </span>
             )}
           </button>
-        </div>
-      )}
+        ) : (
+          <div className="flex min-h-6 items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] text-[#525252] dark:text-[#b3b3b3]">
+              <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+              <span>
+                {hideNamesInVideo
+                  ? "Friend & chat names hidden"
+                  : "Public creator names enabled"}
+              </span>
+            </span>
+            {deleteToken && (
+              <button
+                type="button"
+                disabled={unpublishing}
+                onClick={handleUnpublish}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20 px-3 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-100/70 dark:hover:bg-red-950/40 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{unpublishing ? "Removing..." : "Unpublish"}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

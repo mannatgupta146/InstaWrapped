@@ -9,7 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
-  Trophy,
+  MessageCircle,
   Users,
   X,
 } from "lucide-react";
@@ -61,10 +61,10 @@ const STORY_META: Record<
     ctaHref: "/report/details#interests",
   },
   best: {
-    title: "Best post",
-    subtitle: "#1 spotlight from your export",
+    title: "Top chats",
+    subtitle: "Your most messaged DMs",
     gradient: "from-[#7c2d12] via-[#e11d48] to-[#f59e0b]",
-    icon: Trophy,
+    icon: MessageCircle,
     ctaLabel: "Open Poster Studio",
     ctaHref: "/report/poster",
   },
@@ -140,19 +140,21 @@ export function StoryHighlightModal({
       onClick={onClose}
     >
       {/* Desktop Prev Arrow */}
-      {currentIdx > 0 && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            goPrev();
-          }}
-          aria-label="Previous story"
-          className="hidden sm:flex mr-4 h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-      )}
+      <div className="hidden sm:flex mr-4 h-10 w-10 shrink-0 items-center justify-center">
+        {currentIdx > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              goPrev();
+            }}
+            aria-label="Previous story"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+      </div>
 
       {/* Fullscreen Story Frame */}
       <div
@@ -310,24 +312,52 @@ export function StoryHighlightModal({
           )}
 
           {activeId === "best" && (
-            <div className="rounded-2xl border border-white/25 bg-white/12 p-5 text-center space-y-2 backdrop-blur-xs">
-              <p className="text-[11px] font-extrabold uppercase tracking-widest text-white/80">
-                #1 Spotlight
+            <>
+              <p className="text-xs font-bold uppercase tracking-widest text-white/75">
+                Top Conversations
               </p>
-              <p className="text-2xl font-black wrap-break-word">
-                {topCreator?.label ?? `@${data.username}`}
-              </p>
-              <p className="text-sm font-semibold text-white/85">
-                {topCreator
-                  ? `${formatCount(topCreator.count)} likes`
-                  : `${formatCount(data.likesCount)} total likes`}
-              </p>
-              {topConvo && (
-                <p className="pt-2 text-xs text-white/75">
-                  Top Chat: {topConvo.label} ({formatCount(topConvo.count)} msgs)
-                </p>
+              {topConvo ? (
+                <div className="rounded-2xl border border-white/25 bg-white/15 p-3.5 backdrop-blur-xs">
+                  <p className="text-[11px] font-bold uppercase text-white/75">#1 Bestie</p>
+                  <p className="truncate text-xl font-black">
+                    {data.mostMessagedDetail?.name ?? topConvo.label}
+                  </p>
+                  <p className="text-xs font-semibold text-white/85">
+                    {formatCount(data.mostMessagedDetail?.total ?? topConvo.count)} messages
+                    {data.mostMessagedDetail && (
+                      <span className="text-white/70">
+                        {" "}
+                        &bull; {formatCount(data.mostMessagedDetail.sent)} sent /{" "}
+                        {formatCount(data.mostMessagedDetail.received)} received
+                      </span>
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-white/25 bg-white/15 p-4 text-center backdrop-blur-xs">
+                  <p className="text-2xl font-black">{formatCount(data.messagesCount)}</p>
+                  <p className="text-xs font-semibold text-white/80">Total messages</p>
+                </div>
               )}
-            </div>
+              {data.topConversations.length > 1 && (
+                <ul className="space-y-2 rounded-2xl bg-black/20 p-3.5">
+                  {data.topConversations.slice(1, 5).map((c, idx) => (
+                    <li
+                      key={c.label}
+                      className="flex items-center justify-between text-xs font-semibold"
+                    >
+                      <span className="truncate">
+                        <span className="mr-2 text-white/60">{idx + 2}.</span>
+                        {c.label}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-white/85">
+                        {formatCount(c.count)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
 
           {activeId === "summary" && (
@@ -363,18 +393,18 @@ export function StoryHighlightModal({
             href={
               isDemo
                 ? activeId === "year"
-                  ? "/demo/report"
+                  ? "/demo-report"
                   : activeId === "best"
-                    ? "/demo/report/poster"
+                    ? "/demo-report/details/poster"
                     : activeId === "creators"
-                      ? "/demo/report/details#creators"
+                      ? "/demo-report/details#creators"
                       : activeId === "interests"
-                        ? "/demo/report/details#interests"
-                        : "/demo/report/details"
+                        ? "/demo-report/details#interests"
+                        : "/demo-report/details"
                 : activeId === "year"
                   ? "/my-wrap"
                   : activeId === "best"
-                    ? "/my-wrap/poster"
+                    ? "/my-wrap/details/poster"
                     : activeId === "creators"
                       ? "/my-wrap/details#creators"
                       : activeId === "interests"
@@ -391,17 +421,19 @@ export function StoryHighlightModal({
       </div>
 
       {/* Desktop Next Arrow */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          goNext();
-        }}
-        aria-label="Next story"
-        className="hidden sm:flex ml-4 h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
-      >
-        <ChevronRight className="h-5 w-5" />
-      </button>
+      <div className="hidden sm:flex ml-4 h-10 w-10 shrink-0 items-center justify-center">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            goNext();
+          }}
+          aria-label="Next story"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
     </div>
   );
 }

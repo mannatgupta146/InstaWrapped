@@ -60,7 +60,7 @@ export default function MyWrapDetailsPage() {
                 Create Wrap
               </Button>
             </Link>
-            <Link href="/demo/report/details">
+            <Link href="/demo-report/details">
               <Button variant="secondary">
                 <Play className="h-4 w-4 text-[#0095f6]" />
                 View Demo Stats

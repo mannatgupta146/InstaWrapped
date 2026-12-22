@@ -132,9 +132,9 @@ export function computePersona(
           : 0,
     },
     {
-      title: "The Best-Friend Duo",
+      title: "The Chat Regular",
       description:
-        "One specific chat owns your inbox—you two basically live in each other's DMs.",
+        "One favorite thread owns your inbox, keeping the conversation alive every single day.",
       score:
         messagesCount >= 500 && topConvoShare >= 0.28
           ? 48 + topConvoShare * 90
@@ -411,7 +411,7 @@ export function computePersona(
     {
       title: "The Profile Detective",
       description:
-        "You always check who posted what—your search history is mostly @handles.",
+        "You always check who posted what, your search history is mostly @handles.",
       score:
         accountSearchesCount >= 15 && accountSearchesCount > keywordSearchesCount * 1.4
           ? 48 + Math.min(26, accountSearchesCount * 0.45)
@@ -522,7 +522,7 @@ export function computePersona(
     {
       title: "The Poll Sprinter",
       description:
-        "One tap on every poll, zero hesitation—you make quick decisions on every story.",
+        "One tap on every poll, zero hesitation, you make quick decisions on every story.",
       score:
         (storyBreakdown?.polls ?? 0) >= 20
           ? 44 + Math.min(28, (storyBreakdown?.polls ?? 0) * 0.4)
@@ -588,7 +588,7 @@ export function computePersona(
     best = topTier[hash % topTier.length];
   }
 
-  // Behavioral modifier layer (50 primary archetypes x 10 modifiers = 500 title combinations)
+  // Behavioral modifier layer (always <= 3 words total)
   const modifierPool: Array<{ word: string; note: string }> = [];
   if (nightPct >= 0.32) {
     modifierPool.push({
@@ -598,7 +598,7 @@ export function computePersona(
   }
   if (morningPct >= 0.3) {
     modifierPool.push({
-      word: "Early-Bird",
+      word: "Morning",
       note: "Catching up before noon.",
     });
   }
@@ -610,25 +610,25 @@ export function computePersona(
   }
   if (eveningPct >= 0.32) {
     modifierPool.push({
-      word: "Golden-Hour",
+      word: "Evening",
       note: "Peaking every evening.",
     });
   }
   if ((data.weekendActivityPct ?? 0) >= 35) {
     modifierPool.push({
       word: "Weekend",
-      note: "Saving the biggest sessions for Saturday & Sunday.",
+      note: "Saving the biggest sessions for Saturday and Sunday.",
     });
   }
   if ((data.weekdayActivityPct ?? 0) >= 72) {
     modifierPool.push({
       word: "Weekday",
-      note: "Keeping the Monday–Friday streak alive.",
+      note: "Keeping the Monday to Friday streak alive.",
     });
   }
   if (mutualsCount >= 50 && mutualsCount / safeFollowing >= 0.55) {
     modifierPool.push({
-      word: "Close-Circle",
+      word: "Inner",
       note: "Locked in with real-life mutuals.",
     });
   }
@@ -662,12 +662,13 @@ export function computePersona(
     }
     const chosenMod = modifierPool[modHash % modifierPool.length];
     const baseWithoutThe = finalTitle.slice(4);
+    const wordCount = baseWithoutThe.trim().split(/\s+/).length;
     const alreadyHasWord = baseWithoutThe
       .toLowerCase()
-      .includes(chosenMod.word.toLowerCase().replace("-", " "));
-    if (!alreadyHasWord) {
-      finalTitle = `The ${chosenMod.word} ${baseWithoutThe}`;
-      finalDescription = `${best.description} ${chosenMod.note}`;
+      .includes(chosenMod.word.toLowerCase());
+    if (!alreadyHasWord && wordCount <= 2) {
+      // Drop "The" so modified title stays <= 3 words (e.g. "Midnight DM Legend")
+      finalTitle = `${chosenMod.word} ${baseWithoutThe}`;
     }
   }
 

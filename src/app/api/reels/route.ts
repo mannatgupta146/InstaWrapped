@@ -4,6 +4,7 @@ import type { CardRatio, VideoDesignId } from "@/lib/export/mediaExport";
 import {
   DuplicateReelError,
   addCommunityReel,
+  deleteCommunityReelByUsername,
   hasPublishedReelForUsername,
   listCommunityReels,
 } from "@/lib/reels/store";
@@ -289,6 +290,48 @@ export async function POST(request: Request) {
     }
     return NextResponse.json(
       { error: "Could not save anonymized Reel." },
+      { status: 400 }
+    );
+  }
+}
+
+const DeleteReelSchema = z.object({
+  username: z.string().min(1).max(64),
+  deleteToken: z.string().min(16).max(128),
+});
+
+export async function DELETE(request: Request) {
+  try {
+    const rawText = await readBoundedText(request, 8 * 1024);
+    if (rawText === null) {
+      return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+    }
+    const parsed: unknown = JSON.parse(rawText);
+    const validated = DeleteReelSchema.safeParse(parsed);
+    if (!validated.success) {
+      return NextResponse.json(
+        { error: "Invalid unpublish request." },
+        { status: 400 }
+      );
+    }
+
+    const status = await deleteCommunityReelByUsername(
+      validated.data.username,
+      validated.data.deleteToken
+    );
+    if (status === "not_found") {
+      return NextResponse.json({ error: "Reel not found." }, { status: 404 });
+    }
+    if (status === "unauthorized") {
+      return NextResponse.json(
+        { error: "Not authorized to unpublish this Reel." },
+        { status: 403 }
+      );
+    }
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not unpublish Reel." },
       { status: 400 }
     );
   }

@@ -197,10 +197,10 @@ export function SidebarNav() {
               </Link>
 
               <Link
-                href="/demo/report"
+                href="/demo-report"
                 prefetch
                 onClick={() => {
-                  if (pathname !== "/demo/report") setPendingHref("/demo/report");
+                  if (pathname !== "/demo-report") setPendingHref("/demo-report");
                 }}
                 title="Demo Wrap"
                 className={`mt-1 flex w-full items-center justify-center lg:justify-start gap-3.5 rounded-lg p-3 lg:px-3 lg:py-2.5 text-[15px] transition-all duration-200 ease-out active:scale-[0.97] ${

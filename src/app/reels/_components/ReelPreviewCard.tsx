@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bookmark,
@@ -67,6 +67,10 @@ export function ReelPreviewCard({
   const [musicHovered, setMusicHovered] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const elapsedRef = useRef(0);
+  const startWallRef = useRef(0);
+  const scrubBarRef = useRef<HTMLDivElement | null>(null);
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const isScrubbingRef = useRef(false);
 
   useEffect(() => {
     setIsPlaying(isActive);
@@ -159,56 +163,69 @@ export function ReelPreviewCard({
     };
   }, [isPlaying, muted, reel.designId, totalMs]);
 
-  // Draw settled 9:16 preview frame when paused
+  const drawAtMs = useCallback(
+    (ms: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      if (reel.designId === "captured") {
+        const c = getCapturedAtMs(ms);
+        drawSlideToCanvas(
+          canvas,
+          slides,
+          c.sceneIndex,
+          "9:16",
+          c.sceneProgress,
+          reel.designId
+        );
+      } else if (reel.designId === "mercury") {
+        const m = getMercuryAtMs(ms);
+        drawSlideToCanvas(
+          canvas,
+          slides,
+          m.sceneIndex,
+          "9:16",
+          m.sceneProgress,
+          reel.designId
+        );
+      } else if (reel.designId === "abyss") {
+        const a = getAbyssAtMs(ms);
+        drawSlideToCanvas(
+          canvas,
+          slides,
+          a.sceneIndex,
+          "9:16",
+          a.sceneProgress,
+          reel.designId
+        );
+      } else {
+        const ch = getChapterAtMs(ms, slides.length);
+        drawSlideToCanvas(
+          canvas,
+          slides,
+          ch.slideIndex,
+          "9:16",
+          ch.slideProgress,
+          reel.designId
+        );
+      }
+    },
+    [reel.designId, slides]
+  );
+
+  // Draw current frame (or initial preview frame) when paused
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || isPlaying) return;
 
     const previewMs =
-      reel.designId === "abyss" ? 9500 : Math.min(totalMs * 0.28, 9000);
+      elapsedRef.current > 0
+        ? elapsedRef.current
+        : reel.designId === "abyss"
+          ? 9500
+          : Math.min(totalMs * 0.28, 9000);
     const renderFrame = () => {
       if (!canvasRef.current) return;
-      if (reel.designId === "captured") {
-        const c = getCapturedAtMs(previewMs);
-        drawSlideToCanvas(
-          canvasRef.current,
-          slides,
-          c.sceneIndex,
-          "9:16",
-          0.55,
-          reel.designId
-        );
-      } else if (reel.designId === "mercury") {
-        const m = getMercuryAtMs(previewMs);
-        drawSlideToCanvas(
-          canvasRef.current,
-          slides,
-          m.sceneIndex,
-          "9:16",
-          0.55,
-          reel.designId
-        );
-      } else if (reel.designId === "abyss") {
-        const a = getAbyssAtMs(previewMs);
-        drawSlideToCanvas(
-          canvasRef.current,
-          slides,
-          a.sceneIndex,
-          "9:16",
-          0.58,
-          reel.designId
-        );
-      } else {
-        const ch = getChapterAtMs(previewMs, slides.length);
-        drawSlideToCanvas(
-          canvasRef.current,
-          slides,
-          ch.slideIndex,
-          "9:16",
-          0.58,
-          reel.designId
-        );
-      }
+      drawAtMs(previewMs);
     };
 
     renderFrame();
@@ -227,68 +244,59 @@ export function ReelPreviewCard({
     return () => {
       cancelled = true;
     };
-  }, [isPlaying, reel.designId, slides, totalMs]);
+  }, [drawAtMs, isPlaying, reel.designId, totalMs]);
+
+  // Preload theme assets while active/playing so textures render immediately
+  useEffect(() => {
+    if (reel.designId === "mercury") return;
+    if (reel.designId === "captured") void preloadCapturedAssets();
+    else if (reel.designId === "abyss") void preloadAbyssAssets();
+    else void preloadCosmicAssets();
+  }, [reel.designId]);
 
   // Live 60fps Reels playback loop
   useEffect(() => {
     if (!isPlaying) return;
-    const startWall = performance.now() - elapsedRef.current;
+    startWallRef.current = performance.now() - elapsedRef.current;
     let rafId = 0;
 
     const tick = () => {
-      const nextMs = (performance.now() - startWall) % totalMs;
+      const nextMs = (performance.now() - startWallRef.current) % totalMs;
       elapsedRef.current = nextMs;
-      setProgressPct((nextMs / totalMs) * 100);
-      const canvas = canvasRef.current;
-      if (canvas) {
-        if (reel.designId === "captured") {
-          const c = getCapturedAtMs(nextMs);
-          drawSlideToCanvas(
-            canvas,
-            slides,
-            c.sceneIndex,
-            "9:16",
-            c.sceneProgress,
-            reel.designId
-          );
-        } else if (reel.designId === "mercury") {
-          const m = getMercuryAtMs(nextMs);
-          drawSlideToCanvas(
-            canvas,
-            slides,
-            m.sceneIndex,
-            "9:16",
-            m.sceneProgress,
-            reel.designId
-          );
-        } else if (reel.designId === "abyss") {
-          const a = getAbyssAtMs(nextMs);
-          drawSlideToCanvas(
-            canvas,
-            slides,
-            a.sceneIndex,
-            "9:16",
-            a.sceneProgress,
-            reel.designId
-          );
-        } else {
-          const ch = getChapterAtMs(nextMs, slides.length);
-          drawSlideToCanvas(
-            canvas,
-            slides,
-            ch.slideIndex,
-            "9:16",
-            ch.slideProgress,
-            reel.designId
-          );
-        }
+      const pct = (nextMs / totalMs) * 100;
+      if (progressFillRef.current) {
+        progressFillRef.current.style.width = `${pct}%`;
       }
+      drawAtMs(nextMs);
       rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, reel.designId, slides, totalMs]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      setProgressPct((elapsedRef.current / totalMs) * 100);
+    };
+  }, [drawAtMs, isPlaying, totalMs]);
+
+  const seekFromClientX = useCallback(
+    (clientX: number) => {
+      const bar = scrubBarRef.current;
+      if (!bar) return;
+      const rect = bar.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const targetMs = ratio * totalMs;
+      const pct = ratio * 100;
+      elapsedRef.current = targetMs;
+      startWallRef.current = performance.now() - targetMs;
+      if (progressFillRef.current) {
+        progressFillRef.current.style.width = `${pct}%`;
+      }
+      setProgressPct(pct);
+      drawAtMs(targetMs);
+    },
+    [drawAtMs, totalMs]
+  );
 
   const handleUseTemplate = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -297,7 +305,7 @@ export function ReelPreviewCard({
     } catch {
       // ignore storage errors
     }
-    router.push(wrappedReport ? "/my-wrap" : "/demo/report");
+    router.push(wrappedReport ? "/my-wrap" : "/demo-report");
   };
 
   const initials = reel.username.slice(0, 2).toUpperCase();
@@ -409,7 +417,7 @@ export function ReelPreviewCard({
             </button>
           </div>
 
-          <p className="text-xs text-white/90 line-clamp-2 leading-snug">
+          <p className="text-xs text-white/90 leading-snug">
             {reel.personaTitle} · {reel.personaDescription}
           </p>
 
@@ -421,15 +429,47 @@ export function ReelPreviewCard({
           </div>
         </div>
 
-        {/* Active Playback Progress Bar (no grey background track) */}
-        {isPlaying && progressPct > 0 && (
-          <div className="absolute inset-x-0 bottom-0 z-30 h-0.5">
+        {/* Interactive Scrubbable Progress Bar (click/drag without toggling pause) */}
+        <div
+          ref={scrubBarRef}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            isScrubbingRef.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            seekFromClientX(e.clientX);
+          }}
+          onPointerMove={(e) => {
+            if (!isScrubbingRef.current) return;
+            e.stopPropagation();
+            seekFromClientX(e.clientX);
+          }}
+          onPointerUp={(e) => {
+            if (!isScrubbingRef.current) return;
+            e.stopPropagation();
+            isScrubbingRef.current = false;
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+          }}
+          onPointerCancel={() => {
+            isScrubbingRef.current = false;
+          }}
+          role="slider"
+          aria-label="Seek reel"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progressPct)}
+          className="group/bar absolute inset-x-0 bottom-0 z-30 flex h-4 items-end cursor-pointer touch-none"
+        >
+          <div className="relative h-[3px] w-full bg-white/25 transition-all group-hover/bar:h-1.5">
             <div
-              className="h-full bg-white/85 transition-[width] duration-75"
+              ref={progressFillRef}
+              className="h-full bg-white/95"
               style={{ width: `${progressPct}%` }}
             />
           </div>
-        )}
+        </div>
       </div>
 
       {/* Desktop Right Action Rail (Outside Reel div) */}

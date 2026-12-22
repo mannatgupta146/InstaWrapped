@@ -317,7 +317,7 @@ export function buildWrappedSlides(
       icon: "trophy",
       title: "Export Summary",
       stat: data.persona.title,
-      subtitle: `${formatCompactCount(data.filesScanned ?? data.filesParsed)} files scanned locally`,
+      subtitle: `Your ${yearLabel} Instagram Wrapped.`,
       stats: [
         { value: formatCompactCount(data.followersCount), label: "Followers" },
         { value: formatCompactCount(data.followingCount), label: "Following" },

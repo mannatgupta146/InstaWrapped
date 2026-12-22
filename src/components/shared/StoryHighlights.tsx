@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BarChart2, Calendar, Heart, Plus, Trophy, Users } from "lucide-react";
+import { BarChart2, Calendar, Heart, MessageCircle, Plus, Users } from "lucide-react";
 
 export type StoryHighlightId = "year" | "creators" | "interests" | "best" | "summary";
 
@@ -19,7 +19,7 @@ export function StoryHighlights({ onSelect }: StoryHighlightsProps) {
     { id: "year", label: "Your year", icon: Calendar, hasPlus: true },
     { id: "creators", label: "Creators", icon: Users },
     { id: "interests", label: "Interests", icon: Heart },
-    { id: "best", label: "Best post", icon: Trophy },
+    { id: "best", label: "Top chats", icon: MessageCircle },
     { id: "summary", label: "Summary", icon: BarChart2 },
   ];
 

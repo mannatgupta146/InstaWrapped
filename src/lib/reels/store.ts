@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { anonymizeReportData } from "@/lib/analytics/anonymize";
@@ -52,14 +53,21 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function hashDeleteToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+type StoredReelRecord = CommunityReel & {
+  usernameLower?: string;
+  deleteTokenHash?: string;
+};
+
 let mongoIndexed = false;
 
 async function getReelsCollection() {
   const db = await getMongoDb();
   if (!db) return null;
-  const col = db.collection<CommunityReel & { usernameLower?: string }>(
-    "community_reels"
-  );
+  const col = db.collection<StoredReelRecord>("community_reels");
   if (!mongoIndexed) {
     mongoIndexed = true;
     await col.createIndex({ createdAt: -1 }).catch(() => {});
@@ -128,7 +136,7 @@ export async function listCommunityReels(
           ? Math.max(1, Math.min(50, options.limit))
           : filteredCount || 10;
       const docs = await col
-        .find(query, { projection: { _id: 0 } })
+        .find(query, { projection: { _id: 0, deleteTokenHash: 0, usernameLower: 0 } })
         .sort({ createdAt: -1 })
         .skip(offset)
         .limit(limit)
@@ -148,10 +156,19 @@ export async function listCommunityReels(
   }
 
   const all = await readStore();
+  const publicAll: CommunityReel[] = all.map(
+    ({ ...r }) => {
+      const rec = r as StoredReelRecord;
+      const clean = { ...rec };
+      delete clean.deleteTokenHash;
+      delete clean.usernameLower;
+      return clean;
+    }
+  );
   const filtered =
     designFilter && designFilter !== "all"
-      ? all.filter((r) => r.designId === designFilter)
-      : all;
+      ? publicAll.filter((r) => r.designId === designFilter)
+      : publicAll;
 
   const limit =
     options?.limit !== undefined
@@ -163,7 +180,7 @@ export async function listCommunityReels(
 
   return {
     items: paged,
-    totalCount: all.length,
+    totalCount: publicAll.length,
     filteredCount: filtered.length,
     hasMore,
     nextOffset: hasMore ? nextOffset : null,
@@ -175,7 +192,7 @@ export async function addCommunityReel(input: {
   ratio: CardRatio;
   hideNamesInVideo: boolean;
   report: WrappedReportData;
-}): Promise<{ item: CommunityReel; totalCount: number }> {
+}): Promise<{ item: CommunityReel; totalCount: number; deleteToken: string }> {
   const publicUsername =
     (input.report.username || "user").trim().replace(/^@+/, "") || "user";
   const usernameLower = normalizeHandle(publicUsername);
@@ -184,6 +201,9 @@ export async function addCommunityReel(input: {
   if (alreadyExists) {
     throw new DuplicateReelError(publicUsername);
   }
+
+  const deleteToken = crypto.randomBytes(24).toString("hex");
+  const deleteTokenHash = hashDeleteToken(deleteToken);
 
   const storedReport = input.hideNamesInVideo
     ? {
@@ -209,7 +229,7 @@ export async function addCommunityReel(input: {
     const col = await getReelsCollection();
     if (col) {
       try {
-        await col.insertOne({ ...item, usernameLower });
+        await col.insertOne({ ...item, usernameLower, deleteTokenHash });
       } catch (err) {
         if (
           err &&
@@ -222,18 +242,61 @@ export async function addCommunityReel(input: {
         throw err;
       }
       const totalCount = await col.countDocuments({});
-      return { item, totalCount };
+      return { item, totalCount, deleteToken };
     }
   } catch (err) {
     if (err instanceof DuplicateReelError) throw err;
     // Fall back to local store if MongoDB is unreachable
   }
 
-  const all = await readStore();
+  const all = (await readStore()) as StoredReelRecord[];
   if (all.some((r) => normalizeHandle(r.username) === usernameLower)) {
     throw new DuplicateReelError(publicUsername);
   }
-  const next = [item, ...all].slice(0, 60);
+  const next: StoredReelRecord[] = [
+    { ...item, usernameLower, deleteTokenHash },
+    ...all,
+  ].slice(0, 60);
   await writeStore(next);
-  return { item, totalCount: next.length };
+  return { item, totalCount: next.length, deleteToken };
+}
+
+export async function deleteCommunityReelByUsername(
+  username: string,
+  deleteToken: string
+): Promise<"deleted" | "not_found" | "unauthorized"> {
+  const clean = normalizeHandle(username);
+  if (!clean || !deleteToken) return "unauthorized";
+  const tokenHash = hashDeleteToken(deleteToken);
+
+  try {
+    const col = await getReelsCollection();
+    if (col) {
+      const doc = await col.findOne({
+        $or: [
+          { usernameLower: clean },
+          { username: { $regex: `^@?${escapeRegex(clean)}$`, $options: "i" } },
+        ],
+      });
+      if (!doc) return "not_found";
+      if (!doc.deleteTokenHash || doc.deleteTokenHash !== tokenHash) {
+        return "unauthorized";
+      }
+      await col.deleteOne({ id: doc.id });
+      return "deleted";
+    }
+  } catch {
+    // Fall back to local store if MongoDB is unreachable
+  }
+
+  const all = (await readStore()) as StoredReelRecord[];
+  const idx = all.findIndex((r) => normalizeHandle(r.username) === clean);
+  if (idx === -1) return "not_found";
+  const target = all[idx];
+  if (!target.deleteTokenHash || target.deleteTokenHash !== tokenHash) {
+    return "unauthorized";
+  }
+  const next = [...all.slice(0, idx), ...all.slice(idx + 1)];
+  await writeStore(next);
+  return "deleted";
 }

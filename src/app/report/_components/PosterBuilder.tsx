@@ -196,7 +196,7 @@ function PosterBuilderInner({
               Create Wrap
             </Button>
           </Link>
-          <Link href="/demo/report/poster">
+          <Link href="/demo-report/details/poster">
             <Button variant="secondary">
               <Play className="h-4 w-4 text-[#0095f6]" />
               Try Demo Poster

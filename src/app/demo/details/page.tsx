@@ -7,7 +7,7 @@ export default function DemoDetailsRedirectPage() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/demo/report/details");
+    router.replace("/demo-report/details");
   }, [router]);
 
   return null;

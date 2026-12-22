@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -36,6 +36,68 @@ export function WrappedReport({
   const [designId, setDesignId] = useState<VideoDesignId>("editorial");
   const [liked, setLiked] = useState(true);
   const [saved, setSaved] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [hasPublishedReel, setHasPublishedReel] = useState(false);
+  const [deletingData, setDeletingData] = useState(false);
+
+  const tokenStorageKey = `instawrapped-reel-token:${data.username
+    .trim()
+    .replace(/^@+/, "")
+    .toLowerCase()}`;
+
+  useEffect(() => {
+    if (!confirmDeleteOpen || isDemo) return;
+    let cancelled = false;
+    fetch(`/api/reels?checkUsername=${encodeURIComponent(data.username)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { exists?: boolean } | null) => {
+        if (!cancelled) setHasPublishedReel(Boolean(json?.exists));
+      })
+      .catch(() => {
+        // fallback to checking local token existence
+        try {
+          if (!cancelled) {
+            setHasPublishedReel(Boolean(localStorage.getItem(tokenStorageKey)));
+          }
+        } catch {
+          // ignore
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmDeleteOpen, data.username, isDemo, tokenStorageKey]);
+
+  const handleConfirmDelete = async () => {
+    setDeletingData(true);
+    try {
+      let token: string | null = null;
+      try {
+        token = localStorage.getItem(tokenStorageKey);
+      } catch {
+        token = null;
+      }
+      if (token) {
+        await fetch("/api/reels", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: data.username,
+            deleteToken: token,
+          }),
+        }).catch(() => {});
+        try {
+          localStorage.removeItem(tokenStorageKey);
+        } catch {
+          // ignore
+        }
+      }
+    } finally {
+      setDeletingData(false);
+      setConfirmDeleteOpen(false);
+      onReset();
+    }
+  };
 
   if (!characterRevealed) {
     return <ScratchCard data={data} />;
@@ -68,14 +130,14 @@ export function WrappedReport({
                 </span>
               </button>
               <Link
-                href={isDemo ? "/demo/report/details" : "/my-wrap/details"}
+                href={isDemo ? "/demo-report/details" : "/my-wrap/details"}
                 className="flex items-center gap-1.5 text-xs font-semibold"
               >
                 <MessageCircle className="h-6 w-6" />
                 <span>{formatCompactCount(data.commentsCount)}</span>
               </Link>
               <Link
-                href={isDemo ? "/demo/report/details" : "/my-wrap/details"}
+                href={isDemo ? "/demo-report/details" : "/my-wrap/details"}
                 className="flex items-center gap-1.5 text-xs font-semibold"
               >
                 <Send className="h-6 w-6" />
@@ -121,7 +183,7 @@ export function WrappedReport({
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
             <Link
-              href={isDemo ? "/demo/report/details" : "/my-wrap/details"}
+              href={isDemo ? "/demo-report/details" : "/my-wrap/details"}
               className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-xl ig-gradient px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 whitespace-nowrap"
             >
               <BarChart2 className="h-4 w-4" />
@@ -167,7 +229,7 @@ export function WrappedReport({
 
             <button
               type="button"
-              onClick={onReset}
+              onClick={() => setConfirmDeleteOpen(true)}
               className="inline-flex h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 px-3.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-100/70 dark:hover:bg-red-950/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -176,6 +238,58 @@ export function WrappedReport({
           </div>
         )}
       </div>
+
+      {/* Delete My Data Confirmation Modal */}
+      {confirmDeleteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          onClick={() => !deletingData && setConfirmDeleteOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-5 shadow-2xl space-y-4"
+          >
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-[#262626] dark:text-[#f5f5f5]">
+                {hasPublishedReel
+                  ? "Delete Data & Unpublish Reel?"
+                  : "Delete Your Local Data?"}
+              </h3>
+              <p className="text-xs leading-relaxed text-[#525252] dark:text-[#b3b3b3]">
+                {hasPublishedReel
+                  ? `This will remove your saved Wrap from this device and unpublish @${data.username}'s Reel from Wrapped Reels.`
+                  : "This will permanently remove your saved Wrap from this device. You can re-upload your export anytime."}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deletingData}
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-[#dbdbdb] dark:border-[#363636] bg-white dark:bg-[#222222] px-3.5 text-xs font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#fafafa] dark:hover:bg-[#2a2a2a] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingData}
+                onClick={handleConfirmDelete}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3.5 text-xs font-semibold text-white hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>
+                  {deletingData
+                    ? "Deleting..."
+                    : hasPublishedReel
+                      ? "Delete & Unpublish"
+                      : "Delete My Data"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
