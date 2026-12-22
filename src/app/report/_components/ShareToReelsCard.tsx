@@ -44,6 +44,42 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
     setSubmitting(true);
     setErrorMsg(null);
     try {
+      const compactReport: WrappedReportData = {
+        mode: "export",
+        username: data.username,
+        fullName: data.fullName,
+        latestYear: data.latestYear,
+        filesParsed: data.filesParsed,
+        mediaSkipped: data.mediaSkipped,
+        followersCount: data.followersCount,
+        followingCount: data.followingCount,
+        mutualsCount: data.mutualsCount,
+        notFollowingBack: [],
+        notFollowingBackCount:
+          data.notFollowingBackCount ?? data.notFollowingBack.length,
+        fans: [],
+        fansCount: data.fansCount ?? data.fans.length,
+        likesCount: data.likesCount,
+        postLikesCount: data.postLikesCount,
+        commentLikesCount: data.commentLikesCount,
+        savedCount: data.savedCount,
+        commentsCount: data.commentsCount,
+        storyInteractionsCount: data.storyInteractionsCount,
+        messagesCount: data.messagesCount,
+        messagesSent: data.messagesSent,
+        messagesReceived: data.messagesReceived,
+        conversationsCount: data.conversationsCount,
+        searchesCount: data.searchesCount,
+        accountSearchesCount: data.accountSearchesCount,
+        keywordSearchesCount: data.keywordSearchesCount,
+        topLikedCreators: data.topLikedCreators.slice(0, 10),
+        topCommentedCreators: data.topCommentedCreators.slice(0, 10),
+        topSavedCreators: data.topSavedCreators.slice(0, 10),
+        topConversations: data.topConversations.slice(0, 10),
+        topSearches: data.topSearches.slice(0, 10),
+        persona: data.persona,
+      };
+
       const res = await fetch("/api/reels", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -51,7 +87,7 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
           designId,
           ratio: "9:16",
           hideNamesInVideo,
-          report: data,
+          report: compactReport,
         }),
       });
       const payload = (await res.json().catch(() => ({}))) as {
@@ -124,11 +160,6 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
               </>
             )}
           </p>
-          {errorMsg && (
-            <p className="text-[13px] font-medium text-amber-600 dark:text-amber-400">
-              {errorMsg}
-            </p>
-          )}
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
@@ -156,6 +187,12 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
           )}
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400">
+          {errorMsg}
+        </div>
+      )}
 
       {!isDone && (
         <div className="border-t border-[#efefef] dark:border-[#262626] pt-3.5 select-none">

@@ -41,7 +41,9 @@ const PostReelSchema = z.object({
     followingCount: z.number().finite().min(0).max(100_000_000).optional(),
     mutualsCount: z.number().finite().min(0).max(100_000_000).optional(),
     notFollowingBack: z.array(z.string().max(64)).max(50).optional(),
+    notFollowingBackCount: z.number().finite().min(0).max(100_000_000).optional(),
     fans: z.array(z.string().max(64)).max(50).optional(),
+    fansCount: z.number().finite().min(0).max(100_000_000).optional(),
     likesCount: z.number().finite().min(0).max(100_000_000),
     postLikesCount: z.number().finite().min(0).max(100_000_000).optional(),
     commentLikesCount: z.number().finite().min(0).max(100_000_000).optional(),
@@ -131,7 +133,13 @@ function sanitizeReportPayload(raw: z.infer<typeof PostReelSchema>["report"]): W
     notFollowingBack: (raw.notFollowingBack ?? [])
       .map((u) => cleanStr(u, 64))
       .filter(Boolean),
+    notFollowingBackCount:
+      raw.notFollowingBackCount !== undefined
+        ? cleanCount(raw.notFollowingBackCount)
+        : undefined,
     fans: (raw.fans ?? []).map((u) => cleanStr(u, 64)).filter(Boolean),
+    fansCount:
+      raw.fansCount !== undefined ? cleanCount(raw.fansCount) : undefined,
     likesCount: cleanCount(raw.likesCount),
     postLikesCount: cleanCount(raw.postLikesCount),
     commentLikesCount: cleanCount(raw.commentLikesCount),

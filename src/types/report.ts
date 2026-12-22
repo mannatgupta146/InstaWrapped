@@ -25,8 +25,10 @@ export interface WrappedReportData {
   followingCount: number;
   mutualsCount: number;
   notFollowingBack: string[];
+  notFollowingBackCount?: number;
   notFollowingBackDetails?: ConnectionDetail[];
   fans: string[];
+  fansCount?: number;
   likesCount: number;
   savedCount: number;
   commentsCount: number;

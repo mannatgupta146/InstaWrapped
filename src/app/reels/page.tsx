@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, UploadCloud } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, UploadCloud } from "lucide-react";
 import { AppShell, Button } from "@/components";
 import { VIDEO_DESIGNS, type VideoDesignId } from "@/lib/export/mediaExport";
 import type { CommunityReel } from "@/lib/reels/types";
@@ -273,15 +273,28 @@ export default function ReelsPage() {
 
       {/* Single-Reel Scroll-Snap Viewport (One at a time, header scrolls off above when scrolling down) */}
       {loading ? (
-        <div className="mx-auto h-[calc(100dvh-3.5rem)] max-h-190 min-h-115 max-w-full aspect-9/16 animate-pulse rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212]" />
+        <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] p-8 text-center">
+          <Loader2 className="h-5 w-5 animate-spin text-[#0095f6]" />
+          <p className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
+            Loading Wrapped Reels...
+          </p>
+        </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] p-8 text-center space-y-3">
+        <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] p-8 text-center">
           <p className="text-sm font-semibold text-[#262626] dark:text-[#f5f5f5]">
-            No Reels in this template yet
+            {filter === "all"
+              ? "No Wrapped Reels published yet"
+              : "No Reels in this template yet"}
           </p>
           <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-            Generate your Wrapped and publish it with this template.
+            Create your Wrap and publish it to share with the community.
           </p>
+          <Link href="/create" className="pt-1">
+            <Button size="sm" className="h-9 rounded-xl px-4 text-xs font-semibold">
+              <UploadCloud className="h-3.5 w-3.5" />
+              Create Wrap
+            </Button>
+          </Link>
         </div>
       ) : (
         <div
@@ -301,7 +314,7 @@ export default function ReelsPage() {
                 window.scrollTo({ top: stageTop, behavior: "smooth" });
               }
             }}
-            className="flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] sm:h-dvh w-full max-w-3xl flex-col gap-4 sm:gap-6 overflow-y-auto py-2 sm:py-4 snap-y snap-mandatory scrollbar-none overscroll-y-auto touch-pan-y"
+            className="flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] sm:h-dvh w-full flex-1 flex-col gap-4 sm:gap-6 overflow-y-auto py-2 sm:py-4 snap-y snap-mandatory scrollbar-none overscroll-y-auto touch-pan-y"
           >
             {items.map((reel, idx) => {
               const shouldMount = Math.abs(idx - activeIndex) <= 1;

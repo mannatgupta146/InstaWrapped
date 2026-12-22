@@ -131,8 +131,16 @@ export function buildWrappedSlides(
       stats: [
         { value: formatCompactCount(data.followingCount), label: "Following" },
         { value: formatCompactCount(data.mutualsCount), label: "Mutuals" },
-        { value: formatCompactCount(data.notFollowingBack.length), label: "Non-Mutuals" },
-        { value: formatCompactCount(data.fans.length), label: "Fans" },
+        {
+          value: formatCompactCount(
+            data.notFollowingBackCount ?? data.notFollowingBack.length
+          ),
+          label: "Non-Mutuals",
+        },
+        {
+          value: formatCompactCount(data.fansCount ?? data.fans.length),
+          label: "Fans",
+        },
       ],
       colors: ["#0f0c29", "#5b21b6", "#ec4899"],
     },
