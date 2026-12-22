@@ -186,14 +186,37 @@ async function writeStore(items: CommunityReel[]): Promise<void> {
 }
 
 export async function listCommunityReels(
-  designFilter?: VideoDesignId | "all"
-): Promise<{ items: CommunityReel[]; totalCount: number }> {
+  designFilter?: VideoDesignId | "all",
+  options?: { offset?: number; limit?: number }
+): Promise<{
+  items: CommunityReel[];
+  totalCount: number;
+  filteredCount: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+}> {
   const all = await readStore();
   const filtered =
     designFilter && designFilter !== "all"
       ? all.filter((r) => r.designId === designFilter)
       : all;
-  return { items: filtered, totalCount: all.length };
+
+  const offset = Math.max(0, options?.offset ?? 0);
+  const limit =
+    options?.limit !== undefined
+      ? Math.max(1, Math.min(50, options.limit))
+      : filtered.length || 10;
+  const paged = filtered.slice(offset, offset + limit);
+  const nextOffset = offset + paged.length;
+  const hasMore = nextOffset < filtered.length;
+
+  return {
+    items: paged,
+    totalCount: all.length,
+    filteredCount: filtered.length,
+    hasMore,
+    nextOffset: hasMore ? nextOffset : null,
+  };
 }
 
 export async function addCommunityReel(input: {

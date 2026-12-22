@@ -12,6 +12,9 @@ export default function ReelsPage() {
   const [filter, setFilter] = useState<VideoDesignId | "all">("all");
   const [items, setItems] = useState<CommunityReel[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
+  const [hasMore, setHasMore] = useState<boolean>(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const reelStageRef = useRef<HTMLDivElement | null>(null);
@@ -23,17 +26,29 @@ export default function ReelsPage() {
     let cancelled = false;
     setLoading(true);
     setActiveIndex(0);
+    setHasMore(false);
+    setNextOffset(null);
     if (reelScrollerRef.current) {
       reelScrollerRef.current.scrollTop = 0;
     }
-    const qs = filter === "all" ? "" : `?designId=${encodeURIComponent(filter)}`;
-    fetch(`/api/reels${qs}`)
+    const params = new URLSearchParams({ limit: "10", offset: "0" });
+    if (filter !== "all") params.set("designId", filter);
+    fetch(`/api/reels?${params.toString()}`)
       .then((res) => res.json())
-      .then((data: { items?: CommunityReel[]; totalCount?: number }) => {
-        if (cancelled) return;
-        setItems(Array.isArray(data.items) ? data.items : []);
-        setTotalCount(typeof data.totalCount === "number" ? data.totalCount : 0);
-      })
+      .then(
+        (data: {
+          items?: CommunityReel[];
+          totalCount?: number;
+          hasMore?: boolean;
+          nextOffset?: number | null;
+        }) => {
+          if (cancelled) return;
+          setItems(Array.isArray(data.items) ? data.items : []);
+          setTotalCount(typeof data.totalCount === "number" ? data.totalCount : 0);
+          setHasMore(Boolean(data.hasMore));
+          setNextOffset(typeof data.nextOffset === "number" ? data.nextOffset : null);
+        }
+      )
       .catch(() => {
         if (!cancelled) setItems([]);
       })
@@ -44,6 +59,51 @@ export default function ReelsPage() {
       cancelled = true;
     };
   }, [filter]);
+
+  // Infinite scroll: prefetch next batch when nearing the end of loaded Reels
+  useEffect(() => {
+    if (!hasMore || nextOffset === null || loadingMore || loading) return;
+    if (activeIndex < items.length - 2) return;
+
+    let cancelled = false;
+    setLoadingMore(true);
+    const params = new URLSearchParams({
+      limit: "10",
+      offset: String(nextOffset),
+    });
+    if (filter !== "all") params.set("designId", filter);
+
+    fetch(`/api/reels?${params.toString()}`)
+      .then((res) => res.json())
+      .then(
+        (data: {
+          items?: CommunityReel[];
+          hasMore?: boolean;
+          nextOffset?: number | null;
+        }) => {
+          if (cancelled) return;
+          const incoming = Array.isArray(data.items) ? data.items : [];
+          if (incoming.length > 0) {
+            setItems((prev) => {
+              const seen = new Set(prev.map((r) => r.id));
+              return [...prev, ...incoming.filter((r) => !seen.has(r.id))];
+            });
+          }
+          setHasMore(Boolean(data.hasMore));
+          setNextOffset(typeof data.nextOffset === "number" ? data.nextOffset : null);
+        }
+      )
+      .catch(() => {
+        // ignore transient fetch errors
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMore(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeIndex, filter, hasMore, items.length, loading, loadingMore, nextOffset]);
 
   const scrollToIndex = useCallback(
     (idx: number) => {
@@ -231,15 +291,22 @@ export default function ReelsPage() {
             ref={reelScrollerRef}
             className="flex h-dvh w-full max-w-3xl flex-col gap-6 overflow-y-auto py-4 snap-y snap-mandatory scrollbar-none overscroll-y-contain"
           >
-            {items.map((reel, idx) => (
-              <div
-                key={reel.id}
-                data-reel-index={idx}
-                className="h-[calc(100dvh-2rem)] max-h-225 min-h-115 w-full shrink-0 snap-center snap-always"
-              >
-                <ReelPreviewCard reel={reel} isActive={idx === activeIndex} />
-              </div>
-            ))}
+            {items.map((reel, idx) => {
+              const shouldMount = Math.abs(idx - activeIndex) <= 1;
+              return (
+                <div
+                  key={reel.id}
+                  data-reel-index={idx}
+                  className="h-[calc(100dvh-2rem)] max-h-225 min-h-115 w-full shrink-0 snap-center snap-always"
+                >
+                  {shouldMount ? (
+                    <ReelPreviewCard reel={reel} isActive={idx === activeIndex} />
+                  ) : (
+                    <div className="mx-auto h-full aspect-9/16 max-w-full rounded-xl bg-black/10 dark:bg-white/5" />
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {/* Up / Down Reel Navigation Controls */}

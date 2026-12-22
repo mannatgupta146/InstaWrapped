@@ -19,7 +19,13 @@ export async function GET(request: Request) {
       ? (rawDesign as VideoDesignId)
       : "all";
 
-  const result = await listCommunityReels(filter);
+  const rawOffset = Number(searchParams.get("offset"));
+  const rawLimit = Number(searchParams.get("limit"));
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(50, rawLimit) : undefined;
+
+  const result = await listCommunityReels(filter, { offset, limit });
   return NextResponse.json(result);
 }
 
