@@ -35,10 +35,6 @@ export default function HomePage() {
   );
 
   const handleStorySelect = (id: StoryHighlightId) => {
-    if (!wrappedReport) {
-      setPublicProfile(null);
-      setWrappedReport(storyData);
-    }
     setActiveHighlight(id);
   };
 
@@ -48,6 +44,7 @@ export default function HomePage() {
       <StoryHighlightModal
         activeId={activeHighlight}
         data={storyData}
+        isDemo={!wrappedReport}
         onSelect={setActiveHighlight}
         onClose={() => setActiveHighlight(null)}
       />
@@ -64,7 +61,7 @@ export default function HomePage() {
           onReportReady={(report) => {
             setPublicProfile(null);
             setWrappedReport(report);
-            router.push("/report");
+            router.push("/my-wrap");
           }}
         />
       </PostFrame>

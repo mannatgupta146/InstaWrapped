@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, Play, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
-import { createDemoWrappedData } from "@/lib/parsers/zipParser";
 import { ActivitySection } from "../_components/details/ActivitySection";
 import { DeepBreakdownSection } from "../_components/details/DeepBreakdownSection";
 import { InsightsSection } from "../_components/details/InsightsSection";
@@ -13,7 +12,7 @@ import { OverviewCards } from "../_components/details/OverviewCards";
 import { TimeChartsSection } from "../_components/details/TimeChartsSection";
 
 export default function ReportDetailsPage() {
-  const { wrappedReport, setWrappedReport } = useWrapped();
+  const { wrappedReport } = useWrapped();
 
   return (
     <AppShell>
@@ -28,7 +27,7 @@ export default function ReportDetailsPage() {
                 Full creator rankings, conversations, non-mutuals and export summary.
               </p>
             </div>
-            <Link href="/report">
+            <Link href="/my-wrap">
               <Button variant="secondary" size="sm">
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back to Story Slides
@@ -61,13 +60,12 @@ export default function ReportDetailsPage() {
                 Upload Export ZIP
               </Button>
             </Link>
-            <Button
-              variant="secondary"
-              onClick={() => setWrappedReport(createDemoWrappedData())}
-            >
-              <Play className="h-4 w-4 text-[#0095f6]" />
-              Try Demo Wrapped
-            </Button>
+            <Link href="/demo/report/details">
+              <Button variant="secondary">
+                <Play className="h-4 w-4 text-[#0095f6]" />
+                View Demo Stats
+              </Button>
+            </Link>
           </div>
         </Card>
       )}

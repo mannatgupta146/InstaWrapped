@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart2, Moon, Search, Sun, X } from "lucide-react";
+import { BarChart2, Moon, Play, Search, Sun, X } from "lucide-react";
 import { ExportUploadZone } from "@/app/create/_components/ExportUploadZone";
 import { useTheme } from "@/hooks/useTheme";
 import { useWrapped } from "@/hooks/useWrapped";
@@ -109,7 +109,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Home", icon: HomeIcon, fillOnActive: true },
   { href: "/reels", label: "Reels", icon: ReelsIcon, fillOnActive: true },
   { href: "/search", label: "Search username", icon: Search, fillOnActive: false },
-  { href: "/report", label: "My report", icon: BarChart2, fillOnActive: false },
+  { href: "/my-wrap", label: "My wrap", icon: BarChart2, fillOnActive: false },
 ];
 
 export function SidebarNav() {
@@ -123,6 +123,7 @@ export function SidebarNav() {
 
   useEffect(() => {
     setPendingHref(null);
+    setCreateOpen(false);
   }, [pathname]);
 
   const currentPath = pendingHref ?? pathname;
@@ -164,7 +165,10 @@ export function SidebarNav() {
           <nav className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive = currentPath === item.href;
+              const isActive =
+                item.href === "/my-wrap"
+                  ? currentPath === "/my-wrap" || currentPath.startsWith("/report")
+                  : currentPath === item.href;
               return (
                 <Link
                   key={item.href}
@@ -204,6 +208,27 @@ export function SidebarNav() {
                 <CreateWrapIcon className="h-6 w-6 shrink-0 stroke-[1.8]" />
                 <span className="hidden lg:inline">Create Wrap</span>
               </button>
+
+              <Link
+                href="/demo/report"
+                prefetch
+                onClick={() => {
+                  if (pathname !== "/demo/report") setPendingHref("/demo/report");
+                }}
+                title="Demo Wrap"
+                className={`mt-1 flex w-full items-center justify-center lg:justify-start gap-3.5 rounded-lg p-3 lg:px-3 lg:py-2.5 text-[15px] transition-all duration-200 ease-out active:scale-[0.97] ${
+                  currentPath.startsWith("/demo")
+                    ? "font-medium text-[#262626] dark:text-[#f5f5f5] bg-[#fafafa] dark:bg-[#121212]"
+                    : "font-normal text-[#262626] dark:text-[#f5f5f5] hover:bg-[#f5f5f5] dark:hover:bg-[#121212]"
+                }`}
+              >
+                <Play
+                  className={`h-6 w-6 shrink-0 ${
+                    currentPath.startsWith("/demo") ? "stroke-[2.4]" : "stroke-[1.8]"
+                  }`}
+                />
+                <span className="hidden lg:inline">Demo Wrap</span>
+              </Link>
             </div>
           </nav>
         </div>
@@ -241,7 +266,10 @@ export function SidebarNav() {
       <nav className="sm:hidden fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#dbdbdb] dark:border-[#262626] bg-white/95 dark:bg-black/95 backdrop-blur-md pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const isActive = currentPath === item.href;
+          const isActive =
+            item.href === "/my-wrap"
+              ? currentPath === "/my-wrap" || currentPath.startsWith("/report")
+              : currentPath === item.href;
           return (
             <Link
               key={item.href}

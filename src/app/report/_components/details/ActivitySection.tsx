@@ -43,7 +43,13 @@ function getInitials(username: string): string {
   return (clean.slice(0, 2) || username.slice(0, 2)).toUpperCase();
 }
 
-export function ActivitySection({ data }: { data: WrappedReportData }) {
+export function ActivitySection({
+  data,
+  basePath = "/report",
+}: {
+  data: WrappedReportData;
+  basePath?: string;
+}) {
   const [index, setIndex] = useState(0);
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -293,7 +299,7 @@ export function ActivitySection({ data }: { data: WrappedReportData }) {
           </div>
 
           <Link
-            href={`/report/poster?board=${current.key}&limit=${editLimit}&from=top-rankings`}
+            href={`${basePath}/poster?board=${current.key}&limit=${editLimit}&from=top-rankings`}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#efefef] dark:bg-[#262626] px-3 py-1.5 text-xs font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#e2e2e2] dark:hover:bg-[#363636] transition-colors"
           >
             <Pencil className="h-3.5 w-3.5" />

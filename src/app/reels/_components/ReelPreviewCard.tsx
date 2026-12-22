@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { anonymizeReportData } from "@/lib/analytics/anonymize";
+import { useWrapped } from "@/hooks/useWrapped";
 import { formatCompactCount } from "@/lib/formatters";
 import {
   ABYSS_TOTAL_MS,
@@ -43,6 +44,7 @@ interface ReelPreviewCardProps {
 
 export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps) {
   const router = useRouter();
+  const { wrappedReport } = useWrapped();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<{ stop: () => void } | null>(null);
   const [isPlaying, setIsPlaying] = useState(isActive);
@@ -281,7 +283,7 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
     } catch {
       // ignore storage errors
     }
-    router.push("/report");
+    router.push(wrappedReport ? "/my-wrap" : "/demo/report");
   };
 
   const initials = reel.username.slice(0, 2).toUpperCase();

@@ -44,6 +44,7 @@ export default function RootLayout({
         />
       </head>
       <body
+        suppressHydrationWarning
         className={`${grandHotel.variable} ${cormorantGaramond.variable} ${quicksand.variable} antialiased min-h-screen`}
       >
         <ThemeProvider>

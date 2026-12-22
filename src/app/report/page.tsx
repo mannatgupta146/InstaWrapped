@@ -2,10 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
-import { Play, Search, UploadCloud } from "lucide-react";
+import { Search, UploadCloud } from "lucide-react";
 import { AppShell, Button, Card, PostFrame } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
-import { createDemoWrappedData } from "@/lib/parsers/zipParser";
 import { WrappedReport } from "./_components/WrappedReport";
 
 export default function ReportPage() {
@@ -34,8 +33,8 @@ export default function ReportPage() {
             No Wrapped Report Yet
           </h1>
           <p className="mx-auto max-w-md text-sm text-[#737373] dark:text-[#a8a8a8]">
-            Upload your Instagram export ZIP on Create Wrapped, search a public
-            username or preview a sample report right now.
+            Upload your Instagram export ZIP using Create Wrap or search a
+            public username to generate your report.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link href="/create">
@@ -50,13 +49,6 @@ export default function ReportPage() {
                 Search Username
               </Button>
             </Link>
-            <Button
-              variant="secondary"
-              onClick={() => setWrappedReport(createDemoWrappedData())}
-            >
-              <Play className="h-4 w-4 text-[#0095f6]" />
-              Try Demo Wrapped
-            </Button>
           </div>
         </Card>
       )}

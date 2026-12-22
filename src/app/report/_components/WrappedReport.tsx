@@ -22,9 +22,14 @@ import { StoryDeck } from "./StoryDeck";
 interface WrappedReportProps {
   data: WrappedReportData;
   onReset: () => void;
+  isDemo?: boolean;
 }
 
-export function WrappedReport({ data, onReset }: WrappedReportProps) {
+export function WrappedReport({
+  data,
+  onReset,
+  isDemo = false,
+}: WrappedReportProps) {
   const { characterRevealed } = useWrapped();
   const [liked, setLiked] = useState(true);
   const [saved, setSaved] = useState(false);
@@ -60,14 +65,14 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
                 </span>
               </button>
               <Link
-                href="/report/details"
+                href={isDemo ? "/demo/report/details" : "/my-wrap/details"}
                 className="flex items-center gap-1.5 text-xs font-semibold"
               >
                 <MessageCircle className="h-6 w-6" />
                 <span>{formatCompactCount(data.commentsCount)}</span>
               </Link>
               <Link
-                href="/report/details"
+                href={isDemo ? "/demo/report/details" : "/my-wrap/details"}
                 className="flex items-center gap-1.5 text-xs font-semibold"
               >
                 <Send className="h-6 w-6" />
@@ -97,8 +102,8 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
         </div>
       </div>
 
-      {/* Opt-in Anonymous Share to Reels */}
-      <ShareToReelsCard data={data} />
+      {/* Opt-in Anonymous Share to Reels (disabled on demo) */}
+      {!isDemo && <ShareToReelsCard data={data} />}
 
       {/* Bottom Actions Card: Detailed Stats CTA + New Upload */}
       <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -112,7 +117,7 @@ export function WrappedReport({ data, onReset }: WrappedReportProps) {
         </div>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
           <Link
-            href="/report/details"
+            href={isDemo ? "/demo/report/details" : "/my-wrap/details"}
             className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-xl ig-gradient px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 whitespace-nowrap"
           >
             <BarChart2 className="h-4 w-4" />

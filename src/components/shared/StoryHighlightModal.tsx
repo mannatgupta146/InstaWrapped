@@ -81,6 +81,7 @@ const STORY_META: Record<
 interface StoryHighlightModalProps {
   activeId: StoryHighlightId | null;
   data: WrappedReportData;
+  isDemo?: boolean;
   onSelect: (id: StoryHighlightId) => void;
   onClose: () => void;
 }
@@ -88,6 +89,7 @@ interface StoryHighlightModalProps {
 export function StoryHighlightModal({
   activeId,
   data,
+  isDemo = false,
   onSelect,
   onClose,
 }: StoryHighlightModalProps) {
@@ -358,7 +360,27 @@ export function StoryHighlightModal({
         {/* Bottom CTA */}
         <div className="relative z-20 pt-2">
           <Link
-            href={meta.ctaHref}
+            href={
+              isDemo
+                ? activeId === "year"
+                  ? "/demo/report"
+                  : activeId === "best"
+                    ? "/demo/report/poster"
+                    : activeId === "creators"
+                      ? "/demo/report/details#creators"
+                      : activeId === "interests"
+                        ? "/demo/report/details#interests"
+                        : "/demo/report/details"
+                : activeId === "year"
+                  ? "/my-wrap"
+                  : activeId === "best"
+                    ? "/my-wrap/poster"
+                    : activeId === "creators"
+                      ? "/my-wrap/details#creators"
+                      : activeId === "interests"
+                        ? "/my-wrap/details#interests"
+                        : "/my-wrap/details"
+            }
             onClick={onClose}
             className="flex w-full h-10 items-center justify-center gap-2 rounded-xl bg-white text-black text-xs font-bold shadow-md hover:bg-white/90 transition-colors"
           >

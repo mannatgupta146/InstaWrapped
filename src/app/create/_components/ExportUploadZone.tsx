@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { FileArchive, FileCode, FolderOpen, Play, UploadCloud } from "lucide-react";
 import { Button, Card, SectionHeader } from "@/components";
 import {
-  createDemoWrappedData,
   parseInstagramFileList,
   parseInstagramZip,
 } from "@/lib/parsers/zipParser";
@@ -160,16 +160,17 @@ export function ExportUploadZone({
           subtitle="Drop your export ZIP, pick JSON/HTML files or select an unzipped folder. Media files are skipped automatically."
           badge="Recommended"
         />
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="shrink-0 whitespace-nowrap"
-          onClick={() => onReportReady(createDemoWrappedData())}
-        >
-          <Play className="h-3.5 w-3.5 text-[#0095f6]" />
-          Try Demo Wrapped
-        </Button>
+        <Link href="/demo/report" className="shrink-0">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="whitespace-nowrap"
+          >
+            <Play className="h-3.5 w-3.5 text-[#0095f6]" />
+            Try Demo Wrapped
+          </Button>
+        </Link>
       </div>
 
       {onYearChange && (
