@@ -15,7 +15,7 @@ export function AppShell({
         <div
           className={`mx-auto w-full ${
             wide ? "max-w-7xl" : "max-w-3xl"
-          } space-y-6 sm:space-y-8 px-3 sm:px-6 pt-4 sm:pt-6`}
+          } space-y-6 sm:space-y-8 px-3 sm:px-6 pt-4 sm:pt-6 animate-page-enter`}
         >
           {children}
         </div>

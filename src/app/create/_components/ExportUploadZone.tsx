@@ -16,12 +16,14 @@ interface ExportUploadZoneProps {
   onReportReady: (report: WrappedReportData) => void;
   yearFilter?: string;
   onYearChange?: (year: string) => void;
+  embedded?: boolean;
 }
 
 export function ExportUploadZone({
   onReportReady,
   yearFilter = "2026",
   onYearChange,
+  embedded = false,
 }: ExportUploadZoneProps) {
   const zipInputRef = useRef<HTMLInputElement>(null);
   const filesInputRef = useRef<HTMLInputElement>(null);
@@ -150,9 +152,9 @@ export function ExportUploadZone({
     }
   };
 
-  return (
-    <Card className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  const content = (
+    <>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <SectionHeader
           title="Upload Instagram Export"
           subtitle="Drop your export ZIP, pick JSON/HTML files or select an unzipped folder. Media files are skipped automatically."
@@ -328,6 +330,12 @@ export function ExportUploadZone({
           {error}
         </div>
       )}
-    </Card>
+    </>
+  );
+
+  return embedded ? (
+    <div className="space-y-5">{content}</div>
+  ) : (
+    <Card className="space-y-5">{content}</Card>
   );
 }

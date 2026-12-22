@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bookmark,
-  EyeOff,
   Heart,
   MessageCircle,
   Music,
@@ -50,6 +49,8 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
   const [muted, setMuted] = useState(true);
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
+  const [musicHovered, setMusicHovered] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const elapsedRef = useRef(0);
 
@@ -58,8 +59,17 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
     if (!isActive) {
       elapsedRef.current = 0;
       setProgressPct(0);
+      setMusicOpen(false);
+      setMusicHovered(false);
     }
   }, [isActive, reel.id]);
+
+  useEffect(() => {
+    if (!musicOpen) return;
+    const close = () => setMusicOpen(false);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [musicOpen]);
 
   const safeReport = useMemo(() => {
     if (!reel.hideNamesInVideo) return reel.report;
@@ -87,6 +97,17 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
 
   const designLabel =
     VIDEO_DESIGNS.find((d) => d.id === reel.designId)?.label ?? reel.designId;
+
+  const trackTitle =
+    reel.designId === "abyss"
+      ? "Ocean Drift"
+      : reel.designId === "mercury"
+        ? "Liquid Silver"
+        : reel.designId === "captured"
+          ? "Afterglow"
+          : "Cosmic Journey";
+
+  const showMusicPopover = musicOpen || musicHovered;
 
   // Audio sync while playing and unmuted
   useEffect(() => {
@@ -266,73 +287,159 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
   const initials = reel.username.slice(0, 2).toUpperCase();
 
   return (
-    <div
-      onClick={() => setIsPlaying((v) => !v)}
-      className="relative h-full w-full overflow-hidden bg-black cursor-pointer select-none group"
-    >
-      {/* Full-bleed 9:16 Canvas */}
-      <canvas ref={canvasRef} className="h-full w-full object-cover" />
+    <div className="flex h-full w-full items-end justify-center gap-4">
+      <div
+        onClick={() => setIsPlaying((v) => !v)}
+        className="relative h-full aspect-9/16 max-w-full overflow-hidden rounded-xl bg-black ring-1 ring-black/10 dark:ring-white/10 cursor-pointer select-none group"
+      >
+        {/* Full-bleed 9:16 Canvas */}
+        <canvas ref={canvasRef} className="h-full w-full object-cover" />
 
-      {/* Top Overlay: Names Hidden indicator (if opted in) + Mute/Unmute */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-3.5 bg-linear-to-b from-black/55 to-transparent pb-6">
-        <div className="flex items-center gap-2">
-          {reel.hideNamesInVideo && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-xs">
-              <EyeOff className="h-3 w-3" />
-              <span>Names hidden</span>
-            </span>
-          )}
+        {/* Top-Right Transparent Mute/Unmute */}
+        <div className="absolute right-3.5 top-3.5 z-20">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMuted((v) => !v);
+            }}
+            aria-label={muted ? "Unmute reel" : "Mute reel"}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+          >
+            {muted ? (
+              <VolumeX className="h-4 w-4" />
+            ) : (
+              <Volume2 className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setMuted((v) => !v);
-          }}
-          aria-label={muted ? "Unmute reel" : "Mute reel"}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors cursor-pointer backdrop-blur-xs"
+        {/* Center Play Indicator when paused */}
+        {!isPlaying && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/15">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-md">
+              <Play className="h-6 w-6 fill-white translate-x-0.5" />
+            </span>
+          </div>
+        )}
+
+        {/* Mobile-only Right Action Rail */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="md:hidden absolute right-3 bottom-20 z-20 flex flex-col items-center gap-4 text-white"
         >
-          {muted ? (
-            <VolumeX className="h-4 w-4" />
-          ) : (
-            <Volume2 className="h-4 w-4" />
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => setLiked((v) => !v)}
+            className="flex flex-col items-center gap-1 cursor-pointer"
+          >
+            <Heart
+              className={`h-6 w-6 drop-shadow transition-colors ${
+                liked ? "fill-red-500 text-red-500" : "text-white"
+              }`}
+            />
+            <span className="text-[11px] font-semibold drop-shadow">
+              {formatCompactCount(safeReport.likesCount + (liked ? 1 : 0))}
+            </span>
+          </button>
+
+          <div className="flex flex-col items-center gap-1">
+            <MessageCircle className="h-6 w-6 drop-shadow" />
+            <span className="text-[11px] font-semibold drop-shadow">
+              {formatCompactCount(safeReport.commentsCount)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleUseTemplate}
+            title="Use this template"
+            className="flex flex-col items-center gap-1 cursor-pointer"
+          >
+            <Send className="h-6 w-6 drop-shadow" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSaved((v) => !v)}
+            aria-label="Save reel"
+            className="flex flex-col items-center gap-1 cursor-pointer"
+          >
+            <Bookmark
+              className={`h-6 w-6 drop-shadow ${saved ? "fill-white" : ""}`}
+            />
+          </button>
+        </div>
+
+        {/* Bottom-Left Info Overlay (Fades/settles in when active) */}
+        <div
+          className={`absolute inset-x-0 bottom-0 z-20 bg-linear-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-4 pt-14 pr-14 md:pr-4 text-white space-y-2 transition-all duration-300 ${
+            isActive ? "opacity-100 translate-y-0" : "opacity-65 translate-y-1"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/60 bg-white/15 text-[11px] font-bold backdrop-blur-xs">
+              {initials}
+            </span>
+            <span className="text-xs font-semibold truncate">
+              @{reel.username}
+            </span>
+            <button
+              type="button"
+              onClick={handleUseTemplate}
+              className="shrink-0 rounded-lg border border-white/60 bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+            >
+              Use Template
+            </button>
+          </div>
+
+          <p className="text-xs text-white/90 line-clamp-2 leading-snug">
+            {reel.personaTitle} · {reel.personaDescription}
+          </p>
+
+          <div className="md:hidden flex items-center gap-1.5 text-[11px] font-medium text-white/80">
+            <Music className="h-3 w-3 shrink-0" />
+            <span className="truncate">
+              {designLabel} · {reel.year} Wrapped
+            </span>
+          </div>
+        </div>
+
+        {/* Active Playback Progress Bar (no grey background track) */}
+        {isPlaying && progressPct > 0 && (
+          <div className="absolute inset-x-0 bottom-0 z-30 h-0.5">
+            <div
+              className="h-full bg-white/85 transition-[width] duration-75"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        )}
       </div>
 
-      {/* Center Play Indicator when paused */}
-      {!isPlaying && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/15">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md">
-            <Play className="h-6 w-6 fill-white translate-x-0.5" />
-          </span>
-        </div>
-      )}
-
-      {/* Right-Side Instagram Reels Action Rail */}
+      {/* Desktop Right Action Rail (Outside Reel div) */}
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="absolute right-3 bottom-20 z-20 flex flex-col items-center gap-4 text-white"
+        className={`hidden md:flex w-12 shrink-0 flex-col items-center gap-5 pb-4 text-[#262626] dark:text-[#f5f5f5] transition-opacity duration-300 ${
+          isActive ? "opacity-100" : "opacity-50"
+        }`}
       >
         <button
           type="button"
           onClick={() => setLiked((v) => !v)}
-          className="flex flex-col items-center gap-1 cursor-pointer"
+          className="flex flex-col items-center gap-1 cursor-pointer hover:opacity-75 active:scale-90 transition-all"
         >
           <Heart
-            className={`h-6 w-6 drop-shadow transition-colors ${
-              liked ? "fill-red-500 text-red-500" : "text-white"
+            className={`h-6 w-6 transition-colors ${
+              liked ? "fill-red-500 text-red-500" : ""
             }`}
           />
-          <span className="text-[11px] font-semibold drop-shadow">
+          <span className="text-[11px] font-semibold">
             {formatCompactCount(safeReport.likesCount + (liked ? 1 : 0))}
           </span>
         </button>
 
         <div className="flex flex-col items-center gap-1">
-          <MessageCircle className="h-6 w-6 drop-shadow" />
-          <span className="text-[11px] font-semibold drop-shadow">
+          <MessageCircle className="h-6 w-6" />
+          <span className="text-[11px] font-semibold">
             {formatCompactCount(safeReport.commentsCount)}
           </span>
         </div>
@@ -341,59 +448,71 @@ export function ReelPreviewCard({ reel, isActive = true }: ReelPreviewCardProps)
           type="button"
           onClick={handleUseTemplate}
           title="Use this template"
-          className="flex flex-col items-center gap-1 cursor-pointer"
+          className="flex flex-col items-center gap-1 cursor-pointer hover:opacity-75 transition-opacity"
         >
-          <Send className="h-6 w-6 drop-shadow" />
+          <Send className="h-6 w-6" />
         </button>
 
         <button
           type="button"
           onClick={() => setSaved((v) => !v)}
           aria-label="Save reel"
-          className="flex flex-col items-center gap-1 cursor-pointer"
+          className="flex flex-col items-center gap-1 cursor-pointer hover:opacity-75 transition-opacity"
         >
-          <Bookmark
-            className={`h-6 w-6 drop-shadow ${saved ? "fill-white" : ""}`}
-          />
+          <Bookmark className={`h-6 w-6 ${saved ? "fill-current" : ""}`} />
         </button>
-      </div>
 
-      {/* Bottom-Left Instagram Reels Info Overlay */}
-      <div className="absolute inset-x-0 bottom-0 z-20 bg-linear-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-4 pt-14 pr-14 text-white space-y-2">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/60 bg-white/15 text-xs font-bold backdrop-blur-xs">
-            {initials}
-          </span>
-          <span className="text-sm font-semibold truncate">
-            @{reel.username}
-          </span>
+        <div
+          className="relative"
+          onMouseEnter={() => setMusicHovered(true)}
+          onMouseLeave={() => {
+            setMusicHovered(false);
+            setMusicOpen(false);
+          }}
+        >
+          {showMusicPopover && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="pointer-events-none absolute left-full bottom-0 ml-3 z-30 w-56 rounded-2xl border border-white/12 bg-neutral-900/95 px-3.5 py-2.5 text-white shadow-xl backdrop-blur-md text-left"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-sky-500/30 to-indigo-500/30 ring-1 ring-white/15">
+                  {!muted && isPlaying ? (
+                    <span className="flex items-end gap-0.5 h-3.5" aria-hidden="true">
+                      <span className="w-0.5 h-2 rounded-full bg-white animate-pulse" />
+                      <span className="w-0.5 h-3.5 rounded-full bg-white animate-pulse [animation-delay:150ms]" />
+                      <span className="w-0.5 h-2.5 rounded-full bg-white animate-pulse [animation-delay:300ms]" />
+                    </span>
+                  ) : (
+                    <Music className="h-4 w-4 text-white/90" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-white truncate">
+                    {trackTitle}
+                  </p>
+                  <p className="text-[11px] text-white/65 truncate">
+                    {designLabel} · {muted ? "Tap to unmute" : isPlaying ? "Playing" : "Paused"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={handleUseTemplate}
-            className="shrink-0 rounded-lg border border-white/60 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition-colors cursor-pointer backdrop-blur-xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMuted((v) => !v);
+              setMusicOpen(true);
+            }}
+            aria-label={`${trackTitle} · ${designLabel}`}
+            aria-expanded={showMusicPopover}
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-[#dbdbdb] dark:border-[#363636] bg-[#fafafa] dark:bg-[#1a1a1a] text-[#262626] dark:text-[#f5f5f5] hover:opacity-80 transition-opacity cursor-pointer"
           >
-            Use Template
+            <Music className="h-3.5 w-3.5" />
           </button>
         </div>
-
-        <p className="text-xs text-white/90 line-clamp-2 leading-snug">
-          {reel.personaTitle} · {reel.personaDescription}
-        </p>
-
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
-          <Music className="h-3 w-3 shrink-0" />
-          <span className="truncate">
-            {designLabel} · {reel.year} Wrapped
-          </span>
-        </div>
-      </div>
-
-      {/* Thin Bottom Reels Progress Bar */}
-      <div className="absolute inset-x-0 bottom-0 z-30 h-0.5 bg-white/25">
-        <div
-          className="h-full bg-white transition-[width] duration-75"
-          style={{ width: `${progressPct}%` }}
-        />
       </div>
     </div>
   );

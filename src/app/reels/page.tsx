@@ -14,14 +14,17 @@ export default function ReelsPage() {
   const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeIndex, setActiveIndex] = useState<number>(0);
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const reelStageRef = useRef<HTMLDivElement | null>(null);
+  const reelScrollerRef = useRef<HTMLDivElement | null>(null);
+  const wheelLockRef = useRef<number>(0);
+  const stageTransitionUntilRef = useRef<number>(0);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setActiveIndex(0);
-    if (scrollerRef.current) {
-      scrollerRef.current.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    if (reelScrollerRef.current) {
+      reelScrollerRef.current.scrollTop = 0;
     }
     const qs = filter === "all" ? "" : `?designId=${encodeURIComponent(filter)}`;
     fetch(`/api/reels${qs}`)
@@ -43,14 +46,14 @@ export default function ReelsPage() {
   }, [filter]);
 
   const scrollToIndex = useCallback(
-    (nextIdx: number) => {
-      const clamped = Math.max(0, Math.min(items.length - 1, nextIdx));
-      const el = scrollerRef.current;
-      if (!el) return;
-      el.scrollTo({
-        top: clamped * el.clientHeight,
-        behavior: "smooth",
-      });
+    (idx: number) => {
+      const clamped = Math.max(0, Math.min(Math.max(0, items.length - 1), idx));
+      const scroller = reelScrollerRef.current;
+      if (!scroller) return;
+      const target = scroller.querySelector<HTMLElement>(
+        `[data-reel-index="${clamped}"]`
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
     },
     [items.length]
   );
@@ -63,6 +66,31 @@ export default function ReelsPage() {
     scrollToIndex(activeIndex + 1);
   }, [activeIndex, scrollToIndex]);
 
+  // IntersectionObserver tracks which Reel is snapped into view (autoplay/pause + fade)
+  useEffect(() => {
+    const scroller = reelScrollerRef.current;
+    if (!scroller || items.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            const idx = Number((entry.target as HTMLElement).dataset.reelIndex);
+            if (!Number.isNaN(idx)) {
+              setActiveIndex(idx);
+            }
+          }
+        }
+      },
+      { root: scroller, threshold: [0.6] }
+    );
+
+    const slides = scroller.querySelectorAll<HTMLElement>("[data-reel-index]");
+    slides.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [items]);
+
+  // Smooth transition between page header and full-viewport snap-scroll Reel stage
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowUp") {
@@ -73,21 +101,60 @@ export default function ReelsPage() {
         goNext();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [goNext, goPrev]);
 
-  const handleScroll = () => {
-    const el = scrollerRef.current;
-    if (!el || el.clientHeight <= 0) return;
-    const nextIdx = Math.round(el.scrollTop / el.clientHeight);
-    if (nextIdx !== activeIndex && nextIdx >= 0 && nextIdx < items.length) {
-      setActiveIndex(nextIdx);
-    }
-  };
+    const onWheel = (e: WheelEvent) => {
+      if (items.length === 0) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+
+      const now = Date.now();
+      // Swallow leftover trackpad momentum while transitioning between header and Reel stage
+      if (now < stageTransitionUntilRef.current) {
+        e.preventDefault();
+        return;
+      }
+
+      const stage = reelStageRef.current;
+      const scroller = reelScrollerRef.current;
+      const stageTop = stage ? stage.getBoundingClientRect().top + window.scrollY : 0;
+      const targetY = Math.max(0, stageTop);
+
+      // At header -> scrolling down smoothly brings Reel 1 into full view without skipping to Reel 2
+      if (e.deltaY > 0 && stage && window.scrollY < targetY - 24) {
+        e.preventDefault();
+        if (Math.abs(e.deltaY) < 10) return;
+        if (now - wheelLockRef.current < 500) return;
+        wheelLockRef.current = now;
+        stageTransitionUntilRef.current = now + 750;
+        window.scrollTo({ top: targetY, behavior: "smooth" });
+        return;
+      }
+
+      // On Reel stage at top of first Reel -> scrolling up returns to header & filter pills
+      if (
+        e.deltaY < 0 &&
+        scroller &&
+        scroller.scrollTop <= 2 &&
+        window.scrollY > 24
+      ) {
+        e.preventDefault();
+        if (Math.abs(e.deltaY) < 10) return;
+        if (now - wheelLockRef.current < 500) return;
+        wheelLockRef.current = now;
+        stageTransitionUntilRef.current = now + 750;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("wheel", onWheel);
+    };
+  }, [goNext, goPrev, items.length]);
 
   return (
-    <AppShell>
+    <AppShell wide>
       {/* Header Card */}
       <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-0.5">
@@ -143,9 +210,9 @@ export default function ReelsPage() {
         ))}
       </div>
 
-      {/* Single-Reel Scroll-Snap Viewport (One at a time, smooth slide on scroll/buttons/keys) */}
+      {/* Single-Reel Scroll-Snap Viewport (One at a time, header scrolls off above when scrolling down) */}
       {loading ? (
-        <div className="mx-auto w-full max-w-[380px] aspect-9/16 animate-pulse rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212]" />
+        <div className="mx-auto h-[calc(100dvh-3.5rem)] max-h-190 min-h-115 max-w-full aspect-9/16 animate-pulse rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-[#fafafa] dark:bg-[#121212]" />
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] p-8 text-center space-y-3">
           <p className="text-sm font-semibold text-[#262626] dark:text-[#f5f5f5]">
@@ -156,16 +223,19 @@ export default function ReelsPage() {
           </p>
         </div>
       ) : (
-        <div className="flex items-center justify-center gap-4 pb-2">
+        <div
+          ref={reelStageRef}
+          className="flex h-dvh items-center justify-center gap-4 -mb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:-mb-12"
+        >
           <div
-            ref={scrollerRef}
-            onScroll={handleScroll}
-            className="w-full max-w-[380px] aspect-9/16 overflow-y-auto snap-y snap-mandatory rounded-2xl bg-black shadow-2xl scrollbar-none"
+            ref={reelScrollerRef}
+            className="flex h-dvh w-full max-w-3xl flex-col gap-6 overflow-y-auto py-4 snap-y snap-mandatory scrollbar-none overscroll-y-contain"
           >
             {items.map((reel, idx) => (
               <div
                 key={reel.id}
-                className="h-full w-full snap-start snap-always shrink-0"
+                data-reel-index={idx}
+                className="h-[calc(100dvh-2rem)] max-h-225 min-h-115 w-full shrink-0 snap-center snap-always"
               >
                 <ReelPreviewCard reel={reel} isActive={idx === activeIndex} />
               </div>
