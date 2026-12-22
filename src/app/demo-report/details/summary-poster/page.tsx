@@ -1,8 +1,12 @@
 "use client";
 
-import React from "react";
-import { SummaryPosterBuilder } from "@/app/report/_components/SummaryPosterBuilder";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function DemoReportSummaryPosterPage() {
-  return <SummaryPosterBuilder basePath="/demo-report" demoMode />;
+export default function DemoReportSummaryRedirectPage() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/demo-report/summary");
+  }, [router]);
+  return null;
 }

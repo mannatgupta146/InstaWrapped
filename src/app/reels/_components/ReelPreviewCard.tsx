@@ -56,6 +56,37 @@ export function ReelPreviewCard({
   const audioRef = useRef<{ stop: () => void } | null>(null);
   const [isPlaying, setIsPlaying] = useState(isActive);
   const [internalMuted, setInternalMuted] = useState(true);
+  const [savedAvatarUrl, setSavedAvatarUrl] = useState<string | null>(
+    reel.report?.avatarUrl ?? null
+  );
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    if (reel.report?.avatarUrl) {
+      setSavedAvatarUrl(reel.report.avatarUrl);
+      return;
+    }
+    const cleanUser = reel.username.trim().replace(/^@+/, "").toLowerCase();
+    if (!cleanUser) return;
+    try {
+      const raw = localStorage.getItem(`instawrapped-summary-poster:${cleanUser}`);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { avatarUrl?: string | null };
+      if (parsed?.avatarUrl) {
+        setAvatarError(false);
+        setSavedAvatarUrl(parsed.avatarUrl);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [reel.username, reel.report?.avatarUrl]);
+
+  const avatarSrc =
+    !avatarError && savedAvatarUrl
+      ? savedAvatarUrl.startsWith("https://")
+        ? `/api/image?url=${encodeURIComponent(savedAvatarUrl)}`
+        : savedAvatarUrl
+      : null;
   const muted = controlledMuted ?? internalMuted;
   const toggleMute = () => {
     if (onToggleMute) onToggleMute();
@@ -402,8 +433,18 @@ export function ReelPreviewCard({
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/60 bg-white/15 text-[11px] font-bold backdrop-blur-xs">
-              {initials}
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/60 bg-white/15 text-[11px] font-bold backdrop-blur-xs">
+              {avatarSrc ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarSrc}
+                  alt={`@${reel.username}`}
+                  onError={() => setAvatarError(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials
+              )}
             </span>
             <span className="text-xs font-semibold truncate">
               @{reel.username}

@@ -76,7 +76,7 @@ function PosterDropdown({
         </button>
 
         {open && (
-          <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-80 overflow-y-auto scrollbar-none rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-1 shadow-xl">
+          <div className="absolute left-0 right-0 bottom-full mb-1.5 lg:bottom-auto lg:top-full lg:mt-1.5 lg:mb-0 z-30 max-h-80 overflow-y-auto scrollbar-none rounded-xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#1a1a1a] p-1 shadow-xl">
             {options.map((opt) => (
               <button
                 key={opt.value}

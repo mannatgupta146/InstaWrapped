@@ -10,6 +10,7 @@ import {
   Heart,
   MessageCircle,
   Send,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useWrapped } from "@/hooks/useWrapped";
@@ -107,6 +108,34 @@ export function WrappedReport({
     <section className="space-y-6">
       {/* Scratch Card at the very top */}
       <ScratchCard data={data} />
+
+      {/* Overall Summary Poster CTA Card (before Wrapped Video) */}
+      <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-[#262626] dark:text-[#f5f5f5]">
+              Overall Summary Poster
+            </p>
+            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+              Generate a full editorial Wrapped poster with your profile photo, key stats, and Instagram era.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href={
+                isDemo
+                  ? "/demo-report/summary"
+                  : "/my-wrap/summary"
+              }
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#dbdbdb] dark:border-[#363636] bg-[#fafafa] dark:bg-[#1a1a1a] px-4 text-sm font-semibold text-[#262626] dark:text-[#f5f5f5] hover:bg-[#efefef] dark:hover:bg-[#222222] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="h-4 w-4 text-[#0095f6]" />
+              <span>Create Summary Poster</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
 
       {/* Story Slides + Post Action Bar */}
       <div className="w-full space-y-3">

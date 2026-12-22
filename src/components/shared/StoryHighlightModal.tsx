@@ -74,7 +74,7 @@ const STORY_META: Record<
     gradient: "from-[#09090b] via-[#312e81] to-[#c026d3]",
     icon: BarChart2,
     ctaLabel: "Generate Summary Poster",
-    ctaHref: "/report/details/summary-poster",
+    ctaHref: "/report/summary",
   },
 };
 
@@ -400,7 +400,7 @@ export function StoryHighlightModal({
                     ? `${base}/details/poster?board=searches`
                     : activeId === "best"
                       ? `${base}/details/poster?board=dms`
-                      : `${base}/details/summary-poster`;
+                      : `${base}/summary`;
 
             return (
               <Link
