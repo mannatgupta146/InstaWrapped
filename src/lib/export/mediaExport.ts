@@ -32,39 +32,59 @@ import {
 } from "./abyss/audio";
 import { drawAbyssScene } from "./abyss/layouts";
 import { ABYSS_TOTAL_MS, getAbyssAtMs } from "./abyss/timeline";
+import {
+  startVelocityAudioTrack,
+  type VelocityAudioHandle,
+  type VelocityAudioOptions,
+} from "./velocity/audio";
+import { drawVelocitySlide } from "./velocity/layouts";
+import { preloadVelocityAssets } from "./velocity/renderer";
+import { VELOCITY_SCENES, VELOCITY_TOTAL_MS, getVelocityAtMs } from "./velocity/timeline";
 
 export {
   ABYSS_TOTAL_MS,
   CAPTURED_TOTAL_MS,
   MERCURY_TOTAL_MS,
+  VELOCITY_TOTAL_MS,
   getAbyssAtMs,
   getCapturedAtMs,
   getChapterAtMs,
   getMercuryAtMs,
   getTotalVideoMs,
+  getVelocityAtMs,
   preloadAbyssAssets,
   preloadCapturedAssets,
   preloadCosmicAssets,
+  preloadVelocityAssets,
   startAbyssAudioTrack,
   startCapturedAudioTrack,
   startMercuryAudioTrack,
+  startVelocityAudioTrack,
   type AbyssAudioHandle,
   type AbyssAudioOptions,
   type CapturedAudioHandle,
   type CapturedAudioOptions,
   type MercuryAudioHandle,
   type MercuryAudioOptions,
+  type VelocityAudioHandle,
+  type VelocityAudioOptions,
 };
 
 export type CardRatio = "wide" | "9:16" | "4:5" | "1:1";
 
-export type VideoDesignId = "editorial" | "captured" | "mercury" | "abyss";
+export type VideoDesignId =
+  | "editorial"
+  | "captured"
+  | "mercury"
+  | "abyss"
+  | "velocity";
 
 export const VIDEO_DESIGNS: Array<{ id: VideoDesignId; label: string }> = [
   { id: "editorial", label: "Universe · Cosmic" },
   { id: "captured", label: "Journey · Unfolded" },
   { id: "mercury", label: "Mercury · Liquid" },
   { id: "abyss", label: "Abyss · Ocean" },
+  { id: "velocity", label: "Velocity · Roadtrip" },
 ];
 
 export interface StatCell {
@@ -1097,6 +1117,12 @@ export function drawSlideToCanvas(
   // "Abyss — Beneath the Surface" underwater exploration theme
   if ((designId as VideoDesignId) === "abyss") {
     drawAbyssScene(ctx, slides, slideIndex, width, height, p, isAnimated);
+    return;
+  }
+
+  // "Velocity — The Road Through Your Year" 3D road trip theme
+  if ((designId as VideoDesignId) === "velocity") {
+    drawVelocitySlide(ctx, slides, slideIndex, width, height, p);
     return;
   }
 
@@ -3237,6 +3263,8 @@ export async function downloadWrappedVideo(
     await preloadCapturedAssets();
   } else if (designId === "abyss") {
     await preloadAbyssAssets();
+  } else if (designId === "velocity") {
+    await preloadVelocityAssets();
   } else if (designId === "editorial") {
     await preloadCosmicAssets();
   }
@@ -3251,9 +3279,11 @@ export async function downloadWrappedVideo(
         ? MERCURY_TOTAL_MS
         : designId === "abyss"
           ? ABYSS_TOTAL_MS
-          : getTotalVideoMs(slides.length);
+          : designId === "velocity"
+            ? VELOCITY_TOTAL_MS
+            : getTotalVideoMs(slides.length);
 
-  const videoStream = canvas.captureStream(60);
+  const videoStream = canvas.captureStream(designId === "velocity" ? 30 : 60);
   const withSfx = audioOptions?.withSfx ?? true;
   const audio =
     designId === "captured"
@@ -3287,9 +3317,20 @@ export async function downloadWrappedVideo(
                 sfxVolume: audioOptions?.sfxVolume ?? 0.75,
               })
             : null
-          : withMusic
-            ? startWrappedSynthTrack(totalMs, { trackId })
-            : null;
+          : designId === "velocity"
+            ? withMusic || withSfx
+              ? startVelocityAudioTrack({
+                  connectSpeakers: false,
+                  startOffsetMs: 0,
+                  withMusic,
+                  musicVolume: audioOptions?.musicVolume ?? 0.85,
+                  withSfx,
+                  sfxVolume: audioOptions?.sfxVolume ?? 0.75,
+                })
+              : null
+            : withMusic
+              ? startWrappedSynthTrack(totalMs, { trackId })
+              : null;
   const combinedStream = new MediaStream([
     ...videoStream.getVideoTracks(),
     ...(audio?.stream ? audio.stream.getAudioTracks() : []),
@@ -3316,7 +3357,7 @@ export async function downloadWrappedVideo(
     recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
   });
 
-  recorder.start();
+  recorder.start(250);
 
   const start = performance.now();
   let lastReportedPct = -1;
@@ -3329,6 +3370,8 @@ export async function downloadWrappedVideo(
           drawSlideToCanvas(canvas, slides, 8, ratio, 1, designId);
         } else if (designId === "mercury" || designId === "abyss") {
           drawSlideToCanvas(canvas, slides, 7, ratio, 1, designId);
+        } else if (designId === "velocity") {
+          drawSlideToCanvas(canvas, slides, VELOCITY_SCENES.length - 1, ratio, 1, designId);
         } else {
           drawSlideToCanvas(canvas, slides, slides.length - 1, ratio, 1, designId);
         }
@@ -3345,6 +3388,9 @@ export async function downloadWrappedVideo(
         drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
       } else if (designId === "abyss") {
         const { sceneIndex, sceneProgress } = getAbyssAtMs(elapsed);
+        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+      } else if (designId === "velocity") {
+        const { sceneIndex, sceneProgress } = getVelocityAtMs(elapsed);
         drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
       } else {
         const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(

@@ -15,6 +15,7 @@ const VALID_DESIGNS = new Set<VideoDesignId>([
   "captured",
   "mercury",
   "abyss",
+  "velocity",
 ]);
 const VALID_RATIOS = new Set<CardRatio>(["wide", "9:16", "4:5", "1:1"]);
 const MAX_PAYLOAD_BYTES = 256 * 1024; // 256 KB
@@ -29,7 +30,7 @@ const RankedItemSchema = z.object({
 });
 
 const PostReelSchema = z.object({
-  designId: z.enum(["editorial", "captured", "mercury", "abyss"]).optional(),
+  designId: z.enum(["editorial", "captured", "mercury", "abyss", "velocity"]).optional(),
   ratio: z.enum(["wide", "9:16", "4:5", "1:1"]).optional(),
   hideNamesInVideo: z.boolean().optional(),
   report: z.object({

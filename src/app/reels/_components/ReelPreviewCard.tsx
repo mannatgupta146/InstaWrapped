@@ -19,6 +19,7 @@ import {
   ABYSS_TOTAL_MS,
   CAPTURED_TOTAL_MS,
   MERCURY_TOTAL_MS,
+  VELOCITY_TOTAL_MS,
   VIDEO_DESIGNS,
   buildWrappedSlides,
   drawSlideToCanvas,
@@ -27,12 +28,15 @@ import {
   getChapterAtMs,
   getMercuryAtMs,
   getTotalVideoMs,
+  getVelocityAtMs,
   preloadAbyssAssets,
   preloadCapturedAssets,
   preloadCosmicAssets,
+  preloadVelocityAssets,
   startAbyssAudioTrack,
   startCapturedAudioTrack,
   startMercuryAudioTrack,
+  startVelocityAudioTrack,
   startWrappedSynthTrack,
 } from "@/lib/export/mediaExport";
 import type { CommunityReel } from "@/lib/reels/types";
@@ -142,7 +146,9 @@ export function ReelPreviewCard({
         ? MERCURY_TOTAL_MS
         : reel.designId === "abyss"
           ? ABYSS_TOTAL_MS
-          : getTotalVideoMs(slides.length);
+          : reel.designId === "velocity"
+            ? VELOCITY_TOTAL_MS
+            : getTotalVideoMs(slides.length);
 
   const designLabel =
     VIDEO_DESIGNS.find((d) => d.id === reel.designId)?.label ?? reel.designId;
@@ -152,9 +158,11 @@ export function ReelPreviewCard({
       ? "Ocean Drift"
       : reel.designId === "mercury"
         ? "Liquid Silver"
-        : reel.designId === "captured"
-          ? "Afterglow"
-          : "Cosmic Journey";
+        : reel.designId === "velocity"
+          ? "Open Road"
+          : reel.designId === "captured"
+            ? "Afterglow"
+            : "Cosmic Journey";
 
   const trackAccent = "from-[#f09433] via-[#e1306c] to-[#bc1888]";
 
@@ -173,6 +181,11 @@ export function ReelPreviewCard({
       });
     } else if (reel.designId === "mercury") {
       audioRef.current = startMercuryAudioTrack({
+        connectSpeakers: true,
+        startOffsetMs: elapsedRef.current,
+      });
+    } else if (reel.designId === "velocity") {
+      audioRef.current = startVelocityAudioTrack({
         connectSpeakers: true,
         startOffsetMs: elapsedRef.current,
       });
@@ -228,6 +241,16 @@ export function ReelPreviewCard({
           a.sceneProgress,
           reel.designId
         );
+      } else if (reel.designId === "velocity") {
+        const v = getVelocityAtMs(ms);
+        drawSlideToCanvas(
+          canvas,
+          slides,
+          v.sceneIndex,
+          "9:16",
+          v.sceneProgress,
+          reel.designId
+        );
       } else {
         const ch = getChapterAtMs(ms, slides.length);
         drawSlideToCanvas(
@@ -267,7 +290,9 @@ export function ReelPreviewCard({
           ? preloadCapturedAssets()
           : reel.designId === "abyss"
             ? preloadAbyssAssets()
-            : preloadCosmicAssets();
+            : reel.designId === "velocity"
+              ? preloadVelocityAssets()
+              : preloadCosmicAssets();
       void loader.then(() => {
         if (!cancelled) renderFrame();
       });
@@ -282,6 +307,7 @@ export function ReelPreviewCard({
     if (reel.designId === "mercury") return;
     if (reel.designId === "captured") void preloadCapturedAssets();
     else if (reel.designId === "abyss") void preloadAbyssAssets();
+    else if (reel.designId === "velocity") void preloadVelocityAssets();
     else void preloadCosmicAssets();
   }, [reel.designId]);
 
