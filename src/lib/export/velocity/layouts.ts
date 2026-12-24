@@ -34,21 +34,71 @@ function resolveVelocityLayout(width: number, height: number): ResponsiveLayout 
 
   const marginX = Math.round(width * (format === "wide" ? 0.065 : 0.075));
   const contentW = width - marginX * 2;
-  const s = Math.min(width, height);
+  const h = height;
 
+  // Size proportionally to canvas height & tune per aspect ratio (Wide, Square 1:1, Reel 4:5, Story 9:16)
+  if (format === "wide") {
+    return {
+      format,
+      marginX,
+      contentW,
+      topY: Math.round(h * 0.088),
+      headingSz: Math.round(h * 0.028),
+      heroNumSz: Math.round(h * 0.112),
+      leadTextSz: Math.round(h * 0.076),
+      statValSz: Math.round(h * 0.074),
+      statLblSz: Math.round(h * 0.021),
+      listRowSz: Math.round(h * 0.036),
+      bodySz: Math.round(h * 0.032),
+      maxCols: 4,
+    };
+  }
+  if (format === "square") {
+    return {
+      format,
+      marginX,
+      contentW,
+      topY: Math.round(h * 0.082),
+      headingSz: Math.round(h * 0.028),
+      heroNumSz: Math.round(h * 0.106),
+      leadTextSz: Math.round(h * 0.074),
+      statValSz: Math.round(h * 0.068),
+      statLblSz: Math.round(h * 0.021),
+      listRowSz: Math.round(h * 0.036),
+      bodySz: Math.round(h * 0.033),
+      maxCols: 2,
+    };
+  }
+  if (format === "portrait") {
+    return {
+      format,
+      marginX,
+      contentW,
+      topY: Math.round(h * 0.078),
+      headingSz: Math.round(h * 0.026),
+      heroNumSz: Math.round(h * 0.098),
+      leadTextSz: Math.round(h * 0.068),
+      statValSz: Math.round(h * 0.062),
+      statLblSz: Math.round(h * 0.02),
+      listRowSz: Math.round(h * 0.034),
+      bodySz: Math.round(h * 0.03),
+      maxCols: 2,
+    };
+  }
+  // tall (Story 9:16)
   return {
     format,
     marginX,
     contentW,
-    topY: Math.round(height * (format === "tall" ? 0.095 : format === "portrait" ? 0.085 : 0.09)),
-    headingSz: Math.round(s * (format === "wide" ? 0.036 : format === "tall" ? 0.044 : 0.04)),
-    heroNumSz: Math.round(s * (format === "wide" ? 0.105 : format === "tall" ? 0.118 : 0.108)),
-    leadTextSz: Math.round(s * (format === "wide" ? 0.066 : format === "tall" ? 0.076 : 0.068)),
-    statValSz: Math.round(s * (format === "wide" ? 0.052 : format === "tall" ? 0.058 : 0.054)),
-    statLblSz: Math.round(s * (format === "wide" ? 0.019 : 0.022)),
-    listRowSz: Math.round(s * (format === "wide" ? 0.03 : 0.035)),
-    bodySz: Math.round(s * (format === "wide" ? 0.03 : 0.036)),
-    maxCols: format === "wide" ? 4 : 2,
+    topY: Math.round(h * 0.084),
+    headingSz: Math.round(h * 0.025),
+    heroNumSz: Math.round(h * 0.088),
+    leadTextSz: Math.round(h * 0.06),
+    statValSz: Math.round(h * 0.058),
+    statLblSz: Math.round(h * 0.0195),
+    listRowSz: Math.round(h * 0.031),
+    bodySz: Math.round(h * 0.027),
+    maxCols: 2,
   };
 }
 
@@ -101,18 +151,28 @@ function drawHeading(
   y: number,
   sz: number,
   alpha: number,
-  align: CanvasTextAlign = "left"
+  align: CanvasTextAlign = "left",
+  maxW?: number
 ): number {
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.textAlign = align;
   applyTextShadow(ctx);
-  ctx.fillStyle = WHITE;
-  ctx.font = `600 ${sz}px ${SANS}`;
+
+  const fitted = fitSize(
+    ctx,
+    title,
+    maxW ?? 9999,
+    sz,
+    Math.round(sz * 0.65),
+    (k) => `600 ${k}px ${SANS}`
+  );
+  ctx.textAlign = align;
+  ctx.fillStyle = MUTED;
+  ctx.font = `600 ${fitted}px ${SANS}`;
   ctx.fillText(title, x, y);
   clearShadow(ctx);
   ctx.restore();
-  return y + Math.round(sz * 1.15);
+  return y + Math.round(sz * 1.45);
 }
 
 function drawResponsiveStats(
@@ -130,13 +190,14 @@ function drawResponsiveStats(
 
   const cols =
     layout.format === "wide" ? Math.min(list.length, 4) : Math.min(list.length, 2);
-  const colW = layout.contentW / cols;
-  const rowGap = Math.round(layout.statValSz * 2.05);
+  const colGap = Math.round(layout.contentW * (cols > 2 ? 0.03 : 0.05));
+  const colW = (layout.contentW - colGap * (cols - 1)) / cols;
+  const rowGap = Math.round(layout.statValSz * 1.78 + layout.statLblSz * 1.9);
 
   list.forEach((item, idx) => {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
-    const cx = x + col * colW;
+    const cx = x + col * (colW + colGap);
     const cy = y + row * rowGap;
     // Settle all canonical numbers cleanly by 35% of the chapter so numbers never drift mid-way
     const settleP = clamp01(progress / 0.35);
@@ -144,10 +205,19 @@ function drawResponsiveStats(
     const fitted = fitSize(
       ctx,
       displayVal,
-      colW - 18,
+      colW - 6,
       layout.statValSz,
-      Math.round(layout.statValSz * 0.62),
+      Math.round(layout.statValSz * 0.56),
       (k) => `800 ${k}px ${SANS}`
+    );
+    const lblText = item.label.toUpperCase();
+    const fittedLbl = fitSize(
+      ctx,
+      lblText,
+      colW - 6,
+      layout.statLblSz,
+      Math.round(layout.statLblSz * 0.7),
+      (k) => `600 ${k}px ${SANS}`
     );
 
     ctx.save();
@@ -159,8 +229,8 @@ function drawResponsiveStats(
     ctx.fillText(displayVal, cx, cy);
 
     ctx.fillStyle = MUTED;
-    ctx.font = `600 ${layout.statLblSz}px ${SANS}`;
-    ctx.fillText(item.label.toUpperCase(), cx, cy + Math.round(layout.statLblSz * 1.4));
+    ctx.font = `600 ${fittedLbl}px ${SANS}`;
+    ctx.fillText(lblText, cx, cy + Math.round(fittedLbl * 1.45));
     clearShadow(ctx);
     ctx.restore();
   });
@@ -186,7 +256,7 @@ function renderVelocitySceneContent(
   const isWide = layout.format === "wide";
   const sceneId = sceneDef.id;
 
-  // 00-04s: THE BEGINNING (Centered editorial welcome over opening garage)
+  // 00-04s: THE BEGINNING (Centered editorial welcome)
   if (sceneId === "beginning") {
     const intro = slides[0];
     const cx = width / 2;
@@ -194,10 +264,11 @@ function renderVelocitySceneContent(
       ctx,
       intro?.title ?? "Your Year on the Road",
       cx,
-      layout.topY + Math.round(layout.headingSz * 0.8),
+      layout.topY + Math.round(layout.headingSz * 0.55),
       layout.headingSz,
       alpha * enter(0.06, 0.25),
-      "center"
+      "center",
+      layout.contentW
     );
     const userText = intro?.stat ?? "";
     const userSz = fitSize(
@@ -208,17 +279,21 @@ function renderVelocitySceneContent(
       Math.round(layout.heroNumSz * 0.48),
       (k) => `800 ${k}px ${SANS}`
     );
+    const statY = hY + Math.round(userSz * 0.96);
     ctx.save();
     ctx.globalAlpha = alpha * enter(0.18, 0.42);
     ctx.textAlign = "center";
     applyTextShadow(ctx);
     ctx.fillStyle = WARM_GOLD;
     ctx.font = `800 ${userSz}px ${SANS}`;
-    ctx.fillText(userText, cx, hY + Math.round(userSz * 0.92));
+    ctx.fillText(userText, cx, statY);
 
     ctx.fillStyle = MUTED;
     ctx.font = `500 ${layout.bodySz}px ${SANS}`;
-    ctx.fillText(intro?.subtitle ?? "", cx, hY + Math.round(userSz * 0.92 + layout.bodySz * 1.55));
+    const subLines = wrapText(ctx, intro?.subtitle ?? "", layout.contentW * 0.9).slice(0, 2);
+    subLines.forEach((line, idx) => {
+      ctx.fillText(line, cx, statY + Math.round(layout.bodySz * 1.48 * (idx + 1)));
+    });
     clearShadow(ctx);
     ctx.restore();
     return;
@@ -233,7 +308,9 @@ function renderVelocitySceneContent(
       layout.marginX,
       layout.topY,
       layout.headingSz,
-      alpha * enter(0.05, 0.22)
+      alpha * enter(0.05, 0.22),
+      "left",
+      layout.contentW
     );
     drawResponsiveStats(
       ctx,
@@ -257,7 +334,9 @@ function renderVelocitySceneContent(
       layout.marginX,
       layout.topY,
       layout.headingSz,
-      alpha * enter(0.05, 0.2)
+      alpha * enter(0.05, 0.2),
+      "left",
+      layout.contentW
     );
     const settleP = clamp01(localP / 0.32);
     const bigNum = isAnimated ? animateNumericText(likes?.title ?? "0", settleP) : likes?.title ?? "0";
@@ -270,26 +349,31 @@ function renderVelocitySceneContent(
       (k) => `800 ${k}px ${SANS}`
     );
 
+    const bigY = hY + Math.round(bigSz * 1.0);
     ctx.save();
     ctx.globalAlpha = alpha * enter(0.1, 0.28);
     applyTextShadow(ctx);
     ctx.fillStyle = WARM_GOLD;
     ctx.font = `800 ${bigSz}px ${SANS}`;
-    ctx.fillText(bigNum, layout.marginX, hY + Math.round(bigSz * 0.88));
+    ctx.fillText(bigNum, layout.marginX, bigY);
     clearShadow(ctx);
     ctx.restore();
 
     const statsY = isWide
       ? hY + Math.round(layout.statValSz * 0.85)
-      : hY + Math.round(bigSz * 1.05 + layout.statValSz * 1.05);
+      : bigY + Math.round(layout.statValSz * 1.45 + layout.headingSz * 0.35);
     const statsX = isWide ? layout.marginX + Math.round(layout.contentW * 0.44) : layout.marginX;
     const statsLayout = isWide
       ? { ...layout, contentW: Math.round(layout.contentW * 0.56) }
       : layout;
 
+    const filteredStats = (likes?.stats ?? []).filter(
+      (s) => !/likes?\s*given/i.test(s.label) && s.value !== (likes?.title ?? "").split(" ")[0]
+    );
+
     drawResponsiveStats(
       ctx,
-      likes?.stats ?? [],
+      filteredStats.length > 0 ? filteredStats : (likes?.stats ?? []),
       statsX,
       statsY,
       statsLayout,
@@ -309,9 +393,12 @@ function renderVelocitySceneContent(
       layout.marginX,
       layout.topY,
       layout.headingSz,
-      alpha * enter(0.05, 0.2)
+      alpha * enter(0.05, 0.2),
+      "left",
+      layout.contentW
     );
-    const leadW = isWide ? layout.contentW * 0.46 : layout.contentW;
+    const rankSz = Math.round(layout.statLblSz * 1.15);
+    const leadW = isWide ? layout.contentW * 0.42 : layout.contentW;
     const leadSz = fitSize(
       ctx,
       creators?.title ?? "",
@@ -321,44 +408,67 @@ function renderVelocitySceneContent(
       (k) => `800 ${k}px ${SANS}`
     );
 
+    const subText = creators?.stat ?? "";
+    const subSz = fitSize(
+      ctx,
+      subText,
+      leadW,
+      layout.bodySz,
+      Math.round(layout.bodySz * 0.7),
+      (k) => `600 ${k}px ${SANS}`
+    );
+
+    const rankY = hY + Math.round(rankSz * 1.05);
+    const nameY = rankY + Math.round(leadSz * 1.02);
+    const subY = nameY + Math.round(subSz * 1.48);
+
     ctx.save();
     ctx.globalAlpha = alpha * enter(0.1, 0.3);
     applyTextShadow(ctx);
+    ctx.fillStyle = MUTED;
+    ctx.font = `700 ${rankSz}px ${SANS}`;
+    ctx.fillText("01", layout.marginX, rankY);
+
     ctx.fillStyle = WARM_GOLD;
     ctx.font = `800 ${leadSz}px ${SANS}`;
-    ctx.fillText(creators?.title ?? "", layout.marginX, hY + Math.round(leadSz * 0.92));
+    ctx.fillText(creators?.title ?? "", layout.marginX, nameY);
 
     ctx.fillStyle = MUTED;
-    ctx.font = `600 ${layout.bodySz}px ${SANS}`;
-    ctx.fillText(
-      creators?.stat ?? "",
-      layout.marginX,
-      hY + Math.round(leadSz * 0.92 + layout.bodySz * 1.45)
-    );
+    ctx.font = `600 ${subSz}px ${SANS}`;
+    ctx.fillText(subText, layout.marginX, subY);
     clearShadow(ctx);
     ctx.restore();
 
-    const listX = isWide ? layout.marginX + Math.round(layout.contentW * 0.5) : layout.marginX;
+    const listX = isWide ? layout.marginX + Math.round(layout.contentW * 0.48) : layout.marginX;
     const listY = isWide
       ? hY + Math.round(layout.listRowSz * 0.85)
-      : hY + Math.round(leadSz * 1.15 + layout.bodySz * 2.1);
+      : subY + Math.round(layout.listRowSz * 1.9 + layout.headingSz * 0.35);
 
     if (creators?.list && creators.list.length > 1) {
-      creators.list.slice(1, 5).forEach((row, idx) => {
-        const fittedRow = fitSize(
-          ctx,
-          row,
-          isWide ? layout.contentW * 0.48 : layout.contentW,
-          layout.listRowSz,
-          Math.round(layout.listRowSz * 0.7),
-          (k) => `600 ${k}px ${SANS}`
-        );
+      const rows = creators.list.slice(1, 5);
+      const numColW = Math.round(layout.listRowSz * 1.75);
+      const maxRowW = (isWide ? layout.contentW * 0.52 : layout.contentW) - numColW;
+      const cleanRows = rows.map((r) => r.replace(/^\s*(?:#?\d+[.):\s]+)?/, "").trim());
+      const uniformRowSz = cleanRows.reduce(
+        (acc, r) =>
+          Math.min(
+            acc,
+            fitSize(ctx, r, maxRowW, layout.listRowSz, Math.round(layout.listRowSz * 0.68), (k) => `600 ${k}px ${SANS}`)
+          ),
+        layout.listRowSz
+      );
+      cleanRows.forEach((cleanRow, idx) => {
+        const rankStr = String(idx + 2).padStart(2, "0");
+        const ry = listY + idx * Math.round(uniformRowSz * 1.62);
         ctx.save();
         ctx.globalAlpha = alpha * enter(0.18 + idx * 0.05, 0.36 + idx * 0.05);
         applyTextShadow(ctx);
+        ctx.fillStyle = WARM_GOLD;
+        ctx.font = `700 ${Math.round(uniformRowSz * 0.84)}px ${SANS}`;
+        ctx.fillText(rankStr, listX, ry);
         ctx.fillStyle = WHITE;
-        ctx.font = `600 ${fittedRow}px ${SANS}`;
-        ctx.fillText(row, listX, listY + idx * Math.round(layout.listRowSz * 1.45));
+        ctx.font = `600 ${uniformRowSz}px ${SANS}`;
+        ctx.fillText(cleanRow, listX + numColW, ry);
         clearShadow(ctx);
         ctx.restore();
       });
@@ -368,7 +478,7 @@ function renderVelocitySceneContent(
         creators.stats,
         listX,
         listY,
-        isWide ? { ...layout, contentW: Math.round(layout.contentW * 0.5) } : layout,
+        isWide ? { ...layout, contentW: Math.round(layout.contentW * 0.52) } : layout,
         alpha * enter(0.18, 0.38),
         isAnimated,
         localP
@@ -386,7 +496,9 @@ function renderVelocitySceneContent(
       layout.marginX,
       layout.topY,
       layout.headingSz,
-      alpha * enter(0.05, 0.2)
+      alpha * enter(0.05, 0.2),
+      "left",
+      layout.contentW
     );
     const settleP = clamp01(localP / 0.32);
     const bigNum = isAnimated ? animateNumericText(dms?.title ?? "0", settleP) : dms?.title ?? "0";
@@ -399,25 +511,42 @@ function renderVelocitySceneContent(
       (k) => `800 ${k}px ${SANS}`
     );
 
+    const dmLeadW = isWide ? layout.contentW * 0.38 : layout.contentW;
+    const dmSub = dms?.stat ?? "";
+    const dmSubSz = fitSize(
+      ctx,
+      dmSub,
+      dmLeadW,
+      layout.bodySz,
+      Math.round(layout.bodySz * 0.7),
+      (k) => `600 ${k}px ${SANS}`
+    );
+
+    const bigY = hY + Math.round(bigSz * 1.0);
+    const dmSubY = bigY + Math.round(dmSubSz * 1.48);
+
     ctx.save();
     ctx.globalAlpha = alpha * enter(0.1, 0.28);
     applyTextShadow(ctx);
     ctx.fillStyle = WARM_GOLD;
     ctx.font = `800 ${bigSz}px ${SANS}`;
-    ctx.fillText(bigNum, layout.marginX, hY + Math.round(bigSz * 0.88));
+    ctx.fillText(bigNum, layout.marginX, bigY);
     ctx.fillStyle = MUTED;
-    ctx.font = `600 ${layout.bodySz}px ${SANS}`;
-    ctx.fillText(dms?.stat ?? "", layout.marginX, hY + Math.round(bigSz * 0.92 + layout.bodySz * 1.45));
+    ctx.font = `600 ${dmSubSz}px ${SANS}`;
+    ctx.fillText(dmSub, layout.marginX, dmSubY);
     clearShadow(ctx);
     ctx.restore();
 
     const statsY = isWide
       ? hY + Math.round(layout.statValSz * 0.85)
-      : hY + Math.round(bigSz * 1.05 + layout.bodySz * 2.2);
+      : dmSubY + Math.round(layout.statValSz * 1.45 + layout.headingSz * 0.35);
     const statsX = isWide ? layout.marginX + Math.round(layout.contentW * 0.44) : layout.marginX;
+    const dmStats = (dms?.stats ?? []).filter(
+      (s) => !/total\s*messages/i.test(s.label) && s.value !== (dms?.title ?? "").split(" ")[0]
+    );
     drawResponsiveStats(
       ctx,
-      dms?.stats ?? [],
+      dmStats.length > 0 ? dmStats : (dms?.stats ?? []),
       statsX,
       statsY,
       isWide ? { ...layout, contentW: Math.round(layout.contentW * 0.56) } : layout,
@@ -437,9 +566,12 @@ function renderVelocitySceneContent(
       layout.marginX,
       layout.topY,
       layout.headingSz,
-      alpha * enter(0.05, 0.2)
+      alpha * enter(0.05, 0.2),
+      "left",
+      layout.contentW
     );
-    const leadW = isWide ? layout.contentW * 0.46 : layout.contentW;
+    const rankSz = Math.round(layout.statLblSz * 1.15);
+    const leadW = isWide ? layout.contentW * 0.42 : layout.contentW;
     const leadSz = fitSize(
       ctx,
       searches?.title ?? "",
@@ -449,44 +581,67 @@ function renderVelocitySceneContent(
       (k) => `800 ${k}px ${SANS}`
     );
 
+    const subText = searches?.stat ?? "";
+    const subSz = fitSize(
+      ctx,
+      subText,
+      leadW,
+      layout.bodySz,
+      Math.round(layout.bodySz * 0.7),
+      (k) => `600 ${k}px ${SANS}`
+    );
+
+    const rankY = hY + Math.round(rankSz * 1.05);
+    const nameY = rankY + Math.round(leadSz * 1.02);
+    const subY = nameY + Math.round(subSz * 1.48);
+
     ctx.save();
     ctx.globalAlpha = alpha * enter(0.1, 0.3);
     applyTextShadow(ctx);
+    ctx.fillStyle = MUTED;
+    ctx.font = `700 ${rankSz}px ${SANS}`;
+    ctx.fillText("01", layout.marginX, rankY);
+
     ctx.fillStyle = WARM_GOLD;
     ctx.font = `800 ${leadSz}px ${SANS}`;
-    ctx.fillText(searches?.title ?? "", layout.marginX, hY + Math.round(leadSz * 0.92));
+    ctx.fillText(searches?.title ?? "", layout.marginX, nameY);
 
     ctx.fillStyle = MUTED;
-    ctx.font = `600 ${layout.bodySz}px ${SANS}`;
-    ctx.fillText(
-      searches?.stat ?? "",
-      layout.marginX,
-      hY + Math.round(leadSz * 0.92 + layout.bodySz * 1.45)
-    );
+    ctx.font = `600 ${subSz}px ${SANS}`;
+    ctx.fillText(subText, layout.marginX, subY);
     clearShadow(ctx);
     ctx.restore();
 
-    const listX = isWide ? layout.marginX + Math.round(layout.contentW * 0.5) : layout.marginX;
+    const listX = isWide ? layout.marginX + Math.round(layout.contentW * 0.48) : layout.marginX;
     const listY = isWide
       ? hY + Math.round(layout.listRowSz * 0.85)
-      : hY + Math.round(leadSz * 1.15 + layout.bodySz * 2.1);
+      : subY + Math.round(layout.listRowSz * 1.9 + layout.headingSz * 0.35);
 
     if (searches?.list && searches.list.length > 1) {
-      searches.list.slice(1, 5).forEach((row, idx) => {
-        const fittedRow = fitSize(
-          ctx,
-          row,
-          isWide ? layout.contentW * 0.48 : layout.contentW,
-          layout.listRowSz,
-          Math.round(layout.listRowSz * 0.7),
-          (k) => `600 ${k}px ${SANS}`
-        );
+      const rows = searches.list.slice(1, 5);
+      const numColW = Math.round(layout.listRowSz * 1.75);
+      const maxRowW = (isWide ? layout.contentW * 0.52 : layout.contentW) - numColW;
+      const cleanRows = rows.map((r) => r.replace(/^\s*(?:#?\d+[.):\s]+)?/, "").trim());
+      const uniformRowSz = cleanRows.reduce(
+        (acc, r) =>
+          Math.min(
+            acc,
+            fitSize(ctx, r, maxRowW, layout.listRowSz, Math.round(layout.listRowSz * 0.68), (k) => `600 ${k}px ${SANS}`)
+          ),
+        layout.listRowSz
+      );
+      cleanRows.forEach((cleanRow, idx) => {
+        const rankStr = String(idx + 2).padStart(2, "0");
+        const ry = listY + idx * Math.round(uniformRowSz * 1.62);
         ctx.save();
         ctx.globalAlpha = alpha * enter(0.18 + idx * 0.05, 0.36 + idx * 0.05);
         applyTextShadow(ctx);
+        ctx.fillStyle = WARM_GOLD;
+        ctx.font = `700 ${Math.round(uniformRowSz * 0.84)}px ${SANS}`;
+        ctx.fillText(rankStr, listX, ry);
         ctx.fillStyle = WHITE;
-        ctx.font = `600 ${fittedRow}px ${SANS}`;
-        ctx.fillText(row, listX, listY + idx * Math.round(layout.listRowSz * 1.45));
+        ctx.font = `600 ${uniformRowSz}px ${SANS}`;
+        ctx.fillText(cleanRow, listX + numColW, ry);
         clearShadow(ctx);
         ctx.restore();
       });
@@ -496,7 +651,7 @@ function renderVelocitySceneContent(
         searches.stats,
         listX,
         listY,
-        isWide ? { ...layout, contentW: Math.round(layout.contentW * 0.5) } : layout,
+        isWide ? { ...layout, contentW: Math.round(layout.contentW * 0.52) } : layout,
         alpha * enter(0.18, 0.38),
         isAnimated,
         localP
@@ -517,13 +672,14 @@ function renderVelocitySceneContent(
       Math.round(layout.leadTextSz * 0.58),
       (k) => `800 ${k}px ${SANS}`
     );
+    const titleY = layout.topY + Math.round(titleSz * 0.85);
     ctx.save();
     ctx.globalAlpha = alpha * enter(0.06, 0.25);
     ctx.textAlign = "center";
     applyTextShadow(ctx);
     ctx.fillStyle = WARM_GOLD;
     ctx.font = `800 ${titleSz}px ${SANS}`;
-    ctx.fillText(persona?.title ?? "", cx, layout.topY + Math.round(titleSz * 0.75));
+    ctx.fillText(persona?.title ?? "", cx, titleY);
 
     ctx.fillStyle = WHITE;
     ctx.font = `500 ${layout.bodySz}px ${SANS}`;
@@ -532,7 +688,7 @@ function renderVelocitySceneContent(
       ctx.fillText(
         line,
         cx,
-        layout.topY + Math.round(titleSz * 1.15 + layout.bodySz * 1.35 * (idx + 1))
+        titleY + Math.round(layout.bodySz * 1.45 * (idx + 1))
       );
     });
     clearShadow(ctx);
@@ -548,7 +704,9 @@ function renderVelocitySceneContent(
     layout.marginX,
     layout.topY,
     layout.headingSz,
-    alpha * enter(0.06, 0.24)
+    alpha * enter(0.06, 0.24),
+    "left",
+    layout.contentW
   );
   ctx.save();
   ctx.globalAlpha = alpha * enter(0.14, 0.3);
