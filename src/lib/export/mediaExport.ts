@@ -192,66 +192,73 @@ export function buildWrappedSlides(
       ],
       colors: ["#091540", "#1d4ed8", "#7c3aed"],
     },
-    {
-      eyebrow: "TOP LIKED CREATORS",
-      badge: "#1",
-      icon: "trophy",
-      title: hideNames
-        ? `${formatCompactCount(data.likesCount)} Likes`
-        : data.topLikedCreators[0]?.label ?? "Feed Explorer",
-      stat: hideNames
-        ? `${formatCompactCount(data.topLikedCreators[0]?.count ?? 0)} on #1 Creator`
-        : data.topLikedCreators[0]
-          ? `${formatCompactCount(data.topLikedCreators[0].count)} likes`
-          : `${formatCompactCount(data.likesCount)} likes`,
-      subtitle: hideNames
-        ? "Your total likes across posts and comments."
-        : "Accounts you double-tapped the most.",
-      ...(hideNames
-        ? {
-          stats: [
-            {
-              value: formatCompactCount(data.postLikesCount ?? data.likesCount),
-              label: "Post Likes",
-            },
-            {
-              value: formatCompactCount(data.commentLikesCount ?? 0),
-              label: "Comment Likes",
-            },
-            {
-              value: formatCompactCount(data.topLikedCreators[0]?.count ?? 0),
+    (() => {
+      const hasTopCreator = Boolean(data.topLikedCreators[0]);
+      const creatorLikesStats = [
+        {
+          value: formatCompactCount(data.postLikesCount ?? data.likesCount),
+          label: "Post Likes",
+        },
+        {
+          value: formatCompactCount(data.commentLikesCount ?? 0),
+          label: "Comment Likes",
+        },
+        hasTopCreator
+          ? {
+              value: formatCompactCount(data.topLikedCreators[0].count),
               label: "#1 Creator",
+            }
+          : {
+              value: formatCompactCount(data.commentsCount),
+              label: "Comments",
             },
-            {
-              value: formatCompactCount(data.savedCount),
-              label: "Saved Posts",
-            },
-          ],
-        }
-        : {
-          list: data.topLikedCreators
-            .slice(0, 5)
-            .map((c, i) => `${i + 1}. ${c.label} (${formatCompactCount(c.count)})`),
-        }),
-      colors: ["#022c22", "#0d9488", "#06b6d4"],
-    },
-    {
-      eyebrow: "TOP CHATS & SEARCHES",
-      badge: "06",
-      icon: "search",
-      title: hideNames
-        ? `${formatCompactCount(data.searchesCount)} Searches`
-        : data.topSearches[0]?.label
-          ? `"${data.topSearches[0].label}"`
-          : "Top Searches",
-      stat: hideNames
-        ? `${formatCompactCount(data.conversationsCount ?? data.topConversations.length)} Active Chats`
-        : `${formatCompactCount(data.searchesCount)} Total Searches`,
-      subtitle: hideNames
-        ? "Your search and inbox volume in numbers."
-        : "Your most searched topics.",
-      ...(hideNames
-        ? {
+        {
+          value: formatCompactCount(data.savedCount),
+          label: "Saved Posts",
+        },
+      ];
+
+      return {
+        eyebrow: "TOP LIKED CREATORS",
+        badge: "#1",
+        icon: "trophy" as const,
+        title: hideNames
+          ? `${formatCompactCount(data.likesCount)} Likes`
+          : data.topLikedCreators[0]?.label ?? `${formatCompactCount(data.likesCount)} Likes`,
+        stat: hideNames
+          ? hasTopCreator
+            ? `${formatCompactCount(data.topLikedCreators[0].count)} on #1 Creator`
+            : `${formatCompactCount(data.savedCount)} Saved Posts`
+          : data.topLikedCreators[0]
+            ? `${formatCompactCount(data.topLikedCreators[0].count)} likes`
+            : `${formatCompactCount(data.savedCount)} Saved Posts`,
+        subtitle: hideNames
+          ? "Your total likes across posts and comments."
+          : hasTopCreator
+            ? "Accounts you double-tapped the most."
+            : "Your total likes across posts and comments.",
+        ...(hideNames || data.topLikedCreators.length <= 1
+          ? {
+              stats: creatorLikesStats,
+            }
+          : {
+              list: data.topLikedCreators
+                .slice(0, 5)
+                .map((c, i) => `${i + 1}. ${c.label} (${formatCompactCount(c.count)})`),
+            }),
+        colors: ["#022c22", "#0d9488", "#06b6d4"] as [string, string, string],
+      };
+    })(),
+    (() => {
+      const hasSearches = data.searchesCount > 0 || data.topSearches.length > 0;
+      if (hideNames) {
+        return {
+          eyebrow: "TOP CHATS & SEARCHES",
+          badge: "06",
+          icon: "search" as const,
+          title: `${formatCompactCount(data.searchesCount)} Searches`,
+          stat: `${formatCompactCount(data.conversationsCount ?? data.topConversations.length)} Active Chats`,
+          subtitle: "Your search and inbox volume in numbers.",
           stats: [
             {
               value: formatCompactCount(data.accountSearchesCount ?? 0),
@@ -270,14 +277,77 @@ export function buildWrappedSlides(
               label: "Total DMs",
             },
           ],
-        }
-        : {
-          list: data.topSearches
-            .slice(0, 5)
-            .map((s, i) => `${i + 1}. ${s.label} (${formatCompactCount(s.count)}x)`),
-        }),
-      colors: ["#0c1445", "#0284c7", "#4f46e5"],
-    },
+          colors: ["#0c1445", "#0284c7", "#4f46e5"] as [string, string, string],
+        };
+      }
+      if (hasSearches) {
+        return {
+          eyebrow: "TOP CHATS & SEARCHES",
+          badge: "06",
+          icon: "search" as const,
+          title: data.topSearches[0]?.label
+            ? `"${data.topSearches[0].label}"`
+            : `${formatCompactCount(data.searchesCount)} Searches`,
+          stat: `${formatCompactCount(data.searchesCount)} Total Searches`,
+          subtitle: "Your most searched topics.",
+          ...(data.topSearches.length > 1
+            ? {
+                list: data.topSearches
+                  .slice(0, 5)
+                  .map((s, i) => `${i + 1}. ${s.label} (${formatCompactCount(s.count)}x)`),
+              }
+            : {
+                stats: [
+                  { value: formatCompactCount(data.accountSearchesCount ?? 0), label: "Accounts" },
+                  { value: formatCompactCount(data.keywordSearchesCount ?? data.searchesCount), label: "Keywords" },
+                  { value: formatCompactCount(data.conversationsCount ?? data.topConversations.length), label: "Active Chats" },
+                  { value: formatCompactCount(data.messagesCount), label: "Total DMs" },
+                ],
+              }),
+          colors: ["#0c1445", "#0284c7", "#4f46e5"] as [string, string, string],
+        };
+      }
+      if (data.topCommentedCreators.length > 0) {
+        return {
+          eyebrow: "TOP COMMENTED CREATORS",
+          badge: "06",
+          icon: "sparkles" as const,
+          title: data.topCommentedCreators[0].label,
+          stat: `${formatCompactCount(data.topCommentedCreators[0].count)} comments`,
+          subtitle: "Creators whose posts sparked your replies.",
+          ...(data.topCommentedCreators.length > 1
+            ? {
+                list: data.topCommentedCreators
+                  .slice(0, 5)
+                  .map((c, i) => `${i + 1}. ${c.label} (${formatCompactCount(c.count)})`),
+              }
+            : {
+                stats: [
+                  { value: formatCompactCount(data.commentsCount), label: "Comments" },
+                  { value: formatCompactCount(data.savedCount), label: "Saved Posts" },
+                  { value: formatCompactCount(data.mutualsCount), label: "Mutuals" },
+                  { value: formatCompactCount(data.storyInteractionsCount), label: "Story Taps" },
+                ],
+              }),
+          colors: ["#0c1445", "#0284c7", "#4f46e5"] as [string, string, string],
+        };
+      }
+      return {
+        eyebrow: "YOUR INNER CIRCLE",
+        badge: "06",
+        icon: "sparkles" as const,
+        title: `${formatCompactCount(data.mutualsCount)} Mutuals`,
+        stat: `${formatCompactCount(data.followersCount)} Followers`,
+        subtitle: "Your connections and story interactions.",
+        stats: [
+          { value: formatCompactCount(data.mutualsCount), label: "Mutuals" },
+          { value: formatCompactCount(data.followersCount), label: "Followers" },
+          { value: formatCompactCount(data.followingCount), label: "Following" },
+          { value: formatCompactCount(data.storyInteractionsCount), label: "Story Taps" },
+        ],
+        colors: ["#0c1445", "#0284c7", "#4f46e5"] as [string, string, string],
+      };
+    })(),
     {
       eyebrow: "YOUR IG CHARACTER",
       badge: "ID",
@@ -291,8 +361,12 @@ export function buildWrappedSlides(
           { value: formatCompactCount(data.messagesCount), label: "Total Messages" },
         ]
         : [
-          { value: data.topLikedCreators[0]?.label ?? "N/A", label: "Top Creator" },
-          { value: data.topConversations[0]?.label ?? "N/A", label: "Top Chat" },
+          data.topLikedCreators[0]?.label
+            ? { value: data.topLikedCreators[0].label, label: "Top Creator" }
+            : { value: formatCompactCount(data.likesCount), label: "Total Likes" },
+          data.topConversations[0]?.label
+            ? { value: data.topConversations[0].label, label: "Top Chat" }
+            : { value: formatCompactCount(data.messagesCount), label: "Total Messages" },
         ],
       colors: ["#09090b", "#701a75", "#4c1d95"],
     },
@@ -3179,7 +3253,7 @@ export async function downloadWrappedVideo(
           ? ABYSS_TOTAL_MS
           : getTotalVideoMs(slides.length);
 
-  const videoStream = canvas.captureStream(30);
+  const videoStream = canvas.captureStream(60);
   const withSfx = audioOptions?.withSfx ?? true;
   const audio =
     designId === "captured"
@@ -3230,7 +3304,7 @@ export async function downloadWrappedVideo(
         : "video/webm";
   const recorder = new MediaRecorder(combinedStream, {
     mimeType,
-    videoBitsPerSecond: 6_000_000,
+    videoBitsPerSecond: 8_000_000,
     audioBitsPerSecond: 128_000,
   });
   const chunks: Blob[] = [];
@@ -3242,16 +3316,14 @@ export async function downloadWrappedVideo(
     recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
   });
 
-  recorder.start(1000);
+  recorder.start();
 
   const start = performance.now();
   let lastReportedPct = -1;
-  let lastFrameAt = 0;
-  const frameIntervalMs = 1000 / 30;
 
   await new Promise<void>((resolve) => {
-    const tick = (now: number) => {
-      const elapsed = now - start;
+    const tick = () => {
+      const elapsed = performance.now() - start;
       if (elapsed >= totalMs) {
         if (designId === "captured") {
           drawSlideToCanvas(canvas, slides, 8, ratio, 1, designId);
@@ -3265,29 +3337,26 @@ export async function downloadWrappedVideo(
         return;
       }
 
-      if (now - lastFrameAt >= frameIntervalMs) {
-        lastFrameAt = now;
-        if (designId === "captured") {
-          const { sceneIndex, sceneProgress } = getCapturedAtMs(elapsed);
-          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
-        } else if (designId === "mercury") {
-          const { sceneIndex, sceneProgress } = getMercuryAtMs(elapsed);
-          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
-        } else if (designId === "abyss") {
-          const { sceneIndex, sceneProgress } = getAbyssAtMs(elapsed);
-          drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
-        } else {
-          const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
-            elapsed,
-            slides.length
-          );
-          drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
-        }
-        const pct = Math.min(99, Math.round((elapsed / totalMs) * 100));
-        if (pct !== lastReportedPct) {
-          lastReportedPct = pct;
-          onProgress?.(pct);
-        }
+      if (designId === "captured") {
+        const { sceneIndex, sceneProgress } = getCapturedAtMs(elapsed);
+        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+      } else if (designId === "mercury") {
+        const { sceneIndex, sceneProgress } = getMercuryAtMs(elapsed);
+        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+      } else if (designId === "abyss") {
+        const { sceneIndex, sceneProgress } = getAbyssAtMs(elapsed);
+        drawSlideToCanvas(canvas, slides, sceneIndex, ratio, sceneProgress, designId);
+      } else {
+        const { slideIndex: slideIdx, slideProgress } = getChapterAtMs(
+          elapsed,
+          slides.length
+        );
+        drawSlideToCanvas(canvas, slides, slideIdx, ratio, slideProgress, designId);
+      }
+      const pct = Math.min(99, Math.round((elapsed / totalMs) * 100));
+      if (pct !== lastReportedPct) {
+        lastReportedPct = pct;
+        onProgress?.(pct);
       }
       requestAnimationFrame(tick);
     };

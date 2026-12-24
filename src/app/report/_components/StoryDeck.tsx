@@ -58,25 +58,25 @@ const RATIO_OPTIONS: Array<{
     {
       id: "wide",
       label: "Wide",
-      frameClass: "w-full max-w-full max-h-full aspect-4/3",
+      frameClass: "w-full max-w-[453px] sm:max-w-[693px] aspect-4/3",
       fullscreenClass: "h-[82vh] max-w-[94vw] aspect-4/3",
     },
     {
       id: "9:16",
       label: "Story 9:16",
-      frameClass: "h-full max-h-full max-w-full aspect-9/16",
+      frameClass: "h-full aspect-9/16",
       fullscreenClass: "h-[92vh] max-w-[94vw] aspect-9/16",
     },
     {
       id: "4:5",
       label: "Reel 4:5",
-      frameClass: "h-full max-h-full max-w-full aspect-4/5",
+      frameClass: "h-full aspect-4/5",
       fullscreenClass: "h-[90vh] max-w-[94vw] aspect-4/5",
     },
     {
       id: "1:1",
       label: "Square 1:1",
-      frameClass: "h-full max-h-full max-w-full aspect-square",
+      frameClass: "h-full max-w-full aspect-square",
       fullscreenClass: "h-[88vh] max-w-[94vw] aspect-square",
     },
   ];
@@ -684,7 +684,7 @@ export function StoryDeck({
           <canvas
             ref={canvasRef}
             onClick={togglePlay}
-            className={`h-full w-full object-contain cursor-pointer transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isSwitching ? "opacity-55 scale-[0.985] blur-[2px]" : "opacity-100 scale-100 blur-0"}`}
+            className={`h-full w-full object-fill cursor-pointer transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isSwitching ? "opacity-55 scale-[0.985] blur-[2px]" : "opacity-100 scale-100 blur-0"}`}
           />
 
           {/* Centered Play Button Overlay when paused */}
