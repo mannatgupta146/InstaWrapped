@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, Loader2, UploadCloud } from "lucide-react";
 import { AppShell, Button } from "@/components";
 import { VIDEO_DESIGNS, type VideoDesignId } from "@/lib/export/mediaExport";
 import {
+  fetchReelsFeedDeduped,
   getLastReelsViewState,
   getReelsCacheEntry,
   isReelsCacheStale,
@@ -17,39 +18,55 @@ import type { CommunityReel } from "@/lib/reels/types";
 import { ReelPreviewCard } from "./_components/ReelPreviewCard";
 
 export default function ReelsPage() {
-  const initialView = getLastReelsViewState();
-  const initialCache = getReelsCacheEntry(initialView.filter);
-
-  const [filter, setFilter] = useState<ReelsFilterKey>(initialView.filter);
-  const [items, setItems] = useState<CommunityReel[]>(initialCache?.items ?? []);
-  const [totalCount, setTotalCount] = useState<number>(initialCache?.totalCount ?? 0);
-  const [hasMore, setHasMore] = useState<boolean>(initialCache?.hasMore ?? false);
-  const [nextOffset, setNextOffset] = useState<number | null>(initialCache?.nextOffset ?? null);
+  const [filter, setFilter] = useState<ReelsFilterKey>("all");
+  const [items, setItems] = useState<CommunityReel[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [hasMore, setHasMore] = useState<boolean>(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(!initialCache);
-  const [activeIndex, setActiveIndex] = useState<number>(
-    initialCache ? Math.min(initialView.activeIndex, Math.max(0, initialCache.items.length - 1)) : 0
-  );
+  const [loading, setLoading] = useState<boolean>(true);
+  const [activeIndex, setActiveIndex] = useState<number>(0);
   const [muted, setMuted] = useState<boolean>(true);
   const reelStageRef = useRef<HTMLDivElement | null>(null);
   const reelScrollerRef = useRef<HTMLDivElement | null>(null);
   const wheelLockRef = useRef<number>(0);
   const stageTransitionUntilRef = useRef<number>(0);
   const restoredScrollRef = useRef<boolean>(false);
+  const hydratedRef = useRef<boolean>(false);
+
+  // Hydrate synchronously before paint from sessionStorage/memory cache (no SSR mismatch, no reload flash)
+  useLayoutEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    const savedView = getLastReelsViewState();
+    const cached = getReelsCacheEntry(savedView.filter);
+    if (savedView.filter !== "all") {
+      setFilter(savedView.filter);
+    }
+    if (cached) {
+      setItems(cached.items);
+      setTotalCount(cached.totalCount);
+      setHasMore(cached.hasMore);
+      setNextOffset(cached.nextOffset);
+      setLoading(false);
+      const clampedIdx = Math.min(savedView.activeIndex, Math.max(0, cached.items.length - 1));
+      setActiveIndex(clampedIdx);
+      if (clampedIdx > 0 && !restoredScrollRef.current) {
+        restoredScrollRef.current = true;
+        requestAnimationFrame(() => {
+          const target = reelScrollerRef.current?.querySelector<HTMLElement>(
+            `[data-reel-index="${clampedIdx}"]`
+          );
+          target?.scrollIntoView({ behavior: "instant", block: "center" });
+        });
+      }
+    }
+  }, []);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     setLastReelsViewState(filter, activeIndex);
   }, [filter, activeIndex]);
-
-  useEffect(() => {
-    if (restoredScrollRef.current || !initialCache || initialView.activeIndex <= 0) return;
-    restoredScrollRef.current = true;
-    const target = reelScrollerRef.current?.querySelector<HTMLElement>(
-      `[data-reel-index="${Math.min(initialView.activeIndex, Math.max(0, initialCache.items.length - 1))}"]`
-    );
-    target?.scrollIntoView({ behavior: "instant", block: "center" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,34 +91,15 @@ export default function ReelsPage() {
       }
     }
 
-    const params = new URLSearchParams({ limit: "10", offset: "0" });
-    if (filter !== "all") params.set("designId", filter);
-    fetch(`/api/reels?${params.toString()}`)
-      .then((res) => res.json())
-      .then(
-        (data: {
-          items?: CommunityReel[];
-          totalCount?: number;
-          hasMore?: boolean;
-          nextOffset?: number | null;
-        }) => {
-          if (cancelled) return;
-          const nextItems = Array.isArray(data.items) ? data.items : [];
-          const nextTotal = typeof data.totalCount === "number" ? data.totalCount : 0;
-          const nextHasMore = Boolean(data.hasMore);
-          const nextOff = typeof data.nextOffset === "number" ? data.nextOffset : null;
-          setItems(nextItems);
-          setTotalCount(nextTotal);
-          setHasMore(nextHasMore);
-          setNextOffset(nextOff);
-          setReelsCacheEntry(filter, {
-            items: nextItems,
-            totalCount: nextTotal,
-            hasMore: nextHasMore,
-            nextOffset: nextOff,
-          });
-        }
-      )
+    fetchReelsFeedDeduped(filter, 10, 0)
+      .then((data) => {
+        if (cancelled) return;
+        setItems(data.items);
+        setTotalCount(data.totalCount);
+        setHasMore(data.hasMore);
+        setNextOffset(data.nextOffset);
+        setReelsCacheEntry(filter, data);
+      })
       .catch(() => {
         if (!cancelled && !cached) setItems([]);
       })
@@ -120,38 +118,26 @@ export default function ReelsPage() {
 
     let cancelled = false;
     setLoadingMore(true);
-    const params = new URLSearchParams({
-      limit: "10",
-      offset: String(nextOffset),
-    });
-    if (filter !== "all") params.set("designId", filter);
-
-    fetch(`/api/reels?${params.toString()}`)
-      .then((res) => res.json())
-      .then(
-        (data: {
-          items?: CommunityReel[];
-          hasMore?: boolean;
-          nextOffset?: number | null;
-        }) => {
-          if (cancelled) return;
-          const incoming = Array.isArray(data.items) ? data.items : [];
-          const nextHasMore = Boolean(data.hasMore);
-          const nextOff = typeof data.nextOffset === "number" ? data.nextOffset : null;
-          if (incoming.length > 0) {
-            setItems((prev) => {
-              const seen = new Set(prev.map((r) => r.id));
-              const merged = [...prev, ...incoming.filter((r) => !seen.has(r.id))];
-              setReelsCacheEntry(filter, {
-                items: merged,
-                totalCount,
-                hasMore: nextHasMore,
-                nextOffset: nextOff,
-              });
-              return merged;
+    fetchReelsFeedDeduped(filter, 10, nextOffset)
+      .then((data) => {
+        if (cancelled) return;
+        const incoming = data.items;
+        const nextHasMore = data.hasMore;
+        const nextOff = data.nextOffset;
+        if (incoming.length > 0) {
+          setItems((prev) => {
+            const seen = new Set(prev.map((r) => r.id));
+            const merged = [...prev, ...incoming.filter((r) => !seen.has(r.id))];
+            setReelsCacheEntry(filter, {
+              items: merged,
+              totalCount,
+              hasMore: nextHasMore,
+              nextOffset: nextOff,
             });
-          }
-          setHasMore(nextHasMore);
+            return merged;
+          });
+        }
+        setHasMore(nextHasMore);
           setNextOffset(nextOff);
         }
       )

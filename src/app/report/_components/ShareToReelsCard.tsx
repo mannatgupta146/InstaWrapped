@@ -5,6 +5,11 @@ import Link from "next/link";
 import { ArrowRight, Check, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components";
 import { VIDEO_DESIGNS, type VideoDesignId } from "@/lib/export/mediaExport";
+import {
+  checkUsernamePublishedCached,
+  invalidateReelsClientCache,
+  setUsernamePublishedCache,
+} from "@/lib/reels/clientCache";
 import type { WrappedReportData } from "@/types";
 
 interface ShareToReelsCardProps {
@@ -41,10 +46,9 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
   useEffect(() => {
     let cancelled = false;
     if (!data.username) return;
-    fetch(`/api/reels?checkUsername=${encodeURIComponent(data.username)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { exists?: boolean } | null) => {
-        if (!cancelled && json?.exists) {
+    checkUsernamePublishedCached(data.username)
+      .then((exists) => {
+        if (!cancelled && exists) {
           setAlreadyPublished(true);
         }
       })
@@ -131,6 +135,8 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
         }
       }
       setShared(true);
+      invalidateReelsClientCache();
+      setUsernamePublishedCache(data.username, true);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -162,6 +168,8 @@ export function ShareToReelsCard({ data, designId }: ShareToReelsCardProps) {
       setDeleteToken(null);
       setShared(false);
       setAlreadyPublished(false);
+      invalidateReelsClientCache();
+      setUsernamePublishedCache(data.username, false);
       try {
         localStorage.removeItem(tokenStorageKey);
       } catch {

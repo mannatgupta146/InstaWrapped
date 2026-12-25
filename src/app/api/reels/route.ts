@@ -220,7 +220,10 @@ export async function GET(request: Request) {
   const checkUsername = searchParams.get("checkUsername");
   if (checkUsername) {
     const exists = await hasPublishedReelForUsername(checkUsername);
-    return NextResponse.json({ exists });
+    return NextResponse.json(
+      { exists },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   const rawDesign = searchParams.get("designId");
@@ -236,7 +239,11 @@ export async function GET(request: Request) {
     Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(50, rawLimit) : undefined;
 
   const result = await listCommunityReels(filter, { offset, limit });
-  return NextResponse.json(result);
+  return NextResponse.json(result, {
+    headers: {
+      "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+    },
+  });
 }
 
 export async function POST(request: Request) {

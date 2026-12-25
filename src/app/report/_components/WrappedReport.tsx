@@ -16,6 +16,11 @@ import {
 import { useWrapped } from "@/hooks/useWrapped";
 import type { VideoDesignId } from "@/lib/export/mediaExport";
 import { formatCompactCount } from "@/lib/formatters";
+import {
+  checkUsernamePublishedCached,
+  invalidateReelsClientCache,
+  setUsernamePublishedCache,
+} from "@/lib/reels/clientCache";
 import type { WrappedReportData } from "@/types";
 import { ScratchCard } from "./ScratchCard";
 import { ShareToReelsCard } from "./ShareToReelsCard";
@@ -49,10 +54,9 @@ export function WrappedReport({
   useEffect(() => {
     if (!confirmDeleteOpen || isDemo) return;
     let cancelled = false;
-    fetch(`/api/reels?checkUsername=${encodeURIComponent(data.username)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { exists?: boolean } | null) => {
-        if (!cancelled) setHasPublishedReel(Boolean(json?.exists));
+    checkUsernamePublishedCached(data.username)
+      .then((exists) => {
+        if (!cancelled) setHasPublishedReel(exists);
       })
       .catch(() => {
         // fallback to checking local token existence
@@ -87,6 +91,8 @@ export function WrappedReport({
             deleteToken: token,
           }),
         }).catch(() => {});
+        invalidateReelsClientCache();
+        setUsernamePublishedCache(data.username, false);
         try {
           localStorage.removeItem(tokenStorageKey);
         } catch {
