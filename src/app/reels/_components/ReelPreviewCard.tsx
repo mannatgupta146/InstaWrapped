@@ -418,7 +418,7 @@ export function ReelPreviewCard({
   const initials = reel.username.slice(0, 2).toUpperCase();
 
   return (
-    <div className="flex h-full w-full items-center justify-center gap-4">
+    <div className="flex h-full w-full items-end justify-center gap-4">
       <div
         onClick={() => setIsPlaying((v) => !v)}
         className="relative aspect-9/16 h-full max-h-full max-w-full w-auto overflow-hidden rounded-xl bg-black ring-1 ring-black/10 dark:ring-white/10 cursor-pointer select-none group"
