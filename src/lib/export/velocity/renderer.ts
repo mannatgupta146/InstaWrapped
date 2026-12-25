@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { preloadVelocityAudio } from "./audio";
 import { getVelocityTransitionState, VELOCITY_TOTAL_MS } from "./timeline";
 
 const CAR_MODEL_PATH = "/velocity/models/ferrari.glb";
@@ -1000,7 +1001,9 @@ export function preloadVelocityAssets(): Promise<void> {
     );
   });
 
-  preloadPromise = Promise.all([hdriLoad, carLoad]).then(() => undefined);
+  preloadPromise = Promise.all([hdriLoad, carLoad, preloadVelocityAudio()]).then(
+    () => undefined
+  );
   return preloadPromise;
 }
 
