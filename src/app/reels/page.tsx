@@ -271,7 +271,7 @@ export default function ReelsPage() {
           </h1>
           <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
             {totalCount > 0
-              ? `${totalCount.toLocaleString("en-US")} Wrappeds shared by the community. Preview any template and use it for yours.`
+              ? `${totalCount.toLocaleString("en-US")} ${totalCount === 1 ? "Wrapped" : "Wrappeds"} shared by the community. Preview any template and use it for yours.`
               : "Preview community Wrappeds across all templates."}
           </p>
         </div>
@@ -346,7 +346,7 @@ export default function ReelsPage() {
       ) : (
         <div
           ref={reelStageRef}
-          className="flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] sm:h-dvh items-center justify-center gap-4 -mb-8 sm:-mb-12"
+          className="flex h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] sm:h-dvh items-center justify-center gap-4 -mb-4 sm:-mb-12"
         >
           <div
             ref={reelScrollerRef}
@@ -355,13 +355,13 @@ export default function ReelsPage() {
               if (!stage) return;
               const stageTop = Math.max(
                 0,
-                stage.getBoundingClientRect().top + window.scrollY
+                stage.getBoundingClientRect().top + window.scrollY - 56
               );
               if (window.scrollY < stageTop - 24) {
                 window.scrollTo({ top: stageTop, behavior: "smooth" });
               }
             }}
-            className="flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] sm:h-dvh w-full flex-1 flex-col gap-4 sm:gap-6 overflow-y-auto py-2 sm:py-4 snap-y snap-mandatory scrollbar-none overscroll-y-auto touch-pan-y"
+            className="flex h-full w-full flex-1 flex-col gap-4 sm:gap-6 overflow-y-auto py-1 sm:py-4 snap-y snap-mandatory scrollbar-none overscroll-y-auto touch-pan-y"
           >
             {items.map((reel, idx) => {
               const shouldMount = Math.abs(idx - activeIndex) <= 1;
@@ -369,7 +369,7 @@ export default function ReelsPage() {
                 <div
                   key={reel.id}
                   data-reel-index={idx}
-                  className="h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] sm:h-[calc(100dvh-2rem)] max-h-225 min-h-115 w-full shrink-0 snap-center snap-always"
+                  className="h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] sm:h-[calc(100dvh-2rem)] max-h-225 min-h-96 w-full shrink-0 snap-center snap-always"
                 >
                   {shouldMount ? (
                     <ReelPreviewCard
@@ -377,6 +377,21 @@ export default function ReelsPage() {
                       isActive={idx === activeIndex}
                       muted={muted}
                       onToggleMute={() => setMuted((v) => !v)}
+                      onUnpublished={(reelId) => {
+                        const nextItems = items.filter((item) => item.id !== reelId);
+                        const nextTotal = Math.max(0, totalCount - 1);
+                        setItems(nextItems);
+                        setTotalCount(nextTotal);
+                        setActiveIndex((prev) =>
+                          Math.min(prev, Math.max(0, nextItems.length - 1))
+                        );
+                        setReelsCacheEntry(filter, {
+                          items: nextItems,
+                          totalCount: nextTotal,
+                          hasMore,
+                          nextOffset,
+                        });
+                      }}
                     />
                   ) : (
                     <div className="mx-auto h-full aspect-9/16 max-w-full rounded-xl bg-black/10 dark:bg-white/5" />

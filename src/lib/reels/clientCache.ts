@@ -16,6 +16,7 @@ const USERNAME_CHECK_TTL_MS = 120_000; // 2m client cache for publish status
 const STORAGE_CACHE_KEY = "instawrapped_reels_cache_v1";
 const STORAGE_VIEW_KEY = "instawrapped_reels_view_v1";
 const STORAGE_USER_CHECK_KEY = "instawrapped_reels_user_check_v1";
+const STORAGE_DIRTY_UNTIL_KEY = "instawrapped_reels_dirty_until_v1";
 
 const reelsFeedCache = new Map<ReelsFilterKey, ReelsCacheEntry>();
 const inFlightFeedRequests = new Map<
@@ -34,6 +35,7 @@ const inFlightUsernameChecks = new Map<string, Promise<boolean>>();
 let lastFilter: ReelsFilterKey = "all";
 let lastActiveIndex = 0;
 let hydratedFromStorage = false;
+let cdnBypassUntil = 0;
 
 function hydrateFromSessionStorage(): void {
   if (hydratedFromStorage || typeof window === "undefined") return;
@@ -70,6 +72,11 @@ function hydrateFromSessionStorage(): void {
           usernameCheckCache.set(k, v);
         }
       }
+    }
+    const rawDirty = window.sessionStorage.getItem(STORAGE_DIRTY_UNTIL_KEY);
+    if (rawDirty) {
+      const parsedDirty = Number(rawDirty);
+      if (Number.isFinite(parsedDirty)) cdnBypassUntil = parsedDirty;
     }
   } catch {
     // Ignore storage read errors in restricted contexts
@@ -130,6 +137,7 @@ export function fetchReelsFeedDeduped(
   hasMore: boolean;
   nextOffset: number | null;
 }> {
+  hydrateFromSessionStorage();
   const params = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
@@ -140,7 +148,12 @@ export function fetchReelsFeedDeduped(
   const existing = inFlightFeedRequests.get(queryKey);
   if (existing) return existing;
 
-  const req = fetch(`/api/reels?${queryKey}`)
+  const bypassCdn = Date.now() < cdnBypassUntil;
+  const fetchUrl = bypassCdn
+    ? `/api/reels?${queryKey}&_t=${Date.now()}`
+    : `/api/reels?${queryKey}`;
+
+  const req = fetch(fetchUrl)
     .then((res) => res.json())
     .then(
       (data: {
@@ -228,10 +241,15 @@ export function setLastReelsViewState(
 export function invalidateReelsClientCache(): void {
   reelsFeedCache.clear();
   usernameCheckCache.clear();
+  cdnBypassUntil = Date.now() + 35_000;
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem(STORAGE_CACHE_KEY);
     window.sessionStorage.removeItem(STORAGE_USER_CHECK_KEY);
+    window.sessionStorage.setItem(
+      STORAGE_DIRTY_UNTIL_KEY,
+      String(cdnBypassUntil)
+    );
   } catch {
     // Ignore storage errors
   }

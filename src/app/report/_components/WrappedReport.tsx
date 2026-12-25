@@ -45,6 +45,7 @@ export function WrappedReport({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [hasPublishedReel, setHasPublishedReel] = useState(false);
   const [deletingData, setDeletingData] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const tokenStorageKey = `instawrapped-reel-token:${data.username
     .trim()
@@ -53,20 +54,21 @@ export function WrappedReport({
 
   useEffect(() => {
     if (!confirmDeleteOpen || isDemo) return;
+    setDeleteError(null);
     let cancelled = false;
+    let hasToken = false;
+    try {
+      hasToken = Boolean(localStorage.getItem(tokenStorageKey));
+    } catch {
+      hasToken = false;
+    }
+    setHasPublishedReel(hasToken);
     checkUsernamePublishedCached(data.username)
       .then((exists) => {
-        if (!cancelled) setHasPublishedReel(exists);
+        if (!cancelled) setHasPublishedReel(exists && hasToken);
       })
       .catch(() => {
-        // fallback to checking local token existence
-        try {
-          if (!cancelled) {
-            setHasPublishedReel(Boolean(localStorage.getItem(tokenStorageKey)));
-          }
-        } catch {
-          // ignore
-        }
+        if (!cancelled) setHasPublishedReel(hasToken);
       });
     return () => {
       cancelled = true;
@@ -75,6 +77,7 @@ export function WrappedReport({
 
   const handleConfirmDelete = async () => {
     setDeletingData(true);
+    setDeleteError(null);
     try {
       let token: string | null = null;
       try {
@@ -83,14 +86,24 @@ export function WrappedReport({
         token = null;
       }
       if (token) {
-        await fetch("/api/reels", {
+        const res = await fetch("/api/reels", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             username: data.username,
             deleteToken: token,
           }),
-        }).catch(() => {});
+        });
+        if (!res.ok && res.status !== 404) {
+          const payload = (await res.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          setDeleteError(
+            payload.error ||
+              "Could not unpublish your Reel right now. Please try again."
+          );
+          return;
+        }
         invalidateReelsClientCache();
         setUsernamePublishedCache(data.username, false);
         try {
@@ -99,10 +112,14 @@ export function WrappedReport({
           // ignore
         }
       }
-    } finally {
-      setDeletingData(false);
       setConfirmDeleteOpen(false);
       onReset();
+    } catch {
+      setDeleteError(
+        "Network error while unpublishing your Reel. Please try again."
+      );
+    } finally {
+      setDeletingData(false);
     }
   };
 
@@ -295,6 +312,11 @@ export function WrappedReport({
                   ? `This will remove your saved Wrap from this device and unpublish @${data.username}'s Reel from Wrapped Reels.`
                   : "This will permanently remove your saved Wrap from this device. You can re-upload your export anytime."}
               </p>
+              {deleteError && (
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                  {deleteError}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2.5">

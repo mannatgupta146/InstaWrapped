@@ -9,12 +9,17 @@ import {
   Music,
   Play,
   Send,
+  Trash2,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { anonymizeReportData } from "@/lib/analytics/anonymize";
 import { useWrapped } from "@/hooks/useWrapped";
 import { formatCompactCount } from "@/lib/formatters";
+import {
+  invalidateReelsClientCache,
+  setUsernamePublishedCache,
+} from "@/lib/reels/clientCache";
 import {
   ABYSS_TOTAL_MS,
   CAPTURED_TOTAL_MS,
@@ -46,6 +51,7 @@ interface ReelPreviewCardProps {
   isActive?: boolean;
   muted?: boolean;
   onToggleMute?: () => void;
+  onUnpublished?: (reelId: string) => void;
 }
 
 export function ReelPreviewCard({
@@ -53,6 +59,7 @@ export function ReelPreviewCard({
   isActive = true,
   muted: controlledMuted,
   onToggleMute,
+  onUnpublished,
 }: ReelPreviewCardProps) {
   const router = useRouter();
   const { wrappedReport } = useWrapped();
@@ -64,6 +71,49 @@ export function ReelPreviewCard({
     reel.report?.avatarUrl ?? null
   );
   const [avatarError, setAvatarError] = useState(false);
+  const [ownerToken, setOwnerToken] = useState<string | null>(null);
+  const [unpublishing, setUnpublishing] = useState(false);
+
+  const cleanUser = reel.username.trim().replace(/^@+/, "").toLowerCase();
+  const tokenStorageKey = `instawrapped-reel-token:${cleanUser}`;
+
+  useEffect(() => {
+    try {
+      setOwnerToken(localStorage.getItem(tokenStorageKey));
+    } catch {
+      setOwnerToken(null);
+    }
+  }, [tokenStorageKey]);
+
+  const handleUnpublish = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!ownerToken || unpublishing) return;
+    setUnpublishing(true);
+    try {
+      const res = await fetch("/api/reels", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: reel.username,
+          deleteToken: ownerToken,
+        }),
+      });
+      if (!res.ok && res.status !== 404) {
+        return;
+      }
+      setOwnerToken(null);
+      try {
+        localStorage.removeItem(tokenStorageKey);
+      } catch {
+        // ignore storage errors
+      }
+      invalidateReelsClientCache();
+      setUsernamePublishedCache(reel.username, false);
+      onUnpublished?.(reel.id);
+    } finally {
+      setUnpublishing(false);
+    }
+  };
 
   useEffect(() => {
     if (reel.report?.avatarUrl) {
@@ -368,13 +418,13 @@ export function ReelPreviewCard({
   const initials = reel.username.slice(0, 2).toUpperCase();
 
   return (
-    <div className="flex h-full w-full items-end justify-center gap-4">
+    <div className="flex h-full w-full items-center justify-center gap-4">
       <div
         onClick={() => setIsPlaying((v) => !v)}
-        className="relative h-full aspect-9/16 max-w-full overflow-hidden rounded-xl bg-black ring-1 ring-black/10 dark:ring-white/10 cursor-pointer select-none group"
+        className="relative aspect-9/16 h-full max-h-full max-w-full w-auto overflow-hidden rounded-xl bg-black ring-1 ring-black/10 dark:ring-white/10 cursor-pointer select-none group"
       >
-        {/* Full-bleed 9:16 Canvas */}
-        <canvas ref={canvasRef} className="h-full w-full object-cover" />
+        {/* Full 9:16 Canvas without horizontal cropping on narrow mobile viewports */}
+        <canvas ref={canvasRef} className="h-full w-full object-contain" />
 
         {/* Top-Right Transparent Mute/Unmute */}
         <div className="absolute right-3.5 top-3.5 z-20">
@@ -482,6 +532,18 @@ export function ReelPreviewCard({
             >
               Use Template
             </button>
+            {ownerToken && (
+              <button
+                type="button"
+                disabled={unpublishing}
+                onClick={handleUnpublish}
+                title="Unpublish your Reel"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-400/60 bg-red-500/25 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-red-500/45 transition-colors cursor-pointer backdrop-blur-xs disabled:opacity-50"
+              >
+                <Trash2 className="h-3 w-3" />
+                <span>{unpublishing ? "Removing..." : "Unpublish"}</span>
+              </button>
+            )}
           </div>
 
           <p className="text-xs text-white/90 leading-snug">
