@@ -1,57 +1,82 @@
-# Instagram Wrapped Generator
+# InstaWrapped
 
-Create an Instagram Wrapped report from a public username lookup or from your Instagram data export ZIP.
+**Live App:** [https://insta-wrapped-eight.vercel.app/](https://insta-wrapped-eight.vercel.app/)
+
+Turn your official Instagram data export (`.zip`, files, or folder) or a public username lookup into an interactive, Spotify-Wrapped-style year-in-review with 3D/cinematic `.webm` video exports, Poster Studio graphics, Summary Posters, and an optional public Reels feed.
+
+---
 
 ## Features
-- Public username lookup with multiple fetch routes
-- Upload the whole Instagram export ZIP, no unzipping needed
-- Large ZIP handling, media files are skipped
-- Followers, following, likes, saved, comments, messages, searches and story interaction stats
-- Top creators, top conversations, not following back list
-- Light and black theme
-- Step by step guide to download Instagram data
 
-## Run locally
-Option 1, no install:
-Open index.html in a browser. Some fetch routes may behave differently from file URLs, so a local server is better.
+- **100% Client-Side Export Parsing:** Upload your Instagram export `.zip`, extracted files, or folder. Media files (`.jpg`, `.mp4`, etc.) are automatically skipped so multi-GB archives parse quickly in the browser using `@zip.js/zip.js` and `jszip`. Supports both **JSON** and **HTML** Instagram exports, with year filtering (`All Time`, `2026`, `2025`, `2024`).
+- **5 Cinematic Video Themes (`Wide`, `Story 9:16`, `Reel 4:5`, `Square 1:1`):**
+  - **Universe · Cosmic:** Parallax starfield, celestial horizon, and meteor-asteroid collision.
+  - **Journey · Unfolded:** Minimalist high-contrast motion graphics with synchronized synth-pop audio.
+  - **Mercury · Liquid:** Real-time Three.js SDF liquid-chrome morphing sculpture.
+  - **Abyss · Ocean:** Deep-ocean descent with real-footage backdrop and buoyant water-droplet stats.
+  - **Velocity · Road Trip:** Real-time Three.js PBR 3D mountain highway road trip (`ferrari.glb` + HDRI lighting) with an original instrumental soundtrack.
+- **Poster Studio & Summary Poster:** Generate shareable high-resolution PNG posters with customizable categories, color styles, 3D background shapes, item counts, and Instagram aspect ratios.
+- **24 IG Characters & Deep Breakdown:** Interactive foil scratch card (`ScratchCard`), monthly/hourly activity graphs, DM deep dive, top liked/saved/commented creators, searchable Followers / Following / Not Following Back lists, and search history insights.
+- **Public Reels (`/reels`):** Optionally publish and browse community Wrapped Reels with per-user `deleteToken` ownership isolation (stored in MongoDB).
+- **Public Username Lookup (`/search`):** Look up public Instagram profiles via `/api/profile` with fallback routes and paste fallback.
+- **Light & Black (AMOLED) Themes:** Authentic Instagram Web UI with `Hide Names` privacy toggle.
 
-Option 2, local server:
-```bash
-npx serve .
-```
-Then open the local URL shown in terminal.
+---
 
-## Deploy on Vercel
-1. Push this folder to GitHub.
-2. Go to vercel.com, Add New Project, import the repo.
-3. Framework preset: Other. Build command: leave empty. Output directory: leave empty or set to .
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router, Turbopack)
+- **Language:** TypeScript + React 19
+- **Styling:** Tailwind CSS v4 (`@tailwindcss/postcss`)
+- **3D & Media:** Three.js (`three`), HTML5 Canvas 2D, Web Audio API, `MediaRecorder` (`video/webm`)
+- **Parsing & Validation:** `@zip.js/zip.js`, `jszip`, `zod`
+- **Database (Public Reels):** MongoDB (`mongodb`)
+
+---
+
+## Run Locally
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables:**
+   Create `.env.local` in the project root:
+   ```env
+   MONGODB_URI=your_mongodb_connection_string
+   ```
+   *(Optional if you only test local ZIP parsing, demo mode, and exports; required for `/reels` persistence.)*
+
+3. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000).
+
+4. **Production build & verification:**
+   ```bash
+   npm run build
+   npm run lint
+   ```
+
+---
+
+## Deployment (Vercel)
+
+Deployed on Vercel at **[https://insta-wrapped-eight.vercel.app/](https://insta-wrapped-eight.vercel.app/)**.
+
+To deploy your own instance:
+1. Push the repository to GitHub.
+2. Import the project in [Vercel](https://vercel.com) (Next.js preset is detected automatically).
+3. Add `MONGODB_URI` in **Project Settings → Environment Variables**.
 4. Deploy.
 
-## Deploy on Netlify
-1. Push to GitHub, import in Netlify, or drag this folder into Netlify Drop.
-2. Build command: leave empty. Publish directory: .
+---
 
-## GitHub Pages
-1. Push to GitHub.
-2. Repo Settings, Pages, Deploy from branch, main, root folder.
-3. Save. Your site URL appears there.
+## Privacy & Security
 
-## Push to GitHub
-```bash
-git init
-git add .
-git commit -m "Instagram Wrapped Generator"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/instagram-wrapped.git
-git push -u origin main
-```
-
-## Important notes
-- This is a static site. No backend, no database, no API keys.
-- Export ZIP parsing happens in the browser.
-- Public username lookup depends on third party routes and Instagram may block or rate limit requests. The export upload path is the reliable one.
-- Private accounts cannot be viewed from a username. Only the owner export works.
-- index.html is a compiled single file build. It deploys as is. For long term feature work, rebuilding as a React plus Vite project is recommended.
-
-## Privacy
-Never ask users for their Instagram password. Warn users that export ZIP files contain messages and searches and should not be shared with strangers.
+- **Never asks for Instagram passwords, 2FA codes, or login cookies.**
+- **Export ZIPs never leave your device:** All ZIP parsing, analytics, and video/PNG rendering happen locally in your browser.
+- **No fabricated stats:** Missing sections in an Instagram export show clear empty states instead of invented numbers.
+- **Isolated Reel Publishing:** Only users who explicitly publish to `/reels` store a summary card, and unpublishing is scoped by a per-wrap `deleteToken`.

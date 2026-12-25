@@ -55,10 +55,11 @@ function drawChapterHeader(
   subduedTitle = false
 ): number {
   const isPortrait = height > s;
+  const ts = isPortrait ? Math.max(s, Math.round(height * 0.66)) : s;
   const eyY = Math.round(height * 0.075);
   const titleSz = subduedTitle
-    ? Math.round(s * (isPortrait ? 0.046 : 0.038))
-    : Math.round(s * (isPortrait ? 0.076 : 0.066));
+    ? Math.round(ts * (isPortrait ? 0.046 : 0.038))
+    : Math.round(ts * (isPortrait ? 0.076 : 0.066));
   const hY = Math.round(
     eyY +
       (subduedTitle
@@ -71,7 +72,7 @@ function drawChapterHeader(
   ctx.globalAlpha = alpha;
   ctx.textAlign = "left";
   ctx.fillStyle = SILVER;
-  ctx.font = `600 ${Math.round(s * (isPortrait ? 0.032 : 0.026))}px ${SANS}`;
+  ctx.font = `600 ${Math.round(ts * (isPortrait ? 0.032 : 0.026))}px ${SANS}`;
   ctx.fillText(eyebrow.toUpperCase(), x, eyY);
 
   ctx.fillStyle = subduedTitle ? PLATINUM : WHITE;
@@ -97,6 +98,7 @@ function drawChapterContent(
 
   const marginX = Math.round(width * 0.075);
   const contentW = width - marginX * 2;
+  const ts = isPortrait ? Math.max(s, Math.round(height * 0.66)) : s;
   // Left 48% reserved for text in landscape/4:3; upper 60% in portrait
   const colW = isPortrait ? contentW : contentW * 0.48;
   const userHandle = slides[0]?.title ?? "@wrapped";
@@ -120,8 +122,8 @@ function drawChapterContent(
       ctx,
       "INSTAGRAM WRAPPED",
       contentW * 0.9,
-      Math.round(s * (isPortrait ? 0.076 : 0.068)),
-      Math.round(s * 0.04),
+      Math.round(ts * (isPortrait ? 0.078 : 0.068)),
+      Math.round(ts * 0.04),
       (sz) => `700 ${sz}px ${SANS}`
     );
     ctx.fillStyle = WHITE;
@@ -129,32 +131,40 @@ function drawChapterContent(
     ctx.fillText(
       "INSTAGRAM WRAPPED",
       width * 0.5,
-      height * (isPortrait ? 0.56 : 0.6)
+      height * (isPortrait ? 0.62 : 0.6)
     );
 
     ctx.fillStyle = HAIRLINE;
-    const ruleW = Math.round(s * 0.14);
+    const ruleW = Math.round(ts * 0.16);
     ctx.fillRect(
       width * 0.5 - ruleW * 0.5,
-      height * (isPortrait ? 0.61 : 0.655),
+      height * (isPortrait ? 0.665 : 0.655),
       ruleW,
       1
     );
 
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
+    ctx.font = `500 ${Math.round(ts * (isPortrait ? 0.04 : 0.032))}px ${SANS}`;
     ctx.fillText(
       `YOUR ${yearLabel} IN MOTION`,
       width * 0.5,
-      height * (isPortrait ? 0.665 : 0.72)
+      height * (isPortrait ? 0.72 : 0.72)
     );
 
-    ctx.fillStyle = SILVER;
-    ctx.font = `600 ${Math.round(s * 0.03)}px ${SANS}`;
+    ctx.fillStyle = PLATINUM;
+    const handleSz = fitSize(
+      ctx,
+      userHandle,
+      contentW * 0.9,
+      Math.round(ts * (isPortrait ? 0.044 : 0.034)),
+      Math.round(ts * 0.024),
+      (sz) => `600 ${sz}px ${SANS}`
+    );
+    ctx.font = `600 ${handleSz}px ${SANS}`;
     ctx.fillText(
       userHandle,
       width * 0.5,
-      height * (isPortrait ? 0.73 : 0.79)
+      height * (isPortrait ? 0.785 : 0.79)
     );
   }
 
@@ -183,21 +193,21 @@ function drawChapterContent(
     );
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
     ctx.fillText(animFollowers, marginX, y1);
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
-    ctx.fillText("Followers", marginX, y1 + s * 0.052);
+    ctx.font = `500 ${Math.round(ts * 0.036)}px ${SANS}`;
+    ctx.fillText("Followers", marginX, y1 + ts * 0.052);
 
     const y2 = isPortrait
       ? Math.round(y1 + Math.max(height * 0.145, s * 0.185))
       : Math.round(y1 + height * 0.215);
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.1 : 0.096))}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.1 : 0.096))}px ${SANS}`;
     ctx.fillText(animFollowing, marginX, y2);
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
-    ctx.fillText("Following", marginX, y2 + s * 0.048);
+    ctx.font = `500 ${Math.round(ts * 0.036)}px ${SANS}`;
+    ctx.fillText("Following", marginX, y2 + ts * 0.048);
 
     const rest = circleSlide.stats?.slice(1, 4) ?? [];
     const rowY = isPortrait
@@ -228,19 +238,19 @@ function drawChapterContent(
       ctx.globalAlpha = alpha * stagger(120 + idx * 70);
       ctx.textAlign = isMid || isLast ? "center" : "left";
       ctx.fillStyle = WHITE;
-      ctx.font = `700 ${Math.round(s * 0.06)}px ${SANS}`;
+      ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.068 : 0.06))}px ${SANS}`;
       ctx.fillText(c.value, textX, rowY);
       const lblSz = fitSize(
         ctx,
         c.label.toUpperCase(),
         slotW * 0.88,
-        Math.round(s * 0.025),
-        Math.round(s * 0.015),
+        Math.round(ts * (isPortrait ? 0.03 : 0.025)),
+        Math.round(ts * 0.015),
         (sz) => `600 ${sz}px ${SANS}`
       );
       ctx.fillStyle = SILVER;
       ctx.font = `600 ${lblSz}px ${SANS}`;
-      ctx.fillText(c.label.toUpperCase(), textX, rowY + s * 0.042);
+      ctx.fillText(c.label.toUpperCase(), textX, rowY + ts * 0.044);
       ctx.restore();
     });
   }
@@ -275,11 +285,11 @@ function drawChapterContent(
     );
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
     ctx.fillText(animLikes, marginX, y1);
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
-    ctx.fillText("Likes given", marginX, y1 + s * 0.05);
+    ctx.font = `500 ${Math.round(ts * 0.036)}px ${SANS}`;
+    ctx.fillText("Likes given", marginX, y1 + ts * 0.05);
 
     const y2 = isPortrait
       ? Math.round(y1 + Math.max(height * 0.145, s * 0.185))
@@ -287,11 +297,11 @@ function drawChapterContent(
     ctx.save();
     ctx.globalAlpha = alpha * savedReveal;
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.105 : 0.1))}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.105 : 0.1))}px ${SANS}`;
     ctx.fillText(animSaved, marginX, y2);
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
-    ctx.fillText("Posts saved", marginX, y2 + s * 0.048);
+    ctx.font = `500 ${Math.round(ts * 0.036)}px ${SANS}`;
+    ctx.fillText("Posts saved", marginX, y2 + ts * 0.048);
     ctx.restore();
 
     // Supporting breakdown: Comments & Stories
@@ -309,11 +319,11 @@ function drawChapterContent(
       extra.forEach((c, idx) => {
         const cx = marginX + idx * cellW;
         ctx.fillStyle = WHITE;
-        ctx.font = `700 ${Math.round(s * 0.064)}px ${SANS}`;
+        ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.07 : 0.064))}px ${SANS}`;
         ctx.fillText(c.value, cx, rowY);
         ctx.fillStyle = SILVER;
-        ctx.font = `600 ${Math.round(s * 0.026)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, rowY + s * 0.042);
+        ctx.font = `600 ${Math.round(ts * (isPortrait ? 0.03 : 0.026))}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, rowY + ts * 0.044);
       });
       ctx.restore();
     }
@@ -352,12 +362,12 @@ function drawChapterContent(
           ctx,
           row.name,
           colW * 0.73,
-          Math.round(s * 0.04),
-          Math.round(s * 0.026),
+          Math.round(ts * 0.04),
+          Math.round(ts * 0.026),
           (sz) => `500 ${sz}px ${SANS}`
         );
         return Math.min(minSz, fitted);
-      }, Math.round(s * 0.04));
+      }, Math.round(ts * 0.04));
 
       parsed.forEach(({ rank, name, count }, idx) => {
         const rev = stagger(idx * 75, 320);
@@ -368,7 +378,7 @@ function drawChapterContent(
         ctx.globalAlpha = alpha * rev;
         ctx.textAlign = "left";
         ctx.fillStyle = isFirst ? WHITE : SILVER;
-        ctx.font = `700 ${Math.round(s * (isFirst ? 0.042 : 0.034))}px ${SANS}`;
+        ctx.font = `700 ${Math.round(ts * (isFirst ? 0.042 : 0.034))}px ${SANS}`;
         ctx.fillText(rank, marginX, ry);
 
         const nameSz = isFirst
@@ -376,19 +386,19 @@ function drawChapterContent(
               ctx,
               name,
               colW * 0.7,
-              Math.round(s * 0.052),
-              Math.round(s * 0.03),
+              Math.round(ts * 0.052),
+              Math.round(ts * 0.03),
               (sz) => `700 ${sz}px ${SANS}`
             )
           : restSz;
         ctx.fillStyle = isFirst ? WHITE : PLATINUM;
         ctx.font = `${isFirst ? 700 : 500} ${nameSz}px ${SANS}`;
-        ctx.fillText(name, marginX + s * (isFirst ? 0.064 : 0.056), ry);
+        ctx.fillText(name, marginX + ts * (isFirst ? 0.064 : 0.056), ry);
 
         if (count) {
           ctx.textAlign = "right";
           ctx.fillStyle = isFirst ? WHITE : PLATINUM;
-          ctx.font = `700 ${Math.round(s * (isFirst ? 0.044 : 0.036))}px ${SANS}`;
+          ctx.font = `700 ${Math.round(ts * (isFirst ? 0.044 : 0.036))}px ${SANS}`;
           ctx.fillText(count, marginX + colW, ry);
         }
 
@@ -411,16 +421,16 @@ function drawChapterContent(
           ctx,
           c.value,
           slotW * 0.94,
-          Math.round(s * (isPortrait ? 0.098 : 0.068)),
-          Math.round(s * 0.042),
+          Math.round(ts * (isPortrait ? 0.098 : 0.068)),
+          Math.round(ts * 0.042),
           (sz) => `700 ${sz}px ${SANS}`
         );
         const lblSz = fitSize(
           ctx,
           c.label.toUpperCase(),
           slotW * 0.94,
-          Math.round(s * (isPortrait ? 0.03 : 0.023)),
-          Math.round(s * 0.016),
+          Math.round(ts * (isPortrait ? 0.031 : 0.023)),
+          Math.round(ts * 0.016),
           (sz) => `600 ${sz}px ${SANS}`
         );
         ctx.save();
@@ -431,7 +441,7 @@ function drawChapterContent(
         ctx.fillText(c.value, cx, cy);
         ctx.fillStyle = SILVER;
         ctx.font = `600 ${lblSz}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.044);
+        ctx.fillText(c.label.toUpperCase(), cx, cy + ts * 0.046);
         ctx.restore();
       });
     }
@@ -460,11 +470,11 @@ function drawChapterContent(
     );
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.128 : 0.12))}px ${SANS}`;
     ctx.fillText(animMsgs, marginX, heroY);
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
-    ctx.fillText("Messages", marginX, heroY + s * 0.052);
+    ctx.font = `500 ${Math.round(ts * 0.036)}px ${SANS}`;
+    ctx.fillText("Messages", marginX, heroY + ts * 0.052);
 
     const sentVal = dmSlide.stats?.[2]?.value ?? "0";
     const recvVal = dmSlide.stats?.[3]?.value ?? "0";
@@ -478,18 +488,18 @@ function drawChapterContent(
     ctx.save();
     ctx.globalAlpha = alpha * stagger(110);
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.066)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.072 : 0.066))}px ${SANS}`;
     ctx.fillText(sentVal, marginX, row1Y);
     ctx.fillStyle = SILVER;
-    ctx.font = `600 ${Math.round(s * 0.025)}px ${SANS}`;
-    ctx.fillText("SENT", marginX, row1Y + s * 0.042);
+    ctx.font = `600 ${Math.round(ts * (isPortrait ? 0.03 : 0.025))}px ${SANS}`;
+    ctx.fillText("SENT", marginX, row1Y + ts * 0.044);
 
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.066)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.072 : 0.066))}px ${SANS}`;
     ctx.fillText(recvVal, col2X, row1Y);
     ctx.fillStyle = SILVER;
-    ctx.font = `600 ${Math.round(s * 0.025)}px ${SANS}`;
-    ctx.fillText("RECEIVED", col2X, row1Y + s * 0.042);
+    ctx.font = `600 ${Math.round(ts * (isPortrait ? 0.03 : 0.025))}px ${SANS}`;
+    ctx.fillText("RECEIVED", col2X, row1Y + ts * 0.044);
     ctx.restore();
 
     const row2Y = Math.round(
@@ -501,26 +511,26 @@ function drawChapterContent(
     ctx.fillRect(marginX, row2Y - height * 0.06, colW, 1);
 
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.058)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.068 : 0.058))}px ${SANS}`;
     ctx.fillText(convVal, marginX, row2Y);
     const convLblSz = fitSize(
       ctx,
       "CONVERSATIONS",
       colW * 0.48,
-      Math.round(s * 0.025),
-      Math.round(s * 0.015),
+      Math.round(ts * (isPortrait ? 0.03 : 0.025)),
+      Math.round(ts * 0.015),
       (sz) => `600 ${sz}px ${SANS}`
     );
     ctx.fillStyle = SILVER;
     ctx.font = `600 ${convLblSz}px ${SANS}`;
-    ctx.fillText("CONVERSATIONS", marginX, row2Y + s * 0.042);
+    ctx.fillText("CONVERSATIONS", marginX, row2Y + ts * 0.044);
 
     const chatSz = fitSize(
       ctx,
       topChat,
       colW * 0.47,
-      Math.round(s * 0.048),
-      Math.round(s * 0.026),
+      Math.round(ts * (isPortrait ? 0.056 : 0.048)),
+      Math.round(ts * 0.026),
       (sz) => `700 ${sz}px ${SANS}`
     );
     ctx.fillStyle = WHITE;
@@ -528,7 +538,7 @@ function drawChapterContent(
     ctx.fillText(topChat, col2X, row2Y);
     ctx.fillStyle = SILVER;
     ctx.font = `600 ${convLblSz}px ${SANS}`;
-    ctx.fillText("TOP CHAT", col2X, row2Y + s * 0.042);
+    ctx.fillText("TOP CHAT", col2X, row2Y + ts * 0.044);
     ctx.restore();
   }
 
@@ -567,12 +577,12 @@ function drawChapterContent(
           ctx,
           row.term,
           colW * 0.72,
-          Math.round(s * 0.038),
-          Math.round(s * 0.024),
+          Math.round(ts * 0.038),
+          Math.round(ts * 0.024),
           (sz) => `500 ${sz}px ${SANS}`
         );
         return Math.min(minSz, fitted);
-      }, Math.round(s * 0.038));
+      }, Math.round(ts * 0.038));
 
       parsed.forEach(({ term, count }, idx) => {
         const rev = stagger(idx * 75, 320);
@@ -587,8 +597,8 @@ function drawChapterContent(
               ctx,
               term,
               colW * 0.72,
-              Math.round(s * 0.052),
-              Math.round(s * 0.028),
+              Math.round(ts * 0.052),
+              Math.round(ts * 0.028),
               (sz) => `700 ${sz}px ${SANS}`
             )
           : restSz;
@@ -599,7 +609,7 @@ function drawChapterContent(
         if (count) {
           ctx.textAlign = "right";
           ctx.fillStyle = isFirst ? WHITE : PLATINUM;
-          ctx.font = `600 ${Math.round(s * (isFirst ? 0.04 : 0.036))}px ${SANS}`;
+          ctx.font = `600 ${Math.round(ts * (isFirst ? 0.04 : 0.036))}px ${SANS}`;
           ctx.fillText(count, marginX + colW, ry);
         }
         ctx.fillStyle = HAIRLINE;
@@ -621,16 +631,16 @@ function drawChapterContent(
           ctx,
           c.value,
           slotW * 0.94,
-          Math.round(s * (isPortrait ? 0.092 : 0.066)),
-          Math.round(s * 0.04),
+          Math.round(ts * (isPortrait ? 0.092 : 0.066)),
+          Math.round(ts * 0.04),
           (sz) => `700 ${sz}px ${SANS}`
         );
         const lblSz = fitSize(
           ctx,
           c.label.toUpperCase(),
           slotW * 0.94,
-          Math.round(s * (isPortrait ? 0.028 : 0.022)),
-          Math.round(s * 0.016),
+          Math.round(ts * (isPortrait ? 0.03 : 0.022)),
+          Math.round(ts * 0.016),
           (sz) => `600 ${sz}px ${SANS}`
         );
         ctx.save();
@@ -641,7 +651,7 @@ function drawChapterContent(
         ctx.fillText(c.value, cx, cy);
         ctx.fillStyle = SILVER;
         ctx.font = `600 ${lblSz}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.042);
+        ctx.fillText(c.label.toUpperCase(), cx, cy + ts * 0.044);
         ctx.restore();
       });
     }
@@ -655,11 +665,11 @@ function drawChapterContent(
     ctx.fillRect(marginX, totY - height * 0.07, colW, 1);
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.078)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * 0.078)}px ${SANS}`;
     ctx.fillText(animSr, marginX, totY);
     ctx.fillStyle = PLATINUM;
-    ctx.font = `500 ${Math.round(s * 0.034)}px ${SANS}`;
-    ctx.fillText(srBottomLabel, marginX, totY + s * 0.046);
+    ctx.font = `500 ${Math.round(ts * 0.034)}px ${SANS}`;
+    ctx.fillText(srBottomLabel, marginX, totY + ts * 0.046);
     ctx.restore();
   }
 
@@ -689,7 +699,7 @@ function drawChapterContent(
           ? [words[0], words[1]]
           : [personaName];
 
-    const idealNameSz = Math.round(s * (isPortrait ? 0.104 : 0.074));
+    const idealNameSz = Math.round(ts * (isPortrait ? 0.104 : 0.074));
     const nameSz = nameLines.reduce(
       (minSz, line) =>
         Math.min(
@@ -699,7 +709,7 @@ function drawChapterContent(
             line,
             colW * 0.96,
             idealNameSz,
-            Math.round(s * 0.036),
+            Math.round(ts * 0.036),
             (sz) => `700 ${sz}px ${SANS}`
           )
         ),
@@ -717,9 +727,9 @@ function drawChapterContent(
     });
 
     const descY = Math.round(
-      nameY + nameLines.length * nameSz * 1.15 + s * (isPortrait ? 0.042 : 0.034)
+      nameY + nameLines.length * nameSz * 1.15 + ts * (isPortrait ? 0.042 : 0.034)
     );
-    const descSz = Math.round(s * (isPortrait ? 0.04 : 0.031));
+    const descSz = Math.round(ts * (isPortrait ? 0.04 : 0.031));
     ctx.font = `400 ${descSz}px ${SANS}`;
     const descLines = wrapText(ctx, charSlide.subtitle, colW).slice(0, 4);
     ctx.fillStyle = PLATINUM;
@@ -729,28 +739,28 @@ function drawChapterContent(
 
     if (charSlide.stats?.length) {
       const traitY = Math.round(
-        descY + descLines.length * descSz * 1.36 + s * (isPortrait ? 0.05 : 0.058)
+        descY + descLines.length * descSz * 1.36 + ts * (isPortrait ? 0.05 : 0.058)
       );
       const isTallStory = height > width * 1.4;
       const traits = charSlide.stats.slice(0, 2);
       const rowStep = Math.round(
-        s * (isTallStory ? 0.145 : isPortrait ? 0.115 : 0.132)
+        ts * (isTallStory ? 0.14 : isPortrait ? 0.115 : 0.132)
       );
-      const valIdeal = Math.round(s * (isPortrait ? 0.05 : 0.044));
+      const valIdeal = Math.round(ts * (isPortrait ? 0.052 : 0.044));
 
       ctx.save();
       ctx.globalAlpha = alpha * stagger(180);
       ctx.fillStyle = HAIRLINE;
-      ctx.fillRect(marginX, traitY - s * 0.045, colW, 1);
+      ctx.fillRect(marginX, traitY - ts * 0.045, colW, 1);
 
       traits.forEach((t, idx) => {
-        const ry = traitY + s * 0.015 + idx * rowStep;
+        const ry = traitY + ts * 0.015 + idx * rowStep;
         const valSz = fitSize(
           ctx,
           t.value,
           colW * 0.96,
           valIdeal,
-          Math.round(s * 0.026),
+          Math.round(ts * 0.026),
           (sz) => `700 ${sz}px ${SANS}`
         );
         ctx.textAlign = "left";
@@ -759,8 +769,8 @@ function drawChapterContent(
         ctx.fillText(t.value, marginX, ry);
 
         ctx.fillStyle = SILVER;
-        ctx.font = `600 ${Math.round(s * (isPortrait ? 0.026 : 0.022))}px ${SANS}`;
-        ctx.fillText(t.label.toUpperCase(), marginX, ry + s * 0.042);
+        ctx.font = `600 ${Math.round(ts * (isPortrait ? 0.03 : 0.022))}px ${SANS}`;
+        ctx.fillText(t.label.toUpperCase(), marginX, ry + ts * 0.044);
       });
       ctx.restore();
     }
@@ -773,11 +783,11 @@ function drawChapterContent(
     const sumSlide = slides[7] ?? slides[0];
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * (isPortrait ? 0.082 : 0.072))}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * (isPortrait ? 0.082 : 0.072))}px ${SANS}`;
     ctx.fillText("That's a Wrap.", marginX, Math.round(height * 0.13));
 
     ctx.fillStyle = SILVER;
-    ctx.font = `500 ${Math.round(s * 0.03)}px ${SANS}`;
+    ctx.font = `500 ${Math.round(ts * 0.03)}px ${SANS}`;
     ctx.fillText(
       `${userHandle}  ·  ${sumSlide.stat}`,
       marginX,
@@ -814,11 +824,11 @@ function drawChapterContent(
       ctx.globalAlpha = alpha * rev;
       ctx.textAlign = "left";
       ctx.fillStyle = WHITE;
-      ctx.font = `700 ${Math.round(s * (isPortrait ? 0.078 : 0.078))}px ${SANS}`;
+      ctx.font = `700 ${Math.round(ts * 0.078)}px ${SANS}`;
       ctx.fillText(valText, cx, cy);
       ctx.fillStyle = SILVER;
-      ctx.font = `600 ${Math.round(s * 0.026)}px ${SANS}`;
-      ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.044);
+      ctx.font = `600 ${Math.round(ts * (isPortrait ? 0.03 : 0.026))}px ${SANS}`;
+      ctx.fillText(c.label.toUpperCase(), cx, cy + ts * 0.044);
       ctx.restore();
     });
   }

@@ -403,8 +403,8 @@ export function drawAbyssScene(
           formatAbyssStat(st.value),
           st.label,
           Math.round(ty * 0.048),
-          Math.round(ty * 0.02),
-          Math.round(ty * 0.015),
+          Math.round(ty * 0.023),
+          Math.round(ty * 0.017),
           fonts
         );
         ctx.restore();
@@ -493,8 +493,8 @@ export function drawAbyssScene(
         ctx.font = `700 ${Math.round(ty * 0.056)}px ${fonts.sans}`;
         ctx.fillText(formatAbyssStat(st.value), cx, botY);
         ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(ty * 0.022)}px ${fonts.sans}`;
-        ctx.fillText(st.label.toUpperCase(), cx, botY + ty * 0.036);
+        ctx.font = `600 ${Math.round(ty * 0.026)}px ${fonts.sans}`;
+        ctx.fillText(st.label.toUpperCase(), cx, botY + ty * 0.04);
       });
       ctx.restore();
     }
@@ -652,8 +652,8 @@ export function drawAbyssScene(
         ctx.fillText(formatAbyssStat(c.value), cx, cy);
         ctx.shadowBlur = 0;
         ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(ty * 0.021)}px ${fonts.sans}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + ty * 0.036);
+        ctx.font = `600 ${Math.round(ty * 0.025)}px ${fonts.sans}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + ty * 0.04);
         ctx.restore();
       });
     }
@@ -721,8 +721,8 @@ export function drawAbyssScene(
     ctx.fillText(sentVal, marginX, row1Y);
     ctx.shadowBlur = 0;
     ctx.fillStyle = SUBTLE;
-    ctx.font = `600 ${Math.round(ty * 0.022)}px ${fonts.sans}`;
-    ctx.fillText("SENT", marginX, row1Y + ty * 0.036);
+    ctx.font = `600 ${Math.round(ty * 0.026)}px ${fonts.sans}`;
+    ctx.fillText("SENT", marginX, row1Y + ty * 0.04);
 
     applyAquaGlow(ctx, 10);
     ctx.fillStyle = WHITE;
@@ -730,8 +730,8 @@ export function drawAbyssScene(
     ctx.fillText(recvVal, c2x, row1Y);
     ctx.shadowBlur = 0;
     ctx.fillStyle = SUBTLE;
-    ctx.font = `600 ${Math.round(ty * 0.022)}px ${fonts.sans}`;
-    ctx.fillText("RECEIVED", c2x, row1Y + ty * 0.036);
+    ctx.font = `600 ${Math.round(ty * 0.026)}px ${fonts.sans}`;
+    ctx.fillText("RECEIVED", c2x, row1Y + ty * 0.04);
 
     applyAquaGlow(ctx, 10);
     ctx.fillStyle = WHITE;
@@ -739,8 +739,8 @@ export function drawAbyssScene(
     ctx.fillText(convVal, marginX, row2Y);
     ctx.shadowBlur = 0;
     ctx.fillStyle = SUBTLE;
-    ctx.font = `600 ${Math.round(ty * 0.022)}px ${fonts.sans}`;
-    ctx.fillText("CONVERSATIONS", marginX, row2Y + ty * 0.036);
+    ctx.font = `600 ${Math.round(ty * 0.026)}px ${fonts.sans}`;
+    ctx.fillText("CONVERSATIONS", marginX, row2Y + ty * 0.04);
 
     const chatSz = fitSize(
       ctx,
@@ -756,11 +756,11 @@ export function drawAbyssScene(
     ctx.fillText(topChat, c2x, row2Y);
     ctx.shadowBlur = 0;
     ctx.fillStyle = SUBTLE;
-    ctx.font = `600 ${Math.round(ty * 0.022)}px ${fonts.sans}`;
+    ctx.font = `600 ${Math.round(ty * 0.026)}px ${fonts.sans}`;
     ctx.fillText(
       /^Top Chat:/i.test(dmSlide.stat) ? "TOP CHAT" : "ACTIVE INBOX",
       c2x,
-      row2Y + ty * 0.036
+      row2Y + ty * 0.04
     );
     ctx.restore();
   }
@@ -887,8 +887,8 @@ export function drawAbyssScene(
         ctx.fillText(formatAbyssStat(c.value), cx, cy);
         ctx.shadowBlur = 0;
         ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(ty * 0.021)}px ${fonts.sans}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + ty * 0.036);
+        ctx.font = `600 ${Math.round(ty * 0.025)}px ${fonts.sans}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + ty * 0.04);
         ctx.restore();
       });
     }
@@ -968,8 +968,8 @@ export function drawAbyssScene(
         ctx.fillText(val, marginX, rowY);
         ctx.shadowBlur = 0;
         ctx.fillStyle = SUBTLE;
-        ctx.font = `600 ${Math.round(ty * 0.023)}px ${fonts.sans}`;
-        ctx.fillText(c.label.toUpperCase(), marginX, rowY + ty * 0.036);
+        ctx.font = `600 ${Math.round(ty * 0.026)}px ${fonts.sans}`;
+        ctx.fillText(c.label.toUpperCase(), marginX, rowY + ty * 0.04);
       });
     }
     ctx.restore();
@@ -1035,8 +1035,8 @@ export function drawAbyssScene(
           val,
           c.label,
           Math.round(ty * 0.052),
-          Math.round(ty * 0.021),
-          Math.round(ty * 0.016),
+          Math.round(ty * 0.024),
+          Math.round(ty * 0.018),
           fonts
         );
         ctx.restore();
