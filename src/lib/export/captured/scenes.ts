@@ -229,12 +229,14 @@ function drawChapterHeader(
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = "left";
+  const eySz = Math.round(Math.max(s * 0.028, height * 0.018));
+  const hSz = Math.round(Math.max(s * 0.064, height * 0.04));
   ctx.fillStyle = SUBTLE;
-  ctx.font = `600 ${Math.round(s * 0.024)}px ${SANS}`;
+  ctx.font = `600 ${eySz}px ${SANS}`;
   ctx.fillText(indexLabel.toUpperCase(), marginX, eyY);
 
   ctx.fillStyle = WHITE;
-  ctx.font = `700 ${Math.round(s * 0.062)}px ${SANS}`;
+  ctx.font = `700 ${hSz}px ${SANS}`;
   ctx.fillText(title, marginX, hY);
   ctx.restore();
   return hY;
@@ -255,6 +257,7 @@ export function drawCapturedScene(
 ): void {
   const s = Math.min(width, height);
   const isPortrait = height > width;
+  const ts = isPortrait ? Math.max(s, Math.round(height * 0.66)) : s;
   const marginX = Math.round(width * 0.08);
   const contentW = width - marginX * 2;
   const enter = (start: number, end: number) =>
@@ -310,16 +313,25 @@ export function drawCapturedScene(
       height * (isPortrait ? 0.56 : 0.595)
     );
 
+    const subSz = Math.round(isPortrait ? Math.max(s * 0.046, height * 0.028) : s * 0.036);
     ctx.fillStyle = MUTED;
-    ctx.font = `500 ${Math.round(s * 0.036)}px ${SANS}`;
+    ctx.font = `500 ${subSz}px ${SANS}`;
     ctx.fillText(
       "Your year, unfolded.",
       width * 0.5,
       height * (isPortrait ? 0.63 : 0.68)
     );
 
+    const handleSz = fitSize(
+      ctx,
+      userHandle,
+      contentW * 0.88,
+      Math.round(isPortrait ? Math.max(s * 0.048, height * 0.03) : s * 0.036),
+      Math.round(s * 0.026),
+      (sz) => `600 ${sz}px ${SANS}`
+    );
     ctx.fillStyle = IG_PINK;
-    ctx.font = `600 ${Math.round(s * 0.034)}px ${SANS}`;
+    ctx.font = `600 ${handleSz}px ${SANS}`;
     ctx.fillText(userHandle, width * 0.5, height * (isPortrait ? 0.71 : 0.77));
     ctx.restore();
   }
@@ -407,18 +419,39 @@ export function drawCapturedScene(
     // Supporting relationship metrics: Mutuals, Non-Mutuals, Fans
     const rest = circleSlide.stats?.slice(1, 4) ?? [];
     const rowY = Math.round(statY + height * 0.19);
-    const colW = contentW / Math.max(1, rest.length);
+    const colGap = Math.round(contentW * 0.045);
+    const colW = (contentW - colGap * Math.max(0, rest.length - 1)) / Math.max(1, rest.length);
+    const numSz = Math.round(ts * 0.072);
+    const lblIdealSz = Math.round(ts * 0.032);
+    const lblGap = Math.round(ts * 0.052);
     rest.forEach((c, idx) => {
-      const cx = marginX + idx * colW;
+      const cx = marginX + idx * (colW + colGap);
+      const fittedNum = fitSize(
+        ctx,
+        c.value,
+        colW - 10,
+        numSz,
+        Math.round(numSz * 0.65),
+        (sz) => `700 ${sz}px ${SANS}`
+      );
+      const lblText = c.label.toUpperCase();
+      const fittedLbl = fitSize(
+        ctx,
+        lblText,
+        colW - 10,
+        lblIdealSz,
+        Math.round(lblIdealSz * 0.72),
+        (sz) => `600 ${sz}px ${SANS}`
+      );
       ctx.save();
       ctx.globalAlpha = enter(0.3 + idx * 0.08, 0.52 + idx * 0.08);
       ctx.textAlign = "left";
       ctx.fillStyle = WHITE;
-      ctx.font = `700 ${Math.round(s * 0.062)}px ${SANS}`;
+      ctx.font = `700 ${fittedNum}px ${SANS}`;
       ctx.fillText(c.value, cx, rowY);
       ctx.fillStyle = MUTED;
-      ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-      ctx.fillText(c.label.toUpperCase(), cx, rowY + s * 0.046);
+      ctx.font = `600 ${fittedLbl}px ${SANS}`;
+      ctx.fillText(lblText, cx, rowY + lblGap);
       ctx.restore();
     });
   }
@@ -542,11 +575,11 @@ export function drawCapturedScene(
         ctx.globalAlpha = enter(0.45 + idx * 0.1, 0.68 + idx * 0.1);
         ctx.textAlign = "left";
         ctx.fillStyle = WHITE;
-        ctx.font = `700 ${Math.round(s * 0.065)}px ${SANS}`;
+        ctx.font = `700 ${Math.round(ts * 0.07)}px ${SANS}`;
         ctx.fillText(c.value, cx, botY);
         ctx.fillStyle = MUTED;
-        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, botY + s * 0.046);
+        ctx.font = `600 ${Math.round(ts * 0.031)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, botY + Math.round(ts * 0.05));
         ctx.restore();
       });
     }
@@ -653,7 +686,7 @@ export function drawCapturedScene(
       const colW = contentW / 2;
       const startY = Math.round(listStartY + height * (isPortrait ? 0.065 : 0.03));
       const rowGap = Math.round(height * (isPortrait ? 0.185 : 0.185));
-      const numSz = Math.round(s * (isPortrait ? 0.082 : 0.068));
+      const numSz = Math.round(ts * (isPortrait ? 0.076 : 0.068));
       cells.forEach((c, idx) => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
@@ -666,8 +699,8 @@ export function drawCapturedScene(
         ctx.font = `700 ${numSz}px ${SANS}`;
         ctx.fillText(c.value, cx, cy);
         ctx.fillStyle = MUTED;
-        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.046);
+        ctx.font = `600 ${Math.round(ts * 0.031)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + Math.round(ts * 0.048));
         ctx.restore();
       });
     }
@@ -734,10 +767,10 @@ export function drawCapturedScene(
     ctx.fill();
     ctx.textAlign = "left";
     ctx.fillStyle = MUTED;
-    ctx.font = `600 ${Math.round(s * 0.024)}px ${SANS}`;
+    ctx.font = `600 ${Math.round(ts * 0.028)}px ${SANS}`;
     ctx.fillText("RECEIVED", rx + s * 0.04, bubbleY + bubbleH * 0.34);
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.058)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * 0.064)}px ${SANS}`;
     ctx.fillText(recvVal, rx + s * 0.04, bubbleY + bubbleH * 0.76);
     ctx.restore();
 
@@ -754,10 +787,10 @@ export function drawCapturedScene(
     ctx.fill();
     ctx.textAlign = "right";
     ctx.fillStyle = IG_PINK_SOFT;
-    ctx.font = `600 ${Math.round(s * 0.024)}px ${SANS}`;
+    ctx.font = `600 ${Math.round(ts * 0.028)}px ${SANS}`;
     ctx.fillText("SENT", sx2 + bubbleW - s * 0.04, sy2 + bubbleH * 0.34);
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.058)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * 0.064)}px ${SANS}`;
     ctx.fillText(sentVal, sx2 + bubbleW - s * 0.04, sy2 + bubbleH * 0.76);
     ctx.restore();
 
@@ -771,11 +804,11 @@ export function drawCapturedScene(
     ctx.globalAlpha = enter(0.45, 0.7);
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.054)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * 0.066)}px ${SANS}`;
     ctx.fillText(convVal, marginX, botY);
     ctx.fillStyle = MUTED;
-    ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-    ctx.fillText("CONVERSATIONS", marginX, botY + s * 0.044);
+    ctx.font = `600 ${Math.round(ts * 0.031)}px ${SANS}`;
+    ctx.fillText("CONVERSATIONS", marginX, botY + Math.round(ts * 0.048));
 
     const topChat = dmSlide.stat.replace(/^Top Chat:\s*/i, "");
     const c2x = marginX + contentW * 0.45;
@@ -783,16 +816,16 @@ export function drawCapturedScene(
       ctx,
       topChat,
       contentW * 0.55,
-      Math.round(s * 0.046),
-      Math.round(s * 0.028),
+      Math.round(ts * 0.06),
+      Math.round(ts * 0.032),
       (sz) => `700 ${sz}px ${SANS}`
     );
     ctx.fillStyle = WHITE;
     ctx.font = `700 ${chatSz}px ${SANS}`;
     ctx.fillText(topChat, c2x, botY);
     ctx.fillStyle = MUTED;
-    ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-    ctx.fillText("TOP CHAT", c2x, botY + s * 0.044);
+    ctx.font = `600 ${Math.round(ts * 0.031)}px ${SANS}`;
+    ctx.fillText("TOP CHAT", c2x, botY + Math.round(ts * 0.048));
     ctx.restore();
   }
 
@@ -909,7 +942,7 @@ export function drawCapturedScene(
       const cells = srSlide.stats.slice(0, 4);
       const colW = contentW / 2;
       const rowGap = Math.round(height * (isPortrait ? 0.165 : 0.175));
-      const numSz = Math.round(s * (isPortrait ? 0.076 : 0.066));
+      const numSz = Math.round(ts * (isPortrait ? 0.072 : 0.066));
       ctx.fillStyle = LINE;
       ctx.fillRect(marginX, listY - height * 0.065, contentW, 1);
       cells.forEach((c, idx) => {
@@ -924,8 +957,8 @@ export function drawCapturedScene(
         ctx.font = `700 ${numSz}px ${SANS}`;
         ctx.fillText(c.value, cx, cy);
         ctx.fillStyle = MUTED;
-        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.046);
+        ctx.font = `600 ${Math.round(ts * 0.031)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + Math.round(ts * 0.048));
         ctx.restore();
       });
     }
@@ -941,7 +974,7 @@ export function drawCapturedScene(
     ctx.save();
     ctx.textAlign = "center";
     ctx.fillStyle = WHITE;
-    ctx.font = `700 ${Math.round(s * 0.048)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * 0.052)}px ${SANS}`;
     ctx.fillText("Your story is ready", width * 0.5, height * 0.34);
 
     const avR = Math.round(s * 0.12);
@@ -949,8 +982,8 @@ export function drawCapturedScene(
     drawPersonAvatar(ctx, width * 0.5, avY, avR, "#18181b", true);
 
     ctx.fillStyle = MUTED;
-    ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
-    ctx.fillText(userHandle, width * 0.5, avY + avR + s * 0.065);
+    ctx.font = `500 ${Math.round(ts * 0.036)}px ${SANS}`;
+    ctx.fillText(userHandle, width * 0.5, avY + avR + Math.round(ts * 0.065));
 
     if (tapT > 0) {
       drawTapRipple(ctx, width * 0.5, avY, avR * 1.4, tapT);
@@ -989,13 +1022,13 @@ export function drawCapturedScene(
     }
 
     // Profile metadata bar
-    const hY = barY + Math.round(s * 0.055);
+    const hY = barY + Math.round(ts * 0.055);
     ctx.textAlign = "left";
     ctx.fillStyle = WHITE;
-    ctx.font = `600 ${Math.round(s * 0.032)}px ${SANS}`;
+    ctx.font = `600 ${Math.round(ts * 0.036)}px ${SANS}`;
     ctx.fillText(userHandle, marginX, hY);
     ctx.fillStyle = SUBTLE;
-    ctx.font = `500 ${Math.round(s * 0.024)}px ${SANS}`;
+    ctx.font = `600 ${Math.round(ts * 0.028)}px ${SANS}`;
     ctx.fillText("YOUR IG CHARACTER", marginX, Math.round(height * 0.175));
 
     // Animated geometric personality emblem
@@ -1024,7 +1057,7 @@ export function drawCapturedScene(
     });
 
     const afterTitleY = titleY + Math.min(3, pLines.length) * pSz * 1.12;
-    const descSz = Math.round(s * 0.036);
+    const descSz = Math.round(ts * 0.041);
     ctx.fillStyle = MUTED;
     ctx.font = `400 ${descSz}px ${SANS}`;
     const dLines = wrapText(ctx, charSlide.subtitle, contentW);
@@ -1040,11 +1073,11 @@ export function drawCapturedScene(
       charSlide.stats.slice(0, 2).forEach((c, idx) => {
         const cx = marginX + idx * (contentW * 0.5);
         ctx.fillStyle = WHITE;
-        ctx.font = `700 ${Math.round(s * 0.048)}px ${SANS}`;
+        ctx.font = `700 ${Math.round(ts * 0.064)}px ${SANS}`;
         ctx.fillText(c.value, cx, traitsY);
         ctx.fillStyle = MUTED;
-        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, traitsY + s * 0.044);
+        ctx.font = `600 ${Math.round(ts * 0.03)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, traitsY + Math.round(ts * 0.048));
       });
     }
     ctx.restore();
@@ -1077,11 +1110,11 @@ export function drawCapturedScene(
     ctx.fillText("That's a Wrap.", marginX, Math.round(height * 0.165));
 
     ctx.fillStyle = IG_PINK;
-    ctx.font = `700 ${Math.round(s * 0.042)}px ${SANS}`;
+    ctx.font = `700 ${Math.round(ts * 0.042)}px ${SANS}`;
     ctx.fillText(sumSlide.stat, marginX, Math.round(height * 0.23));
 
     ctx.fillStyle = MUTED;
-    ctx.font = `500 ${Math.round(s * 0.032)}px ${SANS}`;
+    ctx.font = `500 ${Math.round(ts * 0.032)}px ${SANS}`;
     ctx.fillText(`${userHandle}  ·  ${sumSlide.subtitle}`, marginX, Math.round(height * 0.28));
 
     ctx.fillStyle = LINE;
@@ -1107,11 +1140,11 @@ export function drawCapturedScene(
         ctx.globalAlpha = rev;
         ctx.textAlign = "left";
         ctx.fillStyle = WHITE;
-        ctx.font = `800 ${Math.round(s * (isPortrait ? 0.075 : 0.082))}px ${SANS}`;
+        ctx.font = `800 ${Math.round(ts * (isPortrait ? 0.072 : 0.082))}px ${SANS}`;
         ctx.fillText(valText, cx, cy);
         ctx.fillStyle = MUTED;
-        ctx.font = `600 ${Math.round(s * 0.028)}px ${SANS}`;
-        ctx.fillText(c.label.toUpperCase(), cx, cy + s * 0.048);
+        ctx.font = `600 ${Math.round(ts * 0.03)}px ${SANS}`;
+        ctx.fillText(c.label.toUpperCase(), cx, cy + Math.round(ts * 0.048));
         ctx.restore();
       });
     }
@@ -1120,7 +1153,7 @@ export function drawCapturedScene(
     ctx.globalAlpha = enter(0.4, 0.7);
     ctx.textAlign = "center";
     ctx.fillStyle = IG_BLUE;
-    ctx.font = `600 ${Math.round(s * 0.032)}px ${SANS}`;
+    ctx.font = `600 ${Math.round(ts * 0.034)}px ${SANS}`;
     ctx.fillText("Your year. Your story.", width * 0.5, Math.round(height * 0.9));
     ctx.restore();
   }
