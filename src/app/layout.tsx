@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Grand_Hotel, Quicksand } from "next/font/google";
-import { FAQ_ITEMS } from "@/constants";
+import { DOWNLOAD_STEPS, FAQ_ITEMS } from "@/constants";
 import { ThemeProvider, WrappedProvider } from "@/providers";
 import "./globals.css";
 
@@ -119,6 +119,19 @@ const STRUCTURED_DATA = {
           "@type": "Answer",
           text: item.answer,
         },
+      })),
+    },
+    {
+      "@type": "HowTo",
+      name: "How to download your Instagram data export ZIP",
+      description:
+        "Step-by-step instructions to request your Instagram data export in JSON format and generate your private 2026 Instagram Wrapped.",
+      totalTime: "PT5M",
+      step: DOWNLOAD_STEPS.map((s) => ({
+        "@type": "HowToStep",
+        position: s.step,
+        name: s.title,
+        text: s.description,
       })),
     },
   ],
