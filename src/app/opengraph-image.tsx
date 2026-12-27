@@ -38,26 +38,34 @@ export default function OpenGraphImage() {
               justifyContent: "center",
               background:
                 "radial-gradient(circle at 28% 105%, #fdf497 0%, #fd5949 42%, #d6249f 68%, #4f5bd5 100%)",
-              padding: 5,
             }}
           >
-            <div
-              style={{
-                width: "100%",
-                height: "100%",
-                borderRadius: 10,
-                border: "2.5px solid rgba(255, 255, 255, 0.92)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 22,
-                fontStyle: "italic",
-                fontWeight: 700,
-                fontFamily: "Georgia, serif",
-              }}
+            <svg
+              width="44"
+              height="44"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
             >
-              iw
-            </div>
+              <rect
+                x="2"
+                y="2"
+                width="20"
+                height="20"
+                rx="5.5"
+                stroke="#ffffff"
+                strokeWidth="1.7"
+              />
+              <g transform="translate(12 12) skewX(-8) translate(-12 -12)">
+                <path
+                  d="M5.9 8.4H8.3M7.1 8.4V15.6M5.9 15.6H8.3M10.5 8.4L12.2 15.6L14.3 10.6L16.4 15.6L18.1 8.4"
+                  stroke="#ffffff"
+                  strokeWidth="1.85"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            </svg>
           </div>
           <span style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em" }}>
             InstaWrapped

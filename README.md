@@ -17,8 +17,9 @@ Turn your official Instagram data export (`.zip`, files, or folder) or a public 
   - **Velocity · Road Trip:** Real-time Three.js PBR 3D mountain highway road trip (`ferrari.glb` + HDRI lighting) with an original instrumental soundtrack.
 - **Poster Studio & Summary Poster:** Generate shareable high-resolution PNG posters with customizable categories, color styles, 3D background shapes, item counts, and Instagram aspect ratios.
 - **24 IG Characters & Deep Breakdown:** Interactive foil scratch card (`ScratchCard`), monthly/hourly activity graphs, DM deep dive, top liked/saved/commented creators, searchable Followers / Following / Not Following Back lists, and search history insights.
-- **Public Reels (`/reels`):** Optionally publish and browse community Wrapped Reels with per-user `deleteToken` ownership isolation (stored in MongoDB).
+- **Public Reels (`/reels`):** Optionally publish and browse community Wrapped Reels with per-user `deleteToken` ownership isolation (stored in MongoDB) and owner-only **Unpublish** controls.
 - **Public Username Lookup (`/search`):** Look up public Instagram profiles via `/api/profile` with fallback routes and paste fallback.
+- **SEO, GEO & Performance:** Dynamic `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `WebApplication` + `FAQPage` JSON-LD structured data, Open Graph social preview (`/opengraph-image`), custom vector `IW` favicon/apple-icon, `/privacy` & `/about` pages, and lazy-loaded ZIP parsing.
 - **Light & Black (AMOLED) Themes:** Authentic Instagram Web UI with `Hide Names` privacy toggle.
 
 ---
@@ -45,6 +46,7 @@ Turn your official Instagram data export (`.zip`, files, or folder) or a public 
    Create `.env.local` in the project root:
    ```env
    MONGODB_URI=your_mongodb_connection_string
+   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=optional_search_console_token
    ```
    *(Optional if you only test local ZIP parsing, demo mode, and exports; required for `/reels` persistence.)*
 
@@ -80,3 +82,16 @@ To deploy your own instance:
 - **Export ZIPs never leave your device:** All ZIP parsing, analytics, and video/PNG rendering happen locally in your browser.
 - **No fabricated stats:** Missing sections in an Instagram export show clear empty states instead of invented numbers.
 - **Isolated Reel Publishing:** Only users who explicitly publish to `/reels` store a summary card, and unpublishing is scoped by a per-wrap `deleteToken`.
+
+---
+
+## Contributing & Suggestions
+
+Have an idea, bug fix, new video theme, or UI/performance improvement? Contributions are always welcome:
+
+1. **Open an Issue:** Share feature suggestions, bug reports, or edge-case Instagram export formats.
+2. **Raise a Pull Request:** Fork the repo, create a branch (`git checkout -b feat/your-improvement`), verify with `npm run build`, and open a PR.
+
+---
+
+If you find this project helpful or fun, please consider giving it a ⭐ on GitHub!

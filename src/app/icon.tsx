@@ -3,25 +3,7 @@ import { ImageResponse } from "next/og";
 export const size = { width: 32, height: 32 };
 export const contentType = "image/png";
 
-async function loadGrandHotel(): Promise<ArrayBuffer | null> {
-  try {
-    const css = await fetch(
-      "https://fonts.googleapis.com/css2?family=Grand+Hotel",
-      { signal: AbortSignal.timeout(2000) }
-    ).then((r) => r.text());
-    const match = css.match(/src:\s*url\(([^)]+)\)\s*format\(['"]?(?:truetype|opentype|woff)['"]?\)/i)
-      ?? css.match(/src:\s*url\(([^)]+)\)/i);
-    if (!match?.[1]) return null;
-    const res = await fetch(match[1], { signal: AbortSignal.timeout(2000) });
-    return res.ok ? res.arrayBuffer() : null;
-  } catch {
-    return null;
-  }
-}
-
-export default async function Icon() {
-  const fontData = await loadGrandHotel();
-
+export default function Icon() {
   return new ImageResponse(
     (
       <div
@@ -34,57 +16,36 @@ export default async function Icon() {
           borderRadius: 8,
           background:
             "radial-gradient(circle at 28% 105%, #fdf497 0%, #fd5949 42%, #d6249f 68%, #4f5bd5 100%)",
-          padding: 3,
         }}
       >
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            position: "relative",
-            borderRadius: 6,
-            border: "1.75px solid rgba(255, 255, 255, 0.92)",
-            color: "#ffffff",
-            fontSize: fontData ? 17 : 13,
-            fontStyle: fontData ? "normal" : "italic",
-            fontWeight: 700,
-            fontFamily: fontData ? "GrandHotel" : "Georgia, serif",
-            letterSpacing: "-0.02em",
-            lineHeight: 1,
-          }}
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
         >
-          <div
-            style={{
-              position: "absolute",
-              top: 2.5,
-              right: 2.5,
-              width: 2.5,
-              height: 2.5,
-              borderRadius: 99,
-              backgroundColor: "rgba(255, 255, 255, 0.92)",
-            }}
+          <rect
+            x="2"
+            y="2"
+            width="20"
+            height="20"
+            rx="5.5"
+            stroke="#ffffff"
+            strokeWidth="1.75"
           />
-          <span style={{ marginTop: 1 }}>iw</span>
-        </div>
+          <g transform="translate(12 12) skewX(-8) translate(-12 -12)">
+            <path
+              d="M5.9 8.4H8.3M7.1 8.4V15.6M5.9 15.6H8.3M10.5 8.4L12.2 15.6L14.3 10.6L16.4 15.6L18.1 8.4"
+              stroke="#ffffff"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        </svg>
       </div>
     ),
-    {
-      ...size,
-      ...(fontData
-        ? {
-            fonts: [
-              {
-                name: "GrandHotel",
-                data: fontData,
-                style: "normal",
-                weight: 400,
-              },
-            ],
-          }
-        : {}),
-    }
+    { ...size }
   );
 }
