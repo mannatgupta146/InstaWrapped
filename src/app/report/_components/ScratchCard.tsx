@@ -151,9 +151,9 @@ export function ScratchCard({ data }: { data: WrappedReportData }) {
             Your IG Character &bull; @{data.username}
           </p>
 
-          <h4 className="ig-gradient-text text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+          <h2 className="ig-gradient-text text-3xl sm:text-4xl font-black tracking-tight leading-tight">
             {data.persona.title}
-          </h4>
+          </h2>
 
           <p className="max-w-md text-sm sm:text-base leading-relaxed text-[#262626] dark:text-[#f5f5f5]">
             &ldquo;{reasonLine}&rdquo;

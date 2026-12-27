@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AppShell, Card } from "@/components";
 
 export const metadata: Metadata = {
-  title: "About InstaWrapped",
+  title: { absolute: "About InstaWrapped | Private Instagram Recap" },
   description:
     "Learn how InstaWrapped turns your official Instagram export ZIP into a private 2026 year-in-review with 5 video themes and Top 10 posters.",
   alternates: { canonical: "/about" },

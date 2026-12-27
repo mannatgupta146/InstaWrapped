@@ -30,19 +30,34 @@ export default function OpenGraphImage() {
         >
           <div
             style={{
-              width: 52,
-              height: 52,
+              width: 54,
+              height: 54,
               borderRadius: 14,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               background:
-                "linear-gradient(135deg, #f09433 0%, #dc2743 50%, #bc1888 100%)",
-              fontSize: 24,
-              fontWeight: 800,
+                "radial-gradient(circle at 28% 105%, #fdf497 0%, #fd5949 42%, #d6249f 68%, #4f5bd5 100%)",
+              padding: 5,
             }}
           >
-            IW
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                borderRadius: 10,
+                border: "2.5px solid rgba(255, 255, 255, 0.92)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 22,
+                fontStyle: "italic",
+                fontWeight: 700,
+                fontFamily: "Georgia, serif",
+              }}
+            >
+              iw
+            </div>
           </div>
           <span style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em" }}>
             InstaWrapped

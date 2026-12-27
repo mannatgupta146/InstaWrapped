@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Instagram Wrapped by Username: Public Profile Stats",
+  title: "Instagram Wrapped by Username Lookup",
   description:
     "Enter a public Instagram username to preview profile stats. No password needed.",
   alternates: { canonical: "/search" },
