@@ -293,6 +293,7 @@ export function SidebarNav() {
                   isActive && !item.fillOnActive ? "stroke-[2.4]" : "stroke-[1.8]"
                 }`}
               />
+              <span className="sr-only">{item.label}</span>
             </Link>
           );
         })}
@@ -309,6 +310,7 @@ export function SidebarNav() {
             filled={currentPath === "/create"}
             className="h-6 w-6 stroke-[1.8]"
           />
+          <span className="sr-only">Create Wrap</span>
         </Link>
       </nav>
     </>

@@ -77,7 +77,20 @@ export default function SearchPage() {
         </div>
       )}
 
-      <PrivacyNotice />
+      <PrivacyNotice mode="search" />
+
+      <div className="rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] p-5 space-y-2.5">
+        <h2 className="text-sm font-bold text-[#262626] dark:text-[#f5f5f5]">
+          Public Profile Search vs. Full Instagram Export ZIP
+        </h2>
+        <p className="text-xs sm:text-sm leading-relaxed text-[#525252] dark:text-[#a8a8a8]">
+          Public username search previews surface details visible on an open
+          Instagram profile such as follower counts, bio and recent public
+          posts. Private metrics like who you liked most, saved posts, DM
+          conversations, non-mutual followers and search history are never public
+          and require uploading your own Instagram export ZIP.
+        </p>
+      </div>
     </AppShell>
   );
 }

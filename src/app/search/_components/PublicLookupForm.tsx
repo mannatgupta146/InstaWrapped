@@ -73,7 +73,7 @@ export function PublicLookupForm({
     <section className="space-y-4">
       <div className="space-y-2">
         <h1 className="text-2xl font-bold tracking-tight text-[#262626] dark:text-[#e0e0e0]">
-          Your Instagram Wrapped
+          Search a public Instagram username
         </h1>
         <p className="text-sm leading-relaxed text-[#737373] dark:text-[#a8a8a8]">
           Enter any public Instagram username to preview profile stats. No
@@ -135,11 +135,11 @@ export function PublicLookupForm({
         )}
       </form>
 
-      <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+      <p className="text-xs text-[#525252] dark:text-[#a8a8a8]">
         The @ sign is optional. For your full Wrapped,{" "}
         <Link
           href="/create"
-          className="font-semibold text-[#0095f6] hover:underline"
+          className="font-semibold text-[#0066cc] dark:text-[#4da6ff] hover:underline"
         >
           upload your export ZIP
         </Link>

@@ -22,6 +22,7 @@ export function FaqSection() {
             <div key={item.question} className="py-3.5 first:pt-0 last:pb-0">
               <button
                 type="button"
+                aria-expanded={isOpen}
                 onClick={() => setOpenIndex(isOpen ? null : idx)}
                 className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
               >
@@ -34,11 +35,15 @@ export function FaqSection() {
                   }`}
                 />
               </button>
-              {isOpen && (
-                <p className="mt-2 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                  {item.answer}
-                </p>
-              )}
+              <p
+                className={
+                  isOpen
+                    ? "mt-2 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed"
+                    : "sr-only"
+                }
+              >
+                {item.answer}
+              </p>
             </div>
           );
         })}

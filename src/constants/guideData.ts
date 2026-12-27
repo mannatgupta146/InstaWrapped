@@ -38,6 +38,16 @@ export const DOWNLOAD_STEPS: GuideStep[] = [
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
+    question: "Does Instagram have an official Wrapped?",
+    answer:
+      "Instagram does not publish an official Spotify-style Wrapped report for your likes, DMs and searches. You can get your own 2026 Instagram Wrapped safely by downloading your official Instagram data export ZIP and parsing it locally here.",
+  },
+  {
+    question: "How do I get my Instagram Wrapped 2026?",
+    answer:
+      "Request your account information in JSON format from Instagram Accounts Center (Download to device), wait for the ZIP email link, then upload the .zip file directly on InstaWrapped without unzipping or entering a password.",
+  },
+  {
     question: "Is it safe to upload my Instagram file here?",
     answer:
       "Yes. Your file stays on your own device and is read right inside your browser. Nothing is uploaded to any server and we never ask for your Instagram password.",

@@ -185,13 +185,13 @@ export function PhoneScreen({ step }: { step: number }) {
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-lg bg-[#e9e9eb] px-2.5 py-1.5 text-[#737373] dark:bg-[#262626] dark:text-[#a8a8a8]">
+        <div className="flex items-center gap-1.5 rounded-lg bg-[#e9e9eb] px-2.5 py-1.5 text-[#525252] dark:bg-[#262626] dark:text-[#a8a8a8]">
           <Search className="h-3 w-3" />
           <span className="text-[9px]">Search</span>
         </div>
 
         <div className="space-y-1">
-          <p className="px-0.5 text-[8px] font-semibold text-[#737373] dark:text-[#a8a8a8]">
+          <p className="px-0.5 text-[8px] font-semibold text-[#525252] dark:text-[#a8a8a8]">
             Your account
           </p>
           <div
@@ -215,7 +215,7 @@ export function PhoneScreen({ step }: { step: number }) {
         </div>
 
         <div className="space-y-1 pt-0.5">
-          <p className="px-0.5 text-[8px] font-semibold text-[#737373] dark:text-[#a8a8a8]">
+          <p className="px-0.5 text-[8px] font-semibold text-[#525252] dark:text-[#a8a8a8]">
             How you use Instagram
           </p>
           <div className="divide-y divide-[#efefef] rounded-xl bg-white px-2.5 dark:divide-[#262626] dark:bg-[#121212]">

@@ -341,13 +341,11 @@ export function DownloadGuide() {
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 h-0.5 bg-black/10 dark:bg-white/15">
                     <div
                       key={`${device}-${current.step}`}
-                      className="ig-anim h-full bg-[#0095f6]"
+                      className="ig-anim h-full w-full origin-left bg-[#0095f6]"
                       style={
                         {
-                          "--reel-from": `${(activeIdx / steps.length) * 100}%`,
-                          "--reel-to": `${
-                            ((activeIdx + 1) / steps.length) * 100
-                          }%`,
+                          "--reel-from": `${activeIdx / steps.length}`,
+                          "--reel-to": `${(activeIdx + 1) / steps.length}`,
                           animation: `igReelStepProgress ${STEP_DURATION_MS}ms linear forwards`,
                         } as React.CSSProperties
                       }
@@ -385,6 +383,13 @@ export function DownloadGuide() {
                 </span>
               </p>
             </div>
+            <ol className="sr-only">
+              {steps.map((s) => (
+                <li key={`${device}-ssr-${s.step}`}>
+                  Step {s.step}: {s.caption}
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </Card>

@@ -4,10 +4,6 @@ import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { FileArchive, FileCode, FolderOpen, Play, UploadCloud } from "lucide-react";
 import { Button, Card, SectionHeader } from "@/components";
-import {
-  parseInstagramFileList,
-} from "@/lib/parsers/zipParser";
-import { parseInstagramZipOffThread } from "@/lib/parsers/runZipWorker";
 import type { WrappedReportData, ZipParseProgress } from "@/types";
 import { ProcessingProgress } from "./ProcessingProgress";
 import { YearSelector } from "./YearSelector";
@@ -84,10 +80,14 @@ export function ExportUploadZone({
     try {
       const report =
         source.type === "zip"
-          ? await parseInstagramZipOffThread(source.file, setProgress, nextYear, {
+          ? await (
+              await import("@/lib/parsers/runZipWorker")
+            ).parseInstagramZipOffThread(source.file, setProgress, nextYear, {
               signal: controller.signal,
             })
-          : await parseInstagramFileList(source.files, setProgress, nextYear);
+          : await (
+              await import("@/lib/parsers/zipParser")
+            ).parseInstagramFileList(source.files, setProgress, nextYear);
       finalizeReport(report, nextYear);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
@@ -120,6 +120,9 @@ export function ExportUploadZone({
     setProgress({ percent: 2, stage: "Starting..." });
 
     try {
+      const { parseInstagramZipOffThread } = await import(
+        "@/lib/parsers/runZipWorker"
+      );
       const report = await parseInstagramZipOffThread(
         file,
         setProgress,
@@ -155,6 +158,9 @@ export function ExportUploadZone({
     setProgress({ percent: 5, stage: "Reading selected files..." });
 
     try {
+      const { parseInstagramFileList } = await import(
+        "@/lib/parsers/zipParser"
+      );
       const report = await parseInstagramFileList(fileArr, setProgress, yearFilter);
       finalizeReport(report, yearFilter);
     } catch (err) {

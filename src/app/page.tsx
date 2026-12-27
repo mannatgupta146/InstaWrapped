@@ -1,22 +1,30 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AppShell,
   PostFrame,
   PrivacyNotice,
-  StoryHighlightModal,
   StoryHighlights,
   type StoryHighlightId,
 } from "@/components";
 import { useWrapped } from "@/hooks/useWrapped";
-import { createDemoWrappedData } from "@/lib/parsers/zipParser";
+import type { WrappedReportData } from "@/types";
 import { DownloadGuide } from "./_components/DownloadGuide";
 import { FaqSection } from "./_components/FaqSection";
 import { FeaturesSection } from "./_components/FeaturesSection";
 import { HeroSection } from "./_components/HeroSection";
 import { ExportUploadZone } from "./create/_components/ExportUploadZone";
+
+const StoryHighlightModal = dynamic(
+  () =>
+    import("@/components/shared/StoryHighlightModal").then(
+      (m) => m.StoryHighlightModal
+    ),
+  { ssr: false }
+);
 
 export default function HomePage() {
   const router = useRouter();
@@ -29,25 +37,30 @@ export default function HomePage() {
   } = useWrapped();
 
   const [activeHighlight, setActiveHighlight] = useState<StoryHighlightId | null>(null);
-  const storyData = useMemo(
-    () => wrappedReport ?? createDemoWrappedData(),
-    [wrappedReport]
-  );
+  const [demoStoryData, setDemoStoryData] = useState<WrappedReportData | null>(null);
 
-  const handleStorySelect = (id: StoryHighlightId) => {
+  const handleStorySelect = async (id: StoryHighlightId) => {
+    if (!wrappedReport && !demoStoryData) {
+      const { createDemoWrappedData } = await import("@/lib/parsers/zipParser");
+      setDemoStoryData(createDemoWrappedData());
+    }
     setActiveHighlight(id);
   };
+
+  const storyData = wrappedReport ?? demoStoryData;
 
   return (
     <AppShell>
       <StoryHighlights onSelect={handleStorySelect} />
-      <StoryHighlightModal
-        activeId={activeHighlight}
-        data={storyData}
-        isDemo={!wrappedReport}
-        onSelect={setActiveHighlight}
-        onClose={() => setActiveHighlight(null)}
-      />
+      {activeHighlight && storyData && (
+        <StoryHighlightModal
+          activeId={activeHighlight}
+          data={storyData}
+          isDemo={!wrappedReport}
+          onSelect={setActiveHighlight}
+          onClose={() => setActiveHighlight(null)}
+        />
+      )}
       <HeroSection />
 
       <PostFrame username="wrapped.guide" initials="IG">

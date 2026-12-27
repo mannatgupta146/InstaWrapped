@@ -197,10 +197,10 @@ html.theme-transitioning * {
 
 @keyframes igReelStepProgress {
   from {
-    width: var(--reel-from, 0%);
+    transform: scaleX(var(--reel-from, 0));
   }
   to {
-    width: var(--reel-to, 100%);
+    transform: scaleX(var(--reel-to, 1));
   }
 }
 

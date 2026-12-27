@@ -318,6 +318,19 @@ export default function ReelsPage() {
         ))}
       </div>
 
+      {/* SSR-accessible template summary for search & AI crawlers */}
+      <section className="sr-only" aria-label="Wrapped Video Templates">
+        <h2>Available Instagram Wrapped Video Themes</h2>
+        <ul>
+          {VIDEO_DESIGNS.map((d) => (
+            <li key={d.id}>
+              {d.label}: Preview community Instagram Wrapped Reels and apply this
+              template to your own 2026 year in review.
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* Single-Reel Scroll-Snap Viewport (One at a time, header scrolls off above when scrolling down) */}
       {loading ? (
         <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-[#dbdbdb] dark:border-[#262626] bg-white dark:bg-[#121212] p-8 text-center">

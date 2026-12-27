@@ -7,17 +7,17 @@ export function FeaturesSection() {
     {
       icon: Zap,
       title: "Instant ZIP Parsing",
-      desc: "Media files are skipped automatically so even large exports finish in seconds.",
+      desc: "Media files are skipped automatically so even large Instagram export ZIPs finish in seconds right in your browser.",
     },
     {
       icon: Lock,
       title: "100% Local & Private",
-      desc: "Your messages, likes and searches never leave your browser.",
+      desc: "Your messages, likes, saves and searches stay on your device and are never uploaded to any server.",
     },
     {
       icon: Layers,
-      title: "Story Slides & Breakdown",
-      desc: "Swipe through 6 Wrapped slides or inspect every creator and DM ranking.",
+      title: "5 Video Themes & Posters",
+      desc: "Export 9:16 Stories, 4:5 Reels, 1:1 Square or Wide videos plus custom high-resolution ranking posters.",
     },
   ];
 

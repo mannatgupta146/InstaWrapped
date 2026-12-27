@@ -1,0 +1,24 @@
+# InstaWrapped
+
+> A free, privacy-first Instagram Wrapped generator that turns an official Instagram data export ZIP or public username lookup into interactive year-in-review videos, rankings, and shareable posters.
+
+Live URL: https://insta-wrapped-eight.vercel.app/
+
+## Key Capabilities
+- **100% Browser-Side Export Parsing**: Upload an official Instagram data export `.zip`, extracted files, or folder. Media files (`.jpg`, `.mp4`, etc.) are automatically skipped so multi-GB exports parse quickly in-browser without uploading private data to any server.
+- **No Instagram Password or Login**: Never asks for Instagram credentials, 2FA codes, or session cookies.
+- **5 Video Export Themes** (`Wide`, `Story 9:16`, `Reel 4:5`, `Square 1:1` `.webm` with synchronized Web Audio):
+  - Universe (Cosmic parallax & asteroid impact)
+  - Journey (Minimalist unfolded motion graphics)
+  - Mercury (Real-time Three.js liquid-chrome morphing)
+  - Abyss (Deep-ocean descent)
+  - Velocity (Real-time Three.js 3D mountain highway road trip)
+- **Poster Studio & Summary Poster**: High-resolution PNG exports with customizable categories, color styles, and 3D background shapes.
+- **Detailed Stats & 24 IG Characters**: Followers, following, mutuals, non-followers, fans, likes, saves, comments, DM threads, search history, and hourly/monthly activity charts.
+
+## Main Pages
+- `/` — Home, Instagram export download guide, ZIP upload, and FAQ
+- `/create` — Dedicated Instagram export ZIP uploader with year filter
+- `/search` — Public Instagram username lookup
+- `/reels` — Community-shared Wrapped Reels feed
+- `/demo-report` — Interactive demo Wrapped experience
